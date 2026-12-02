@@ -186,4 +186,17 @@ class PluginTest extends TestCase
 
         $this->assertTrue(Plugin::safeForAuthor(9));
     }
+
+    public function testOembedBridgeEmbedsTheInlineFormAndTheLeafExtensionLine(): void
+    {
+        $plugin = new Plugin();
+        $html = '<p><span class="ext-youtube">abc_1</span></p>' . "\n"
+            . '<div class="ext-vimeo" title="T">76979871</div>';
+
+        $this->assertSame(
+            '<div class="wpcarve-oembed"><iframe src="https://www.youtube.com/watch?v=abc_1"></iframe></div>' . "\n"
+            . '<div class="wpcarve-oembed"><iframe src="https://vimeo.com/76979871"></iframe></div>',
+            $plugin->oembedBridge($html),
+        );
+    }
 }

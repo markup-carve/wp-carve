@@ -14,7 +14,7 @@
         "league/commonmark": "^2.9.2",
         "markup-carve/carve-grammars": "dev-main#cd7f05fa6f413238efa532392b5eed130ee09bb7",
         "markup-carve/carve-php": "dev-main#aca0c532f4d8d9779a7448fc006aa3b01ea87a8f",
-        "markup-carve/carve-php-media-embed": "dev-main#27498d470f6c4dd8bffd6cee271ef9af5811dca7",
+        "markup-carve/carve-php-media-embed": "dev-main#6a08c0afcd34b9171f7974c612ee403d0a420875",
         "php-collective/djot": "^0.1.35",
         "torchlight/engine": "^1.0"
     },

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "529c76d6911e65e4d11c3770c873b0ac",
+    "content-hash": "823471250ca4a95c3dc96d7672783433",
     "packages": [
         {
             "name": "dereuromark/media-embed",
@@ -503,17 +503,17 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/markup-carve/carve-php-media-embed.git",
-                "reference": "27498d470f6c4dd8bffd6cee271ef9af5811dca7"
+                "reference": "6a08c0afcd34b9171f7974c612ee403d0a420875"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/markup-carve/carve-php-media-embed/zipball/27498d470f6c4dd8bffd6cee271ef9af5811dca7",
-                "reference": "27498d470f6c4dd8bffd6cee271ef9af5811dca7",
+                "url": "https://api.github.com/repos/markup-carve/carve-php-media-embed/zipball/6a08c0afcd34b9171f7974c612ee403d0a420875",
+                "reference": "6a08c0afcd34b9171f7974c612ee403d0a420875",
                 "shasum": ""
             },
             "require": {
                 "dereuromark/media-embed": "^1.0",
-                "markup-carve/carve-php": "dev-main#440e3274753acc37b621014ce1e3bf06c864b6d9",
+                "markup-carve/carve-php": "dev-main#470506d41f943e205fa4e6967162a5c36256fbed",
                 "php": ">=8.2"
             },
             "require-dev": {
@@ -578,7 +578,7 @@
                 "issues": "https://github.com/markup-carve/carve-php-media-embed/issues",
                 "source": "https://github.com/markup-carve/carve-php-media-embed"
             },
-            "time": "2026-11-26T21:35:08+00:00"
+            "time": "2026-12-02T02:07:29+00:00"
         },
         {
             "name": "nette/schema",

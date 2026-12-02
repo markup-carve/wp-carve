@@ -751,6 +751,20 @@ CARVE;
         $this->assertStringContainsString('<a data-carve-source=":youtube[dQw4w9WgXcQ]" href="//www.youtube.com/embed/dQw4w9WgXcQ', $feed);
     }
 
+    public function testTheLeafExtensionLineRendersAsAnEmbed(): void
+    {
+        $converter = new Converter(['media_embed_enabled' => true]);
+        $source = '::youtube[dQw4w9WgXcQ]{title="Launch"}' . "\n";
+
+        $post = $converter->toHtml($source);
+        $this->assertStringContainsString('src="//www.youtube.com/embed/dQw4w9WgXcQ', $post);
+        $this->assertStringContainsString('title="Launch"', $post);
+        $this->assertStringNotContainsString('<p>', $post);
+
+        $this->assertStringContainsString('href="//www.youtube.com/embed/dQw4w9WgXcQ', $converter->toHtml($source, 'feed'));
+        $this->assertSame('<div class="ext-youtube" title="Launch">dQw4w9WgXcQ</div>', trim((new Converter([]))->toHtml($source)));
+    }
+
     public function testMediaEmbedsStayUnclaimedWhenOffAndInComments(): void
     {
         $source = "Watch :youtube[dQw4w9WgXcQ].\n";
