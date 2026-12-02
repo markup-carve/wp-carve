@@ -51,7 +51,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: markup-carve/carve
-          ref: 1c8d567927ff22e99cb4950e226dbee29b127fd7 # main
+          ref: ed2930c906673fdb778c825e2b75bf1eddb0c0ac # main
           path: carve-spec
 
       - name: Setup PHP

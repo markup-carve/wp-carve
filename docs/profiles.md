@@ -1,7 +1,7 @@
 # Profiles & rendering
 
-`WpCarve\Converter` wraps carve-php's `CarveConverter`, building one converter
-per context (`post` / `comment`) from the plugin settings.
+`WpCarve\Converter` renders through carve-php's static `Carve::render` calls,
+building one options array per context (`post` / `comment`) from the plugin settings.
 
 ## Content profiles
 

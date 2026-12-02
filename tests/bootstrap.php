@@ -652,3 +652,10 @@ if (!function_exists('set_transient')) {
         return true;
     }
 }
+
+if (!function_exists('wp_oembed_get')) {
+    function wp_oembed_get(string $url): string|false
+    {
+        return '<iframe src="' . $url . '"></iframe>';
+    }
+}
