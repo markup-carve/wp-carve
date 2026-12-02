@@ -398,7 +398,7 @@
             "version": "dev-main",
             "source": {
                 "type": "git",
-                "url": "git@github.com:markup-carve/carve-php.git",
+                "url": "https://github.com/markup-carve/carve-php.git",
                 "reference": "aca0c532f4d8d9779a7448fc006aa3b01ea87a8f"
             },
             "dist": {
