@@ -201,4 +201,12 @@ class PluginTest extends TestCase
             $plugin->oembedBridge($html),
         );
     }
+
+    public function testOembedBridgeWritesALinkInAFeed(): void
+    {
+        $this->assertSame(
+            '<p><a href="https://www.youtube.com/watch?v=abc_1">https://www.youtube.com/watch?v=abc_1</a></p>',
+            (new Plugin())->oembedBridge('<div class="ext-youtube">abc_1</div>', '', 'feed'),
+        );
+    }
 }

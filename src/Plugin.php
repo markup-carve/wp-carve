@@ -638,6 +638,7 @@ class Plugin
      * and the leaf extension line `::youtube[ID]` as an `ext-*` div.
      * Turn those into WordPress core oEmbeds so any oEmbed provider works even
      * without carve-php-media-embed. No-op when media-embed produced iframes.
+     * A feed gets a link instead, as media-embed writes it there.
      */
     public function oembedBridge(string $html, string $carve = '', string $context = 'post'): string
     {
@@ -648,7 +649,7 @@ class Plugin
 
         $out = preg_replace_callback(
             '#<p>\s*<span class="ext-(youtube|vimeo|media)">([^<]+)</span>\s*</p>|<div\b[^>]*\sclass="ext-(youtube|vimeo|media)(?:\s[^"]*)?"[^>]*>([^<]+)</div>#i',
-            static function (array $m): string {
+            static function (array $m) use ($context): string {
                 $type = strtolower($m[1] !== '' ? $m[1] : $m[3]);
                 $arg = html_entity_decode(trim($m[1] !== '' ? $m[2] : $m[4]), ENT_QUOTES, 'UTF-8');
                 if ($type === 'media') {
@@ -667,6 +668,9 @@ class Plugin
                     $url = $type === 'youtube'
                         ? 'https://www.youtube.com/watch?v=' . $arg
                         : 'https://vimeo.com/' . $arg;
+                }
+                if ($context === 'feed') {
+                    return '<p><a href="' . esc_url($url) . '">' . esc_html($url) . '</a></p>';
                 }
                 $embed = wp_oembed_get($url);
 
