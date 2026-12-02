@@ -647,7 +647,7 @@ class Plugin
         }
 
         $out = preg_replace_callback(
-            '#<p>\s*<span class="ext-(youtube|vimeo|media)">([^<]+)</span>\s*</p>|<div class="ext-(youtube|vimeo|media)"(?:\s[^>]*)?>([^<]+)</div>#i',
+            '#<p>\s*<span class="ext-(youtube|vimeo|media)">([^<]+)</span>\s*</p>|<div\b[^>]*\sclass="ext-(youtube|vimeo|media)(?:\s[^"]*)?"[^>]*>([^<]+)</div>#i',
             static function (array $m): string {
                 $type = strtolower($m[1] !== '' ? $m[1] : $m[3]);
                 $arg = html_entity_decode(trim($m[1] !== '' ? $m[2] : $m[4]), ENT_QUOTES, 'UTF-8');
