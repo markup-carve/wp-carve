@@ -45,7 +45,11 @@ final class Importer
             'report' => [
                 'schemaVersion' => 2,
                 'source_format' => $from,
-                'diagnostics' => array_map(static fn (Diagnostic $d): array => self::entry($d), $result->diagnostics),
+                'diagnostics' => array_values(array_filter(
+                    array_map(static fn (Diagnostic $d): array => self::entry($d), $result->diagnostics),
+                    // A GFM import assesses every construct; the ones it kept are no finding to review.
+                    static fn (array $entry): bool => $entry['channel'] !== 'import-assessment' || !in_array($entry['fidelity'], ['preserved', 'normalized'], true),
+                )),
             ],
         ];
     }
@@ -57,7 +61,7 @@ final class Importer
      */
     private static function entry(Diagnostic $diagnostic): array
     {
-        $fidelity = match (true) {
+        $fidelity = $diagnostic->fidelity ?? match (true) {
             str_contains($diagnostic->code, 'dropped') => 'dropped',
             $diagnostic->severity === 'hint' => 'normalized',
             default => 'approximated',
@@ -69,6 +73,7 @@ final class Importer
             'severity' => $diagnostic->severity,
             'fidelity' => $fidelity,
             'element' => (string)$diagnostic->foreignType,
+            'channel' => $diagnostic->channel,
         ];
     }
 }

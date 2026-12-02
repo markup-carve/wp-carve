@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "1aecda8290d3e8878f262663dc070d4e",
+    "content-hash": "529c76d6911e65e4d11c3770c873b0ac",
     "packages": [
         {
             "name": "dereuromark/media-embed",
@@ -161,16 +161,16 @@
         },
         {
             "name": "league/commonmark",
-            "version": "2.10.7",
+            "version": "2.10.11",
             "source": {
                 "type": "git",
                 "url": "https://github.com/thephpleague/commonmark.git",
-                "reference": "8eb53e906fd60c67038d22f1f1cab420ed58b8be"
+                "reference": "6b3e51fc89ef73ae5f0178ebe4e426492c230c07"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thephpleague/commonmark/zipball/8eb53e906fd60c67038d22f1f1cab420ed58b8be",
-                "reference": "8eb53e906fd60c67038d22f1f1cab420ed58b8be",
+                "url": "https://api.github.com/repos/thephpleague/commonmark/zipball/6b3e51fc89ef73ae5f0178ebe4e426492c230c07",
+                "reference": "6b3e51fc89ef73ae5f0178ebe4e426492c230c07",
                 "shasum": ""
             },
             "require": {
@@ -264,7 +264,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-10-31T13:35:37+00:00"
+            "time": "2026-12-01T12:13:14+00:00",
+            "published-time": "2026-12-01T12:13:25+00:00"
         },
         {
             "name": "league/config",
@@ -397,31 +398,34 @@
             "version": "dev-main",
             "source": {
                 "type": "git",
-                "url": "https://github.com/markup-carve/carve-php.git",
-                "reference": "c82c14f20e85479a5f44da1f5bc281ccd20e8236"
+                "url": "git@github.com:markup-carve/carve-php.git",
+                "reference": "aca0c532f4d8d9779a7448fc006aa3b01ea87a8f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/markup-carve/carve-php/zipball/c82c14f20e85479a5f44da1f5bc281ccd20e8236",
-                "reference": "c82c14f20e85479a5f44da1f5bc281ccd20e8236",
+                "url": "https://api.github.com/repos/markup-carve/carve-php/zipball/aca0c532f4d8d9779a7448fc006aa3b01ea87a8f",
+                "reference": "aca0c532f4d8d9779a7448fc006aa3b01ea87a8f",
                 "shasum": ""
             },
             "require": {
                 "php": "^8.2",
                 "symfony/polyfill-intl-normalizer": "^1.27"
             },
+            "conflict": {
+                "league/commonmark": "<2.10.10"
+            },
             "require-dev": {
-                "league/commonmark": "^2.9.2",
+                "league/commonmark": "^2.10.10",
                 "php-collective/code-sniffer": "^0.6.8",
-                "php-collective/djot": "^0.1.35",
+                "php-collective/djot": "^0.1.36",
                 "phpstan/phpstan": "^2.1.32",
                 "phpunit/phpunit": "^11.0 || ^12.0 || ^13.0"
             },
             "suggest": {
                 "ext-dom": "Required for HTML import and HTML heading-ID conversion.",
                 "ext-intl": "Recommended for heading-ID transliteration: enables ICU romanization of non-Latin scripts (e.g. CJK, Arabic). Without it, a baked map covers Latin/Cyrillic/punctuation identically and other scripts fall back to the generated `section` id.",
-                "league/commonmark": "Required for Markdown and GFM import (^2.9.2).",
-                "php-collective/djot": "Required for Djot import (^0.1.35)."
+                "league/commonmark": "Required for Markdown and GFM import (^2.10.10).",
+                "php-collective/djot": "Required for Djot import (^0.1.36)."
             },
             "default-branch": true,
             "bin": [
@@ -441,11 +445,15 @@
             "scripts": {
                 "check": [
                     "@cs-check",
+                    "@complexity",
                     "@stan",
                     "@test"
                 ],
                 "cs-check": [
                     "phpcs --colors --parallel=16"
+                ],
+                "complexity": [
+                    "@php scripts/check-complexity.php"
                 ],
                 "cs-fix": [
                     "phpcbf --colors --parallel=16"
@@ -476,15 +484,18 @@
                     "homepage": "https://github.com/php-collective"
                 }
             ],
-            "description": "PHP parser for Carve, a lightweight markup language for documents and the web.",
+            "description": "PHP parser, HTML renderer, linter, formatter and importers for Carve, a lightweight markup language for documents and the web.",
             "homepage": "https://markup-carve.github.io/carve/",
             "keywords": [
                 "carve",
                 "djot",
+                "html",
+                "markdown",
                 "markup",
-                "parser"
+                "parser",
+                "renderer"
             ],
-            "time": "2026-11-26T20:57:39+00:00"
+            "time": "2026-12-02T20:01:09+00:00"
         },
         {
             "name": "markup-carve/carve-php-media-embed",
