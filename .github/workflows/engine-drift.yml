@@ -40,8 +40,7 @@ name: Engine drift
 #
 # The PHP engine normally uses a released Composer constraint. A dev-main
 # dependency is accepted only when composer.lock records a reachable main
-# commit and CI's pinned corpus matches that engine's spec submodule. Lag
-# behind main is a warning.
+# commit. Lag behind main is a warning.
 
 on:
   schedule:

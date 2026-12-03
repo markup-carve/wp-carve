@@ -44,6 +44,10 @@ Installing from source (GitHub) instead? Run `composer install --no-dev`, option
 
 == Changelog ==
 
+= 0.1.14 =
+* Security: a password-protected post written in whole-post Carve mode shows the password form again instead of its text.
+* Fixed: a Carve post split with `<!--nextpage-->` shows one page at a time and keeps its page links; feeds and excerpts no longer show the marker.
+
 = 0.1.13 =
 * Breaking: a `---` on the first line with no closer is frontmatter to the end of the post; write `***` for a thematic break.
 * Breaking: letter and roman list markers with a dot need two spaces (`a.  item`), so initials such as `J. R. R.` stay prose.
