@@ -78,6 +78,13 @@ jobs:
           path: carve-php
           fetch-depth: 0
 
+      - name: Check out the PHP media embed extension
+        uses: actions/checkout@v6
+        with:
+          repository: markup-carve/carve-php-media-embed
+          path: carve-php-media-embed
+          fetch-depth: 0
+
       - name: Every git dependency pins a revision that is on its upstream main
         run: |
           set -euo pipefail
