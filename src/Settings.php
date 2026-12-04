@@ -30,6 +30,7 @@ class Settings
             'enable_comments' => false,
             'enable_shortcode' => true,
             'enable_excerpts' => true,
+            'split_page_breaks' => false,
             'post_profile' => 'article',
             'comment_profile' => 'comment',
             'untrusted_max_bytes' => 65536,

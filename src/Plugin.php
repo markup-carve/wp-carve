@@ -9,6 +9,7 @@ if (!defined('ABSPATH')) {
 }
 
 use LengthException;
+use WP_Block;
 use WP_CLI;
 use WP_Post;
 use WP_Query;
@@ -74,7 +75,10 @@ class Plugin
 
         // Whole-post "render as Carve" mode (per-post meta toggle).
         (new PostMode())->register();
+        add_filter('content_pagination', [Pagination::class, 'splitPages'], 10, 2);
+        add_filter('pre_handle_404', [$this, 'allowCarvePageBreakPage'], 10, 2);
         add_filter('the_content', [$this, 'maybeRenderPost'], 9);
+        add_filter('render_block_core/post-content', [$this, 'maybeAddPostContentPageLinks'], 10, 3);
         (new SourceFooter())->register();
         if (!empty($settings['enable_excerpts'])) {
             add_filter('get_the_excerpt', [$this, 'maybeRenderExcerpt'], 9);
@@ -410,6 +414,8 @@ class Plugin
 
         $safe = self::safeForAuthor((int)$post->post_author);
         $includes = IncludePolicy::reportForPost($post);
+        $postSource = (string)$post->post_content;
+        $splitBreaks = Settings::get('split_page_breaks');
         $pageSource = Pagination::currentPageSource($post);
         $pageLinks = '';
 
@@ -424,11 +430,17 @@ class Plugin
         // feed markup on the page.
         if (function_exists('is_feed') && is_feed()) {
             // A feed item carries the whole post; it has no page links.
-            $rendered = $this->converter->toHtml(Pagination::withoutMarkers((string)$post->post_content), 'feed', null, $safe, includes: $includes);
-        } elseif (str_contains((string)$post->post_content, Pagination::MARKER)) {
+            $rendered = $this->converter->toHtml(Pagination::withoutMarkers($postSource), 'feed', null, $safe, includes: $includes);
+        } elseif (str_contains($postSource, Pagination::MARKER) || ($splitBreaks && str_contains($postSource, 'page-break'))) {
             // The cache holds the raw whole post. A lone leading marker leaves
             // WordPress with one page, so no page source, but still a marker.
-            $source = $pageSource ?? Pagination::withoutMarkers((string)$post->post_content);
+            $source = $pageSource ?? Pagination::withoutMarkers($postSource);
+            if ($pageSource === null && $splitBreaks && str_contains($source, 'page-break')) {
+                $parts = Pagination::splitSource($source);
+                if (count($parts) === 1) {
+                    $source = $parts[0];
+                }
+            }
             $rendered = $this->converter->toHtml($source, 'post', null, $safe, includes: $includes);
             $pageLinks = $pageSource !== null ? Pagination::pageLinksIn($content) : '';
         } else {
@@ -440,6 +452,54 @@ class Plugin
         remove_filter('the_content', 'wpautop');
 
         return $this->wrap($rendered) . $pageLinks;
+    }
+
+    /**
+     * Add the links core omits for Carve page breaks inside post-content blocks.
+     *
+     * @param string $content The rendered block HTML.
+     * @param array<string, mixed> $parsedBlock The parsed post-content block.
+     * @param \WP_Block $block The block instance with post context.
+     */
+    public function maybeAddPostContentPageLinks(string $content, array $parsedBlock, WP_Block $block): string
+    {
+        if (!Settings::get('split_page_breaks') || $content === '' || !isset($block->context['postId'])) {
+            return $content;
+        }
+        $post = get_post((int)($block->context['postId'] ?? 0));
+        if (
+            !$post || !get_post_meta($post->ID, '_wpcarve_enabled', true) || !$this->typeEnabled($post)
+            || Pagination::currentPageSource($post) === null || !Pagination::hasPageBreak((string)$post->post_content)
+        ) {
+            return $content;
+        }
+        $links = (string)wp_link_pages(['echo' => 0]);
+        if ($links === '' || str_contains($content, $links)) {
+            return $content;
+        }
+        $end = strrpos($content, '</div>');
+
+        return $end === false ? $content : substr_replace($content, $links, $end, 0);
+    }
+
+    public function allowCarvePageBreakPage(bool $preempt, WP_Query $query): bool
+    {
+        if ($preempt || !Settings::get('split_page_breaks') || !$query->is_singular() || !$query->post instanceof WP_Post) {
+            return $preempt;
+        }
+        $post = $query->post;
+        $page = (int)$query->get('page');
+        if ($page < 2 || !get_post_meta($post->ID, '_wpcarve_enabled', true) || !$this->typeEnabled($post)) {
+            return $preempt;
+        }
+
+        // Core's own 404 check counts only raw nextpage markers, before content_pagination runs.
+        if (!Pagination::hasPageBreak((string)$post->post_content)) {
+            return $preempt;
+        }
+        $data = $query->generate_postdata($post);
+
+        return is_array($data) && $page <= $data['numpages'];
     }
 
     /**

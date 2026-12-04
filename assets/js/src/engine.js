@@ -64,12 +64,41 @@ function position(source, byte) {
 }
 
 export function lintCarve(source) {
-  return lint(source).map((d) => ({
+  source = String(source ?? '')
+  const findings = lint(source).filter((d) => {
+    if (d.code !== 'html-comment-renders-as-text' || !d.range) return true
+    const start = stringOffsetOfByte(source, d.range.startOffset)
+    const lineStart = source.lastIndexOf('\n', start - 1) + 1
+    const lineEnd = source.indexOf('\n', start)
+    return source.slice(lineStart, lineEnd < 0 ? undefined : lineEnd) !== '<!--nextpage-->'
+  }).map((d) => ({
     ...(d.range && !d.file ? position(source, d.range.startOffset) : { line: 1, column: 1 }),
     rule: d.code,
     message: d.message,
     severity: d.severity,
   }))
+  if (source.includes('<!--nextpage-->')) {
+    const visit = (node) => {
+      if (node.type === 'paragraph' && node.pos) {
+        const start = stringOffsetOfByte(source, node.pos.startOffset)
+        const end = stringOffsetOfByte(source, node.pos.endOffset)
+        const text = source.slice(start, end)
+        for (const match of text.matchAll(/^<!--nextpage-->$/gm)) {
+          const before = source.slice(0, start + match.index)
+          findings.push({
+            line: before.split('\n').length,
+            column: 1,
+            rule: 'nextpage-portability',
+            message: '<!--nextpage--> renders as text outside WordPress. Use {.page-break} above *** for a portable break; enable page splitting in settings for web pagination.',
+            severity: 'hint',
+          })
+        }
+      }
+      for (const child of node.children ?? []) visit(child)
+    }
+    visit(parse(source))
+  }
+  return findings.sort((a, b) => a.line - b.line || a.column - b.column)
 }
 
 export function toAstJson(tree) {

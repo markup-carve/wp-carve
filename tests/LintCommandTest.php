@@ -15,6 +15,17 @@ use WpCarve\Converter;
 #[UsesClass(Converter::class)]
 class LintCommandTest extends TestCase
 {
+    public function testNextpageHintIsLocatedAndSkipsFences(): void
+    {
+        $source = "First.\n\n<!--nextpage-->\n\n```carve\n<!--nextpage-->\n```\n";
+        $findings = (new Converter([]))->lint($source);
+        $hints = array_values(array_filter($findings, static fn ($finding): bool => $finding->rule === 'nextpage-portability'));
+        $this->assertCount(1, $hints);
+        $this->assertSame([3, 1, 'hint'], [$hints[0]->line, $hints[0]->column, $hints[0]->severity]);
+        $this->assertSame(1, count(LintCommand::engineFindings(new Converter([]), [$source])['findings']));
+        $this->assertStringContainsString('3:1 nextpage-portability', LintCommand::engineFindings(new Converter([]), [$source])['findings'][0]);
+    }
+
     public function testCleanSourceHasNoEngineFindings(): void
     {
         $this->assertSame([], LintCommand::engineFindings(new Converter([]), ["# Title\n\nA paragraph with *strong* text.\n"])['findings']);

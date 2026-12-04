@@ -13,7 +13,6 @@ use WpCarve\Settings;
  * The settings store must return a fully-populated array (stored values over
  * typed defaults) and preserve the back-compat migration from the old boolean
  * `visual_editor` flag to the 3-way `visual_editor_mode`.
- *
  */
 #[UsesClass(Settings::class)]
 class SettingsTest extends TestCase
@@ -48,6 +47,14 @@ class SettingsTest extends TestCase
         $this->assertTrue($all['render_cache']);
         // Diagram export controls are opt-in.
         $this->assertFalse($all['diagram_export']);
+        $this->assertFalse($all['split_page_breaks']);
+    }
+
+    public function testPageBreakToggleSanitizesAsBoolean(): void
+    {
+        $page = new SettingsPage();
+        $this->assertFalse($page->sanitize([])['split_page_breaks']);
+        $this->assertTrue($page->sanitize(['split_page_breaks' => '1'])['split_page_breaks']);
     }
 
     public function testNonArrayOptionFallsBackToDefaults(): void
