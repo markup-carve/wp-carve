@@ -73,6 +73,7 @@ def checkout(svn, url, path):
 
 def reconcile(svn, url, desired, scratch, *, exclude=(), only=None):
     """Re-read live SVN after each commit, including an ambiguous failed commit."""
+    failed_batch = None
     for iteration in range(10000):
         wc = checkout(svn, url, scratch / f'checkout-{iteration}')
         live = files(wc)
@@ -80,10 +81,18 @@ def reconcile(svn, url, desired, scratch, *, exclude=(), only=None):
         changes = [name for name in names if name not in exclude and live.get(name) != desired.get(name)]
         if not changes:
             return
+        if failed_batch is not None and failed_batch == tuple(changes):
+            raise RuntimeError(f'{url}: SVN commit failed without server progress: {failed_error}')
         batch = []
         new_dirs = set()
         for name in changes:
+            # Delete a directory's children before replacing it with a file.
+            if name in desired and (wc / name).is_dir() and any(
+                    live_name.startswith(name + '/') for live_name in live):
+                continue
             parents = Path(name).parents
+            if name in desired and any((wc / parent).is_file() for parent in parents):
+                continue
             additions = {str(parent) for parent in parents if str(parent) != '.' and not (wc / parent).exists()}
             cost = 1 + len(additions - new_dirs)
             if batch and len(batch) + len(new_dirs) + cost > MAX_PATHS:
@@ -94,7 +103,7 @@ def reconcile(svn, url, desired, scratch, *, exclude=(), only=None):
             new_dirs.update(additions)
         for name in batch:
             path = wc / name
-            if name not in desired:
+            if name not in desired or path.is_dir():
                 svn.run('delete', str(path), network=False)
             else:
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -103,11 +112,13 @@ def reconcile(svn, url, desired, scratch, *, exclude=(), only=None):
                     svn.run('add', '--parents', str(path), network=False)
         try:
             svn.run('commit', '-m', f'Upload release files ({len(batch)} paths)', str(wc))
-        except RuntimeError:
-            # Commit may have reached the server before its reply was lost.
-            # A fresh checkout decides what still needs uploading.
-            if iteration + 1 == 10000:
-                raise
+        except RuntimeError as error:
+            # A lost reply may hide a successful commit. Re-read once and
+            # reject the same difference if the server made no progress.
+            failed_batch = tuple(changes)
+            failed_error = error
+        else:
+            failed_batch = None
         print(f'{url}: reconciled up to {len(batch)} files; checking live SVN again', flush=True)
     raise RuntimeError(f'{url}: too many transactions')
 

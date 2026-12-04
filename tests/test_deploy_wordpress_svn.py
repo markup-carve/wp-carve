@@ -34,10 +34,16 @@ class DeploySvnTest(unittest.TestCase):
         old.mkdir()
         (old / 'readme.txt').write_text('Stable tag: 0.1.14\n')
         (old / 'carve-markup.php').write_text('<?php // old\n')
+        (old / 'entry').write_text('old file\n')
+        (old / 'legacy').mkdir()
+        (old / 'legacy' / 'old.txt').write_text('old nested file\n')
         command('svn', 'import', str(old), f'{self.url}/trunk', '-m', 'Old trunk')
         command('svn', 'copy', f'{self.url}/trunk', f'{self.url}/tags/0.1.14', '-m', 'Old tag')
         (self.dist / 'readme.txt').write_text('Stable tag: 0.2.0\n')
         (self.dist / 'carve-markup.php').write_text('<?php // new\n')
+        (self.dist / 'entry').mkdir()
+        (self.dist / 'entry' / 'nested.txt').write_text('new nested file\n')
+        (self.dist / 'legacy').write_text('new file\n')
         for index in range(625):
             target = self.dist / 'src' / f'part-{index:04}.php'
             target.parent.mkdir(exist_ok=True)
@@ -93,6 +99,18 @@ class DeploySvnTest(unittest.TestCase):
         self.assertGreater(committed, 0)
         self.assert_visitor_states()
         self.upload()
+
+    def test_rejected_commit_reports_no_progress(self):
+        original = publisher.Svn.run
+
+        def reject_commit(svn, *args, **kwargs):
+            if args[0] == 'commit':
+                raise RuntimeError('Rejected by server hook')
+            return original(svn, *args, **kwargs)
+
+        with patch.object(publisher.Svn, 'run', reject_commit):
+            with self.assertRaisesRegex(RuntimeError, 'Rejected by server hook'):
+                self.upload()
 
     def test_resume_after_staging_copy_and_after_final_move(self):
         original = publisher.copy_or_move
