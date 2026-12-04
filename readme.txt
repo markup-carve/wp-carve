@@ -47,13 +47,15 @@ Installing from source (GitHub) instead? Run `composer install --no-dev`, option
 == Changelog ==
 
 = 0.2.0 =
-* Breaking: posts, comments, previews and the visual editor render Carve 0.2. Run the 0.2 upgrade tool (`carve2 upgrade`) on content written for 0.1.
+* Breaking: posts, comments, previews and the visual editor render Carve 0.2. Run the 0.2 upgrade tool (`carve upgrade`) on content written for 0.1.
 * Breaking: the `wpcarve_converter` action is gone; register extensions through the `wpcarve_extensions` filter.
 * Breaking: BBCode paste and import convert in the block editor instead of on the server.
 * The visual editor loads and writes Carve directly through the carve-grammars 0.2 Tiptap kit.
 * Markdown, Djot, BBCode and HTML paste, import and migration work on Carve 0.2.
 * Settings > Content > Extensions toggles tabs, details, spoiler, code group, list table, image fence and semantic span.
 * Soft breaks, the smart-quote locale, tab width, Torchlight, heading numbers, citations and media embeds work on the 0.2 engine.
+* Code blocks highlight selected lines, including captioned blocks.
+* Whole-post Carve posts can paginate at top-level `{.page-break}` thematic breaks when the setting is enabled.
 
 = 0.1.14 =
 * Security: a password-protected post written in whole-post Carve mode shows the password form again instead of its text.

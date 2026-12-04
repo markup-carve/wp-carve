@@ -7,9 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-11-27
+## [0.2.0] - 2026-12-04
 
-The plugin moves to Carve 0.2: the server renderer runs carve-php 0.2, and the preview and editors run carve-js 0.2 with carve-grammars 0.2. Source written for 0.1 needs the 0.2 upgrade tool (`carve2 upgrade`); see the Carve spec's `UPGRADING.md`.
+The plugin moves to Carve 0.2: the server renderer runs carve-php 0.2, and the preview and editors run carve-js 0.2 with carve-grammars 0.2. Source written for 0.1 needs the 0.2 upgrade tool (`carve upgrade`); see the Carve spec's `UPGRADING.md`.
 
 ### Breaking
 
@@ -20,7 +20,7 @@ The plugin moves to Carve 0.2: the server renderer runs carve-php 0.2, and the p
 
 ### Improvements
 
-- Whole-post Carve posts can opt into WordPress pagination at top-level `{.page-break}` thematic breaks. `<!--nextpage-->` still paginates, and lint now gives a portability hint for it.
+- Whole-post Carve posts can opt into WordPress pagination at top-level `{.page-break}` thematic breaks. `<!--nextpage-->` still paginates, and lint now gives a portability hint for it (#251).
 - The visual editor runs on the carve-grammars 0.2 Tiptap kit: it loads and writes Carve directly, and its admonition, details, spoiler and embed toolbar commands insert real Carve (#222).
 - Markdown and Djot paste, file import and bulk migration import through carve-php 0.2; Markdown reads GitHub Flavored Markdown (#223).
 - Details, spoilers, list tables, heading numbers and citations with an external bibliography render through the 0.2 engine (#223).
@@ -30,6 +30,7 @@ The plugin moves to Carve 0.2: the server renderer runs carve-php 0.2, and the p
 - Table of contents, `::: toc`, heading permalinks, external link attributes and wiki links are rebuilt on the 0.2 engine (#220).
 - Headings shifted past h6 get heading styles on the front end and in the editor previews, and muted editor headings stay readable on the dark preview (#237).
 - A `::youtube[ID]` line renders as a block embed (#247).
+- Code blocks can highlight selected lines, including captioned blocks (#243).
 
 ## [0.1.14] - 2026-11-28
 
