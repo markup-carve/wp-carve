@@ -1,6 +1,6 @@
 {
   "name": "@markup-carve/wp-carve",
-  "version": "0.1.13",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Build tooling for the in-browser Carve engine bundle used by wp-carve.",
@@ -18,8 +18,8 @@
     "test:js": "npm run palette:check && node --test tests/js/*.test.mjs"
   },
   "dependencies": {
-    "@markup-carve/carve": "github:markup-carve/carve-js#c09f4250a541ad80d8aff0028860c839b2504006",
-    "@markup-carve/carve-grammars": "github:markup-carve/carve-grammars#39ab02755c327ed21eaf00dbd85abde47859664a",
+    "@markup-carve/carve": "0.2.0",
+    "@markup-carve/carve-grammars": "0.2.0",
     "prismjs": "^1.30.0"
   },
   "devDependencies": {

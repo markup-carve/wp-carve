@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "9595986b560fadbecef9bba34d11870f",
+    "content-hash": "25de76c1f34f120607a5790b32afcc3f",
     "packages": [
         {
             "name": "dereuromark/media-embed",
@@ -82,7 +82,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-08-25T16:42:22+00:00"
+            "time": "2026-08-25T16:42:22+00:00",
+            "published-time": "2026-08-25T16:44:40+00:00"
         },
         {
             "name": "dflydev/dot-access-data",
@@ -350,22 +351,21 @@
         },
         {
             "name": "markup-carve/carve-grammars",
-            "version": "dev-main",
+            "version": "v0.2.0",
             "source": {
                 "type": "git",
-                "url": "https://github.com/markup-carve/carve-grammars.git",
-                "reference": "39ab02755c327ed21eaf00dbd85abde47859664a"
+                "url": "git@github.com:markup-carve/carve-grammars.git",
+                "reference": "00348f3b5d22769edb889303ad4984759e6c1b21"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/markup-carve/carve-grammars/zipball/39ab02755c327ed21eaf00dbd85abde47859664a",
-                "reference": "39ab02755c327ed21eaf00dbd85abde47859664a",
+                "url": "https://api.github.com/repos/markup-carve/carve-grammars/zipball/00348f3b5d22769edb889303ad4984759e6c1b21",
+                "reference": "00348f3b5d22769edb889303ad4984759e6c1b21",
                 "shasum": ""
             },
             "require": {
                 "php": ">=8.1"
             },
-            "default-branch": true,
             "type": "library",
             "license": [
                 "MIT"
@@ -390,20 +390,20 @@
                 "issues": "https://github.com/markup-carve/carve-grammars/issues",
                 "source": "https://github.com/markup-carve/carve-grammars"
             },
-            "time": "2026-12-03T08:03:27+00:00"
+            "time": "2026-12-04T14:06:59+00:00"
         },
         {
             "name": "markup-carve/carve-php",
-            "version": "dev-main",
+            "version": "0.2.0",
             "source": {
                 "type": "git",
-                "url": "https://github.com/markup-carve/carve-php.git",
-                "reference": "0d2e56c680fffccfc5b9fc12052344b61d36f01e"
+                "url": "git@github.com:markup-carve/carve-php.git",
+                "reference": "fb0f83e82be9c780810c3625022c67361e889140"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/markup-carve/carve-php/zipball/0d2e56c680fffccfc5b9fc12052344b61d36f01e",
-                "reference": "0d2e56c680fffccfc5b9fc12052344b61d36f01e",
+                "url": "https://api.github.com/repos/markup-carve/carve-php/zipball/fb0f83e82be9c780810c3625022c67361e889140",
+                "reference": "fb0f83e82be9c780810c3625022c67361e889140",
                 "shasum": ""
             },
             "require": {
@@ -417,7 +417,7 @@
                 "league/commonmark": "^2.10.10",
                 "php-collective/code-sniffer": "^0.6.8",
                 "php-collective/djot": "^0.1.36",
-                "phpstan/phpstan": "^2.1.32",
+                "phpstan/phpstan": ">=2.1.32 <2.4",
                 "phpunit/phpunit": "^11.0 || ^12.0 || ^13.0"
             },
             "suggest": {
@@ -426,7 +426,6 @@
                 "league/commonmark": "Required for Markdown and GFM import (^2.10.10).",
                 "php-collective/djot": "Required for Djot import (^0.1.36)."
             },
-            "default-branch": true,
             "bin": [
                 "bin/carve"
             ],
@@ -494,35 +493,25 @@
                 "parser",
                 "renderer"
             ],
-            "support": {
-                "source": "https://github.com/markup-carve/carve-php/tree/main",
-                "issues": "https://github.com/markup-carve/carve-php/issues"
-            },
-            "funding": [
-                {
-                    "type": "github",
-                    "url": "https://github.com/dereuromark"
-                }
-            ],
-            "time": "2026-12-03T22:15:19+00:00"
+            "time": "2026-12-04T11:07:59+00:00"
         },
         {
             "name": "markup-carve/carve-php-media-embed",
-            "version": "dev-main",
+            "version": "0.2.0",
             "source": {
                 "type": "git",
-                "url": "https://github.com/markup-carve/carve-php-media-embed.git",
-                "reference": "bf7d3b67b495c78dfd6dab7f8e36697e3f21309d"
+                "url": "git@github.com:markup-carve/carve-php-media-embed.git",
+                "reference": "1850f6b52c3c9c1ecb2daadd3404f60fcadfb8c4"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/markup-carve/carve-php-media-embed/zipball/bf7d3b67b495c78dfd6dab7f8e36697e3f21309d",
-                "reference": "bf7d3b67b495c78dfd6dab7f8e36697e3f21309d",
+                "url": "https://api.github.com/repos/markup-carve/carve-php-media-embed/zipball/1850f6b52c3c9c1ecb2daadd3404f60fcadfb8c4",
+                "reference": "1850f6b52c3c9c1ecb2daadd3404f60fcadfb8c4",
                 "shasum": ""
             },
             "require": {
                 "dereuromark/media-embed": "^1.0",
-                "markup-carve/carve-php": "dev-main#0d2e56c680fffccfc5b9fc12052344b61d36f01e",
+                "markup-carve/carve-php": "^0.2.0",
                 "php": ">=8.2"
             },
             "require-dev": {
@@ -532,7 +521,6 @@
                 "phpunit/phpunit": "^11.5 || ^12.0 || ^13.0",
                 "squizlabs/php_codesniffer": "^4.0"
             },
-            "default-branch": true,
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -587,7 +575,7 @@
                 "issues": "https://github.com/markup-carve/carve-php-media-embed/issues",
                 "source": "https://github.com/markup-carve/carve-php-media-embed"
             },
-            "time": "2026-12-03T22:19:21+00:00"
+            "time": "2026-12-04T11:55:03+00:00"
         },
         {
             "name": "nette/schema",
@@ -987,7 +975,8 @@
             "support": {
                 "source": "https://github.com/php-fig/http-client"
             },
-            "time": "2023-09-23T14:17:50+00:00"
+            "time": "2023-09-23T14:17:50+00:00",
+            "published-time": "2023-09-23T14:18:12+00:00"
         },
         {
             "name": "psr/http-factory",
@@ -1042,7 +1031,8 @@
             "support": {
                 "source": "https://github.com/php-fig/http-factory"
             },
-            "time": "2024-04-15T12:06:14+00:00"
+            "time": "2024-04-15T12:06:14+00:00",
+            "published-time": "2024-05-10T07:32:19+00:00"
         },
         {
             "name": "psr/http-message",
@@ -1095,7 +1085,8 @@
             "support": {
                 "source": "https://github.com/php-fig/http-message/tree/2.0"
             },
-            "time": "2023-04-04T09:54:51+00:00"
+            "time": "2023-04-04T09:54:51+00:00",
+            "published-time": "2023-04-04T09:55:35+00:00"
         },
         {
             "name": "psr/simple-cache",
@@ -1146,7 +1137,8 @@
             "support": {
                 "source": "https://github.com/php-fig/simple-cache/tree/3.0.0"
             },
-            "time": "2021-10-29T13:26:27+00:00"
+            "time": "2021-10-29T13:26:27+00:00",
+            "published-time": "2021-10-29T13:27:19+00:00"
         },
         {
             "name": "symfony/deprecation-contracts",
@@ -1302,7 +1294,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-09-23T22:02:09+00:00"
+            "time": "2026-09-23T22:02:09+00:00",
+            "published-time": "2026-09-30T10:23:47+00:00"
         },
         {
             "name": "symfony/polyfill-php80",
@@ -4328,11 +4321,7 @@
     ],
     "aliases": [],
     "minimum-stability": "dev",
-    "stability-flags": {
-        "markup-carve/carve-grammars": 20,
-        "markup-carve/carve-php": 20,
-        "markup-carve/carve-php-media-embed": 20
-    },
+    "stability-flags": {},
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
@@ -4342,5 +4331,5 @@
     "platform-overrides": {
         "php": "8.2.10"
     },
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }

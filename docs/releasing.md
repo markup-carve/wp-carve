@@ -1,19 +1,19 @@
 # Releasing & WordPress.org submission
 
-This plugin releases the same way as its sibling `wp-djot`: a GitHub release
-triggers an automated deploy to the WordPress.org plugin SVN.
+A dispatch of `.github/workflows/release.yml` verifies the plugin, waits for
+release approval, then tags and deploys to the WordPress.org plugin SVN.
 
 ## How a release works
 
-1. **Update all dependencies to their latest first.** `markup-carve/carve-php`,
-   the media-embed extension and the npm grammars are released packages, so they
-   move by their published versions. The Composer `markup-carve/carve-grammars`
-   and the npm engine are still pinned to a revision on `main`, so a release must
-   ship against their current `main` - not a stale locked commit:
+1. **Update all dependencies to their latest first.** Check each Carve
+   dependency in `composer.json` and `package.json`. Move a Git commit pin to
+   the intended published version or current approved commit; update a version
+   range when its floor must rise. Then refresh the lockfiles and browser
+   bundles against those manifest changes:
 
    ```bash
-   composer update            # pull latest carve-php + all Composer deps
-   npm update                 # pull the declared Carve engine and grammar versions
+   composer update            # resolve the updated PHP constraints and pins
+   npm update                 # resolve the updated JS and grammar constraints
    npm run build              # rebuild engine + editor bundles against them
    ```
 
@@ -24,7 +24,7 @@ triggers an automated deploy to the WordPress.org plugin SVN.
 2. Bump the version everywhere with the helper script:
 
    ```bash
-   ./scripts/version.sh 0.1.0
+   ./scripts/version.sh X.Y.Z
    ```
 
    It updates `carve-markup.php` (header `Version:` and the `WPCARVE_VERSION`
@@ -33,13 +33,12 @@ triggers an automated deploy to the WordPress.org plugin SVN.
 
 3. Update `CHANGELOG.md` and the `== Changelog ==` section of `readme.txt`.
 
-4. Commit, then publish a GitHub release whose **tag equals the version**
-   (bare `0.1.0`, no `v` prefix - matching the rest of the Carve ecosystem).
+4. Commit and create a draft GitHub release targeting `main` with the bare
+   version (`X.Y.Z`, no `v` prefix). Dispatch `release.yml` with that version.
+   The workflow tags only after its checks pass and a maintainer approves.
 
-5. `.github/workflows/deploy.yml` runs on `release: published`:
-   - validates header == constant == stable tag == release tag (fails loudly
-     if any drift),
-   - runs syntax check + PHPStan,
+5. The publish job in `.github/workflows/release.yml` runs after the tag:
+   - repeats the distribution build and syntax checks,
    - **downgrades bundled PHP 8.1/8.2 syntax to 8.0** so WordPress.org's older
      SVN pre-commit PHP lint accepts the bundled `torchlight/engine` + `phiki`
      (Rector via `rector.php`, plus manual patches for trait constants and
@@ -57,15 +56,13 @@ The plugin ships only as a zip: the WordPress.org SVN deploy from
 `release.yml`, plus the same zip attached to the GitHub release. Every engine
 is bundled inside it: carve-php (server renderer), carve-js (browser preview)
 and carve-grammars (visual editor and highlighting). Sites never resolve
-dependencies through Composer, so bundling an engine at a main commit
-(`dev-main as 0.1.x-dev`) is fine and needs no install instructions. Release
-notes must not tell users to add Composer constraints. The CHANGELOG records
-the exact bundled version or commit of each engine.
+dependencies through Composer, so release notes need no Composer instructions.
+The lockfiles record the exact bundled versions and commits.
 
 ## WordPress.org listing
 
 The plugin is **listed**: <https://wordpress.org/plugins/carve-markup/>, under
-the slug `carve-markup` that `SLUG` in `deploy.yml` has to keep matching. The
+the slug `carve-markup` that `SLUG` in `release.yml` has to keep matching. The
 one-time work below is done, and is recorded so that a later move - a rename, a
 second plugin, a transferred account - starts from what was actually needed
 rather than from scratch.
@@ -93,7 +90,7 @@ Was written for 0.1.0 and kept its four one-time items long after they were
 done, which is how a checklist stops being read. Those moved to the listing
 section above; what is left runs every time.
 
-- [ ] `composer update` + `npm update` run; lockfiles committed (deps at latest).
+- [ ] Carve pins and ranges in both manifests checked and advanced; `composer update` + `npm update` run; lockfiles committed.
 - [ ] `npm run build` run against the updated deps (engine + editor bundles rebuilt + committed).
 - [ ] `./scripts/version.sh X.Y.Z` run; versions consistent.
 - [ ] `CHANGELOG.md` + `readme.txt` changelog updated.
