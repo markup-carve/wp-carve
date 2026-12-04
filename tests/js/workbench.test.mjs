@@ -53,6 +53,12 @@ test('maps 0.2 lint diagnostics to lines and columns', () => {
 	assert.equal(duplicate.column, 2)
 })
 
+test('nextpage gets a hint outside a code fence', () => {
+	const findings = lintCarve('First.\n\n<!--nextpage-->\n\n```carve\n<!--nextpage-->\n```\n')
+	const hints = findings.filter((d) => d.rule === 'nextpage-portability')
+	assert.deepEqual(hints.map((d) => [d.line, d.column, d.severity]), [[3, 1, 'hint']])
+})
+
 test('the host tree diff names added and changed blocks', () => {
 	const changes = semanticChanges('Para.\n', 'Para two.\n\nMore.\n', engine)
 	assert.deepEqual(changes.map((c) => [c.kind, c.type]), [['changed', 'paragraph'], ['added', 'paragraph']])

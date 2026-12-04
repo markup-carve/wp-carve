@@ -472,8 +472,28 @@ class Converter
         }
         $findings = array_map(
             static fn (Diagnostic $d): LintFinding => LintFinding::fromDiagnostic($d, $carve),
-            $diagnostics,
+            array_filter($diagnostics, static function (Diagnostic $d) use ($carve): bool {
+                if ($d->code !== 'html-comment-renders-as-text' || $d->startOffset < 0) {
+                    return true;
+                }
+                $lineStart = strrpos(substr($carve, 0, $d->startOffset), "\n");
+                $lineStart = $lineStart === false ? 0 : $lineStart + 1;
+                $lineEnd = strpos($carve, "\n", $d->startOffset);
+                $line = substr($carve, $lineStart, ($lineEnd === false ? strlen($carve) : $lineEnd) - $lineStart);
+
+                return $line !== Pagination::MARKER;
+            }),
         );
+        foreach (Pagination::nextpageOffsets($carve) as $offset) {
+            $before = substr($carve, 0, $offset);
+            $findings[] = new LintFinding(
+                substr_count($before, "\n") + 1,
+                1,
+                'nextpage-portability',
+                '<!--nextpage--> renders as text outside WordPress. Use {.page-break} above *** for a portable break; enable page splitting in settings for web pagination.',
+                'hint',
+            );
+        }
         usort($findings, static fn (LintFinding $a, LintFinding $b): int => [$a->line, $a->column] <=> [$b->line, $b->column]);
 
         return $findings;

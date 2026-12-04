@@ -18,6 +18,7 @@ The plugin moves to Carve 0.2: the server renderer runs carve-php 0.2, and the p
 
 ### Improvements
 
+- Whole-post Carve posts can opt into WordPress pagination at top-level `{.page-break}` thematic breaks. `<!--nextpage-->` still paginates, and lint now gives a portability hint for it.
 - The visual editor runs on the carve-grammars 0.2 Tiptap kit: it loads and writes Carve directly, and its admonition, details, spoiler and embed toolbar commands insert real Carve (#222).
 - Markdown and Djot paste, file import and bulk migration import through carve-php 0.2; Markdown reads GitHub Flavored Markdown (#223).
 - Details, spoilers, list tables, heading numbers and citations with an external bibliography render through the 0.2 engine (#223).

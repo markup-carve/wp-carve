@@ -33,6 +33,8 @@ Beyond a typical markup plugin:
 1. In your dashboard go to Plugins -> Add New, search for "Carve Markup", then install and activate. Or upload the plugin ZIP under Plugins -> Add New -> Upload Plugin.
 2. Configure under Settings -> Carve Markup.
 
+In whole-post Carve mode, `<!--nextpage-->` splits WordPress pages. `{.page-break}` above `***` makes a print or PDF break. The off-by-default "Split pages at {.page-break}" setting also splits WordPress pages at top-level print breaks. Each page resolves its own link definitions, footnotes and document abbreviations; site-wide abbreviations apply throughout.
+
 Installing from source (GitHub) instead? Run `composer install --no-dev`, optionally `npm install && npm run build` for the in-browser preview, then activate.
 
 == Screenshots ==

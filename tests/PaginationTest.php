@@ -6,7 +6,9 @@ namespace WpCarve\Test;
 
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
+use WP_Block;
 use WpCarve\Converter;
+use WpCarve\Pagination;
 use WpCarve\Plugin;
 use WpCarve\Settings;
 
@@ -28,6 +30,7 @@ class PaginationTest extends TestCase
     protected function setUp(): void
     {
         wpcarve_test_reset_hooks();
+        $GLOBALS['_wpcarve_test_options'] = [];
         wpcarve_test_set_post(self::POST, ['post_content' => self::SOURCE]);
         update_post_meta(self::POST, '_wpcarve_enabled', '1');
     }
@@ -35,6 +38,70 @@ class PaginationTest extends TestCase
     protected function tearDown(): void
     {
         unset($GLOBALS['pages'], $GLOBALS['page'], $GLOBALS['multipage'], $GLOBALS['id']);
+        unset($GLOBALS['_wpcarve_test_options']);
+    }
+
+    public function testPageBreakSettingDefaultsOffAndLeavesPagesAndHtmlAlone(): void
+    {
+        $source = "First.\n\n{.page-break}\n***\n\nSecond.";
+        wpcarve_test_set_post(self::POST, ['post_content' => $source]);
+        $this->assertFalse(Settings::get('split_page_breaks'));
+        $this->assertSame([$source], Pagination::splitPages([$source], get_post()));
+        $this->assertStringContainsString('class="page-break"', $this->render());
+    }
+
+    public function testTopLevelBreaksSplitAndKeepBlockPageLinks(): void
+    {
+        Settings::update(['split_page_breaks' => true]);
+        $source = "First.\n\n{#print .page-break data-x=1}\n***\n\nSecond.";
+        wpcarve_test_set_post(self::POST, ['post_content' => $source]);
+        $pages = Pagination::splitPages([$source], get_post());
+        $this->assertCount(2, $pages);
+        $GLOBALS['pages'] = $pages;
+        $GLOBALS['multipage'] = 1;
+        $GLOBALS['id'] = self::POST;
+        $GLOBALS['_wpcarve_test_page_links'] = '<p class="post-nav-links">Pages</p>';
+        try {
+            $GLOBALS['page'] = 1;
+            $first = $this->plugin()->maybeRenderPost($pages[0] . $GLOBALS['_wpcarve_test_page_links']);
+            $GLOBALS['page'] = 2;
+            $second = $this->render();
+        } finally {
+            unset($GLOBALS['_wpcarve_test_page_links']);
+        }
+        $this->assertStringContainsString('First.', $first);
+        $this->assertStringNotContainsString('Second.', $first);
+        $this->assertStringEndsWith('<p class="post-nav-links">Pages</p>', $first);
+        $this->assertStringContainsString('Second.', $second);
+        $this->assertStringNotContainsString('page-break', $first . $second);
+    }
+
+    public function testOtherPostsKeepCorePagesWhenSettingIsOn(): void
+    {
+        Settings::update(['split_page_breaks' => true]);
+        $source = "A\n\n{.page-break}\n***\n\nB";
+        wpcarve_test_set_post(self::POST, ['post_content' => $source]);
+        update_post_meta(self::POST, '_wpcarve_enabled', '');
+
+        $this->assertSame([$source], Pagination::splitPages([$source], get_post()));
+        $this->assertSame($source, $this->plugin()->maybeRenderPost($source));
+    }
+
+    public function testNestedFencedAndCommentedBreaksDoNotSplit(): void
+    {
+        $source = "A\n\n```carve\n{.page-break}\n***\n```\n\n> {.page-break}\n> ***\n\n- {.page-break}\n  ***\n\n::: note\n{.page-break}\n***\n:::\n\n%% {.page-break}\n%% ***\n\nB";
+        $this->assertSame([$source], Pagination::splitSource($source));
+    }
+
+    public function testBothMarkersAndEmptyEndPages(): void
+    {
+        Settings::update(['split_page_breaks' => true]);
+        $source = "First.\n\n{.page-break}\n***\n\nSecond.\n<!--nextpage-->\nThird.";
+        $parts = Pagination::splitPages(explode('<!--nextpage-->', $source), get_post());
+        $this->assertCount(3, $parts);
+        $this->assertStringContainsString('Third.', $parts[2]);
+        $this->assertCount(1, Pagination::splitSource("{.page-break}\n***\n\nOnly."));
+        $this->assertSame('', Pagination::splitSource("Only.\n\n{.page-break}\n***")[1]);
     }
 
     public function testEachPageRendersOnlyItsOwnChunk(): void
@@ -89,6 +156,58 @@ class PaginationTest extends TestCase
 
         $this->assertStringContainsString('First page.', $html);
         $this->assertStringNotContainsString('Other post', $html);
+    }
+
+    public function testOtherPostsGlobalsDoNotTruncateCarvePageBreaks(): void
+    {
+        Settings::update(['split_page_breaks' => true]);
+        wpcarve_test_set_post(self::POST, ['post_content' => "First section.\n\n{.page-break}\n***\n\nSecond section."]);
+        $GLOBALS['pages'] = ['Other post one.', 'Other post two.'];
+        $GLOBALS['multipage'] = 1;
+        $GLOBALS['page'] = 2;
+        $GLOBALS['id'] = self::POST + 1;
+
+        $html = $this->render();
+
+        $this->assertStringContainsString('First section.', $html);
+        $this->assertStringContainsString('Second section.', $html);
+    }
+
+    public function testPostContentBlockAddsMissingLinksForItsContextPost(): void
+    {
+        Settings::update(['split_page_breaks' => true]);
+        $source = "First section.\n\n{.page-break}\n***\n\nSecond section.";
+        wpcarve_test_set_post(self::POST + 1, ['post_content' => $source]);
+        update_post_meta(self::POST + 1, '_wpcarve_enabled', '1');
+        $GLOBALS['pages'] = Pagination::splitSource($source);
+        $GLOBALS['multipage'] = 1;
+        $GLOBALS['page'] = 1;
+        $GLOBALS['id'] = self::POST + 1;
+        $GLOBALS['_wpcarve_test_page_links'] = '<p class="post-nav-links">Pages</p>';
+        $block = new WP_Block();
+        $block->context['postId'] = self::POST + 1;
+        $GLOBALS['_wpcarve_test_current_post'] = self::POST;
+        $html = '<div class="wp-block-post-content"><div class="wpcarve">First section.</div></div>';
+
+        try {
+            $withLinks = $this->plugin()->maybeAddPostContentPageLinks($html, [], $block);
+            $alreadyLinked = $this->plugin()->maybeAddPostContentPageLinks(
+                '<div class="wp-block-post-content">' . $GLOBALS['_wpcarve_test_page_links'] . '</div>',
+                [],
+                $block,
+            );
+            $block->context['postId'] = self::POST;
+            $wrongPost = $this->plugin()->maybeAddPostContentPageLinks($html, [], $block);
+            Settings::update(['split_page_breaks' => false]);
+            $disabled = $this->plugin()->maybeAddPostContentPageLinks($html, [], $block);
+        } finally {
+            unset($GLOBALS['_wpcarve_test_page_links']);
+        }
+
+        $this->assertSame('<div class="wp-block-post-content"><div class="wpcarve">First section.</div><p class="post-nav-links">Pages</p></div>', $withLinks);
+        $this->assertSame(1, substr_count($alreadyLinked, 'post-nav-links'));
+        $this->assertSame($html, $wrongPost);
+        $this->assertSame($html, $disabled);
     }
 
     public function testALoneLeadingMarkerNeverRendersAsText(): void

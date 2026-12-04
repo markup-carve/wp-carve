@@ -319,6 +319,65 @@ $carve_check(
 );
 wp_delete_post($postId, true);
 
+$breakId = wp_insert_post([
+    'post_title' => 'Carve break pagination',
+    'post_status' => 'publish',
+    'post_content' => "First Carve section.\n\n{.page-break}\n***\n\nSecond Carve section.",
+]);
+update_post_meta($breakId, '_wpcarve_enabled', '1');
+\WpCarve\Settings::update(['split_page_breaks' => true]);
+$renderBreak = static function (int $page, bool $blockOutput) use ($breakId): string {
+    set_query_var('page', $page);
+    $GLOBALS['post'] = get_post($breakId);
+    setup_postdata($GLOBALS['post']);
+    if (!$blockOutput) {
+        return (string)apply_filters('the_content', get_the_content());
+    }
+    $block = new WP_Block(
+        ['blockName' => 'core/post-content', 'attrs' => [], 'innerBlocks' => [], 'innerHTML' => '', 'innerContent' => []],
+        ['postId' => $breakId, 'postType' => 'post'],
+    );
+
+    return $block->render();
+};
+$breakOne = $renderBreak(1, true);
+$breakTwo = $renderBreak(2, true);
+$breakQuery = new WP_Query(['p' => $breakId, 'page' => 2]);
+$invalidBreakQuery = new WP_Query(['p' => $breakId, 'page' => 3]);
+$carve_check(
+    'WordPress accepts valid Carve pages and rejects pages past the end',
+    apply_filters('pre_handle_404', false, $breakQuery) === true
+        && apply_filters('pre_handle_404', false, $invalidBreakQuery) === false,
+);
+$carve_check(
+    'post-content block shows page one and its links for Carve breaks',
+    str_contains($breakOne, 'First Carve section.') && !str_contains($breakOne, 'Second Carve section.')
+        && substr_count($breakOne, 'post-nav-links') === 1,
+    $carve_snippet($breakOne),
+);
+$carve_check(
+    'post-content block shows page two and its links for Carve breaks',
+    str_contains($breakTwo, 'Second Carve section.') && !str_contains($breakTwo, 'First Carve section.')
+        && substr_count($breakTwo, 'post-nav-links') === 1,
+    $carve_snippet($breakTwo),
+);
+$classicBreak = $renderBreak(1, false);
+$carve_check(
+    'classic content leaves page links to the template',
+    !str_contains($classicBreak, 'post-nav-links') && str_contains((string)wp_link_pages(['echo' => 0]), 'post-nav-links'),
+    $carve_snippet($classicBreak),
+);
+\WpCarve\Settings::update(['split_page_breaks' => false]);
+$unsplitBreak = $renderBreak(1, true);
+$carve_check(
+    'disabled page splitting keeps the break and adds no links',
+    str_contains($unsplitBreak, 'First Carve section.') && str_contains($unsplitBreak, 'Second Carve section.')
+        && str_contains($unsplitBreak, 'class="page-break"') && !str_contains($unsplitBreak, 'post-nav-links'),
+    $carve_snippet($unsplitBreak),
+);
+set_query_var('page', '');
+wp_delete_post($breakId, true);
+
 // --- Comment safe mode strips dangerous HTML ---------------------------------
 if (class_exists(\WpCarve\Converter::class)) {
     $converter = new \WpCarve\Converter([]);

@@ -53,6 +53,10 @@ npm install && npm run build   # optional: enables innovation A (instant preview
 
 Activate "Carve Markup", then configure under **Settings → Carve Markup**.
 
+## Page breaks
+
+In whole-post Carve mode, `<!--nextpage-->` splits a post into WordPress pages. `{.page-break}` above `***` is a print or PDF break. Enable **Split pages at `{.page-break}`** under Settings → Carve Markup to make top-level print breaks split WordPress pages too. The setting is off by default. See [page break settings](docs/settings.md#page-breaks-in-whole-post-carve-mode) for scope and reference behavior.
+
 ## Before you deactivate
 
 Carve Documents keep readable source in `post_content`, and comments keep it in

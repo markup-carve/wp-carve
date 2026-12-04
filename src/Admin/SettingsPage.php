@@ -144,6 +144,10 @@ class SettingsPage
         $this->toggle($s, 'enable_shortcode', __('[carve] shortcode', 'carve-markup'), __('Render Carve inside a [carve] shortcode.', 'carve-markup'));
         $this->toggle($s, 'enable_excerpts', __('Excerpts', 'carve-markup'), __('Render excerpts as Carve.', 'carve-markup'));
         $this->gridEnd();
+        $this->group(__('Post pagination', 'carve-markup'));
+        $this->grid();
+        $this->toggle($s, 'split_page_breaks', __('Split pages at {.page-break}', 'carve-markup'), __('In whole-post Carve mode, split web pages at top-level {.page-break} thematic breaks. Print breaks remain available when this is off.', 'carve-markup'));
+        $this->gridEnd();
         $this->group(__('Content profiles', 'carve-markup'));
         $this->grid();
         $this->select($s, 'post_profile', __('Post profile', 'carve-markup'), $profiles, __('Feature set allowed in posts and pages. Only Full permits raw HTML (via =html blocks), which is still sanitized through wp_kses; Article, Comment and Minimal render raw HTML as escaped text.', 'carve-markup'));

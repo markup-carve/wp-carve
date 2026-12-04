@@ -67,6 +67,14 @@ if (!class_exists('WP_Post')) {
     }
 }
 
+if (!class_exists('WP_Block')) {
+    class WP_Block
+    {
+        /** @var array<string, mixed> */
+        public array $context = [];
+    }
+}
+
 /**
  * A real hook registry, not a pair of no-ops.
  *

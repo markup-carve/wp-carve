@@ -14,6 +14,15 @@ Markup**.
 | `enable_comments` | `false` | Render comments as Carve (using the comment profile) and show the comment toolbar. |
 | `enable_shortcode` | `true` | Register the `[carve]…[/carve]` shortcode. |
 | `enable_excerpts` | `true` | Render `get_the_excerpt()` from Carve source for Carve posts. |
+| `split_page_breaks` | `false` | Split whole-post Carve posts into web pages at top-level `{.page-break}` thematic breaks. |
+
+## Page breaks in whole-post Carve mode
+
+`{.page-break}` on the line above `***` inserts a print or PDF page break. With **Split pages at `{.page-break}`** enabled, a top-level break also starts a new WordPress page and is omitted from the web render. The setting is off by default, so the break renders as `<hr class="page-break">` on one web page. Breaks inside code fences, quotes, lists, divs, and comments do not paginate.
+
+`<!--nextpage-->` starts a new WordPress page regardless of this setting. It does not work as a Carve page break outside WordPress; the linter gives a hint on its line. Both markers can occur in one post. WordPress page links work with either marker. A leading marker does not make an empty first page; a trailing marker leaves an empty last page.
+
+Each web page is rendered as its own Carve document, as with `<!--nextpage-->` today. Link definitions, footnotes, and document abbreviations need to be on the page that uses them. Site-wide abbreviations configured below apply to every page. Feeds and excerpts still render the whole post: feeds retain print breaks, and both omit `<!--nextpage-->`.
 
 ## Engine
 
