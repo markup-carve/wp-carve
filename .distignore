@@ -12,6 +12,7 @@
 /.playwright-mcp
 /.phpunit.cache
 /.distignore
+/.changelog-exempt
 /.wp-env.json
 /.wp-env.override.json
 /.wp-env.plugin-check.json
