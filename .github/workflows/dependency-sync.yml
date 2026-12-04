@@ -42,7 +42,11 @@ jobs:
       - name: Resolve current engines and rebuild shipped browser bundles
         run: |
           set -euo pipefail
-          composer require markup-carve/carve-grammars markup-carve/carve-php-media-embed --no-update --no-interaction --no-scripts --no-plugins
+          js_rev="$(git ls-remote https://github.com/markup-carve/carve-js.git refs/heads/main | cut -f1)"
+          grammar_rev="$(git ls-remote https://github.com/markup-carve/carve-grammars.git refs/heads/main | cut -f1)"
+          media_rev="$(git ls-remote https://github.com/markup-carve/carve-php-media-embed.git refs/heads/main | cut -f1)"
+          test -n "${js_rev}" && test -n "${grammar_rev}" && test -n "${media_rev}"
+          composer require "markup-carve/carve-grammars:dev-main#${grammar_rev}" "markup-carve/carve-php-media-embed:dev-main#${media_rev}" --no-update --no-interaction --no-scripts --no-plugins
           # Keep the reviewed dev-main commit in composer.lock until a tagged
           # carve-php release replaces it. Moving it needs a new corpus check.
           php_before="$(php -r '$l=json_decode(file_get_contents("composer.lock"), true); foreach ($l["packages"] as $p) if ($p["name"] === "markup-carve/carve-php") { echo $p["source"]["reference"] ?? ""; break; }')"
@@ -50,7 +54,7 @@ jobs:
           php_after="$(php -r '$l=json_decode(file_get_contents("composer.lock"), true); foreach ($l["packages"] as $p) if ($p["name"] === "markup-carve/carve-php") { echo $p["source"]["reference"] ?? ""; break; }')"
           test -n "${php_before}" && test "${php_before}" = "${php_after}" \
             || { echo '::error::dependency sync moved the reviewed carve-php commit'; exit 1; }
-          npm install --ignore-scripts @markup-carve/carve@latest @markup-carve/carve-grammars@latest
+          npm install --ignore-scripts "@markup-carve/carve@github:markup-carve/carve-js#${js_rev}" "@markup-carve/carve-grammars@github:markup-carve/carve-grammars#${grammar_rev}"
           npm run build
 
       - name: Open or refresh the synchronization pull request

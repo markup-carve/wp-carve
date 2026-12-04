@@ -30,7 +30,7 @@ Render Carve in posts, pages and comments, powered by the [`markup-carve/carve-p
 - **Content profiles** (`full` / `article` / `comment` / `minimal`) through the 0.2 `profile` option. Raw HTML renders only on authored surfaces whose profile allows it (`rawHtml`), and everything passes through `wp_kses`.
 - **Table of contents**, **heading permalinks**, **external link attributes**, **heading level shift**, **heading numbers**, **wiki links**, **smart typography** with a quote locale, **soft-break mode**, **tab normalization**, **Torchlight** highlighting, **Mermaid** and the other diagram fences - toggled in settings.
 - **Extensions by name.** Tabs, details, spoiler, code group, list table, the SVG image fence and semantic spans each have a toggle under **Settings → Carve Markup → Content → Extensions**. The server render and the live preview register the same set.
-- **Media embeds** via `:youtube[ID]` / `:vimeo[ID]` / `:media[URL]`, with a WordPress **oEmbed fallback** when the media-embed extension is off.
+- **Media embeds** via `:youtube[ID]` / `:vimeo[ID]` / `:media[URL]` in running text, or `::youtube[ID]{title="..."}` alone on its line as a block, with a WordPress **oEmbed fallback** when the media-embed extension is off.
 - **Paste conversion.** Paste or import Markdown, Djot, HTML or BBCode and convert it to Carve in place. The server converts Markdown, Djot and HTML (`POST /wp-json/carve/v1/ingest`); BBCode is converted in the browser by the carve-js importer (`assets/js/vendor/carve-import.js`), because Carve 0.2 imports BBCode in carve-js only.
 - **Frontmatter → meta/SEO.** Typed `---yaml` / `---json` / `---toml` frontmatter maps to excerpt, SEO description (Yoast/AIOSEO when present), canonical, and `_wpcarve_frontmatter` meta. Non-destructive.
 - **Bulk migrate**: convert existing posts to Carve in bulk. `wp carve migrate` - analyzes each post (skips block-editor / foreign-shortcode content), auto-detects Markdown vs HTML, converts safely (`--dry-run`, `--force`); or **Tools → Carve Migrate** for the same thing without CLI (the post list doubles as the dry-run preview). `wp carve lint` - read-only health check reporting render errors and visual-editor round-trip caveats.
@@ -52,6 +52,10 @@ npm install && npm run build   # optional: enables innovation A (instant preview
 ```
 
 Activate "Carve Markup", then configure under **Settings → Carve Markup**.
+
+## Page breaks
+
+In whole-post Carve mode, `<!--nextpage-->` splits a post into WordPress pages. `{.page-break}` above `***` is a print or PDF break. Enable **Split pages at `{.page-break}`** under Settings → Carve Markup to make top-level print breaks split WordPress pages too. The setting is off by default. See [page break settings](docs/settings.md#page-breaks-in-whole-post-carve-mode) for scope and reference behavior.
 
 ## Before you deactivate
 

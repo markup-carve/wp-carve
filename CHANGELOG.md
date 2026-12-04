@@ -20,6 +20,7 @@ The plugin moves to Carve 0.2: the server renderer runs carve-php 0.2, and the p
 
 ### Improvements
 
+- Whole-post Carve posts can opt into WordPress pagination at top-level `{.page-break}` thematic breaks. `<!--nextpage-->` still paginates, and lint now gives a portability hint for it.
 - The visual editor runs on the carve-grammars 0.2 Tiptap kit: it loads and writes Carve directly, and its admonition, details, spoiler and embed toolbar commands insert real Carve (#222).
 - Markdown and Djot paste, file import and bulk migration import through carve-php 0.2; Markdown reads GitHub Flavored Markdown (#223).
 - Details, spoilers, list tables, heading numbers and citations with an external bibliography render through the 0.2 engine (#223).
@@ -28,8 +29,16 @@ The plugin moves to Carve 0.2: the server renderer runs carve-php 0.2, and the p
 - `:youtube[...]`, `:vimeo[...]` and `:media[...]` embeds render and lint again when media embeds are on (#228).
 - Table of contents, `::: toc`, heading permalinks, external link attributes and wiki links are rebuilt on the 0.2 engine (#220).
 - Headings shifted past h6 get heading styles on the front end and in the editor previews, and muted editor headings stay readable on the dark preview (#237).
+- A `::youtube[ID]` line renders as a block embed (#247).
 
-**Full Changelog**: https://github.com/markup-carve/wp-carve/compare/0.1.13...0.2.0
+## [0.1.14] - 2026-11-28
+
+A security and pagination fix for whole-post Carve posts.
+
+### Fixes
+
+- A password-protected whole-post Carve post shows WordPress's password form again; before, the Carve render replaced it with the post text, so anyone could read it.
+- A whole-post Carve post split with `<!--nextpage-->` shows one page at a time, and block themes keep the page links; before, every page showed the whole post with the marker as text. Feeds and excerpts keep the whole post and drop the marker.
 
 ## [0.1.13] - 2026-11-12
 

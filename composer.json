@@ -11,11 +11,11 @@
     ],
     "require": {
         "php": ">=8.2",
-        "league/commonmark": "^2.9.2",
-        "markup-carve/carve-grammars": "dev-main#cd7f05fa6f413238efa532392b5eed130ee09bb7",
-        "markup-carve/carve-php": "dev-main#c82c14f20e85479a5f44da1f5bc281ccd20e8236",
-        "markup-carve/carve-php-media-embed": "dev-main#27498d470f6c4dd8bffd6cee271ef9af5811dca7",
-        "php-collective/djot": "^0.1.35",
+        "league/commonmark": "^2.10.10",
+        "markup-carve/carve-grammars": "dev-main#39ab02755c327ed21eaf00dbd85abde47859664a",
+        "markup-carve/carve-php": "dev-main#0d2e56c680fffccfc5b9fc12052344b61d36f01e",
+        "markup-carve/carve-php-media-embed": "dev-main#bf7d3b67b495c78dfd6dab7f8e36697e3f21309d",
+        "php-collective/djot": "^0.1.36",
         "torchlight/engine": "^1.0"
     },
     "minimum-stability": "dev",

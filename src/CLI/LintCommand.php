@@ -100,13 +100,14 @@ class LintCommand
                 }
             }
 
-            if ($status === 'ok' && $findings !== []) {
+            $warnings = array_filter($findings, static fn (string $finding): bool => !str_contains($finding, ' nextpage-portability '));
+            if ($status === 'ok' && $warnings !== []) {
                 $status = 'warn';
             }
             if ($status === 'error') {
                 $errors++;
             }
-            if ($findings !== []) {
+            if ($warnings !== []) {
                 $withWarnings++;
             }
             if ($status !== 'error' && $notes !== []) {

@@ -266,6 +266,127 @@ $carve_check(
 );
 wp_delete_post($postId, true);
 
+// --- A <!--nextpage--> post shows one page at a time --------------------------
+$postId = wp_insert_post([
+    'post_title' => 'Carve paginated',
+    'post_status' => 'publish',
+    'post_content' => "First page text.\n\n<!--nextpage-->\n\nSecond page text.",
+]);
+update_post_meta($postId, '_wpcarve_enabled', '1');
+$carve_page_render = static function (int $id, int $page): string {
+    set_query_var('page', $page);
+    $GLOBALS['post'] = get_post($id);
+    setup_postdata($GLOBALS['post']);
+
+    return (string)apply_filters('the_content', get_the_content());
+};
+$carve_page_one = $carve_page_render($postId, 1);
+$carve_page_two = $carve_page_render($postId, 2);
+set_query_var('page', '');
+$carve_check(
+    'page 1 of a nextpage post shows only page 1',
+    str_contains($carve_page_one, 'First page text.') && !str_contains($carve_page_one, 'Second page text.'),
+    $carve_snippet($carve_page_one),
+);
+$carve_check(
+    'page 2 of a nextpage post shows only page 2',
+    str_contains($carve_page_two, 'Second page text.') && !str_contains($carve_page_two, 'First page text.'),
+    $carve_snippet($carve_page_two),
+);
+$carve_check('the nextpage marker never renders as text', !str_contains($carve_page_one . $carve_page_two, 'nextpage'));
+set_query_var('page', 1);
+setup_postdata(get_post($postId));
+$carve_page_block = (string)apply_filters('the_content', get_the_content() . wp_link_pages(['echo' => 0]));
+$carve_check(
+    'page links the post-content block appends survive the render',
+    str_contains($carve_page_block, 'post-nav-links') && !str_contains($carve_page_block, 'Second page text.'),
+    $carve_snippet($carve_page_block),
+);
+$GLOBALS['wp_query']->is_feed = true;
+$carve_page_feed = $carve_page_render($postId, 1);
+$GLOBALS['wp_query']->is_feed = false;
+$carve_check(
+    'a feed carries every page of a nextpage post, without the marker',
+    str_contains($carve_page_feed, 'First page text.') && str_contains($carve_page_feed, 'Second page text.') && !str_contains($carve_page_feed, 'nextpage'),
+    $carve_snippet($carve_page_feed),
+);
+wp_update_post(['ID' => $postId, 'post_password' => 'carve-secret']);
+$carve_protected = $carve_page_render($postId, 1);
+$carve_check(
+    'a password-protected Carve post shows the password form, not its text',
+    str_contains($carve_protected, 'post-password-form') && !str_contains($carve_protected, 'First page text.'),
+    $carve_snippet($carve_protected),
+);
+wp_delete_post($postId, true);
+
+$breakId = wp_insert_post([
+    'post_title' => 'Carve break pagination',
+    'post_status' => 'publish',
+    'post_content' => "First Carve section.\n\n{.page-break}\n***\n\nSecond Carve section.",
+]);
+update_post_meta($breakId, '_wpcarve_enabled', '1');
+\WpCarve\Settings::update(['split_page_breaks' => true]);
+$renderBreak = static function (int $page, bool $blockOutput) use ($breakId): string {
+    set_query_var('page', $page);
+    $GLOBALS['post'] = get_post($breakId);
+    setup_postdata($GLOBALS['post']);
+    if (!$blockOutput) {
+        return (string)apply_filters('the_content', get_the_content());
+    }
+    $block = new WP_Block(
+        ['blockName' => 'core/post-content', 'attrs' => [], 'innerBlocks' => [], 'innerHTML' => '', 'innerContent' => []],
+        ['postId' => $breakId, 'postType' => 'post'],
+    );
+
+    return $block->render();
+};
+$breakOne = $renderBreak(1, true);
+$breakTwo = $renderBreak(2, true);
+$breakQuery = new WP_Query(['p' => $breakId, 'page' => 2]);
+$invalidBreakQuery = new WP_Query(['p' => $breakId, 'page' => 3]);
+$carve_check(
+    'WordPress accepts valid Carve pages and rejects pages past the end',
+    apply_filters('pre_handle_404', false, $breakQuery) === true
+        && apply_filters('pre_handle_404', false, $invalidBreakQuery) === false,
+);
+$leadingId = wp_insert_post([
+    'post_title' => 'Carve leading marker',
+    'post_status' => 'publish',
+    'post_content' => "\n<!--nextpage-->\nOne.\n\n{.page-break}\n***\n\nTwo.",
+]);
+update_post_meta($leadingId, '_wpcarve_enabled', '1');
+$leading = static fn (int $page): bool => apply_filters('pre_handle_404', false, new WP_Query(['p' => $leadingId, 'page' => $page]));
+$carve_check('a leading nextpage marker adds no page to the count', $leading(2) === true && $leading(3) === false);
+wp_delete_post($leadingId, true);
+$carve_check(
+    'post-content block shows page one and its links for Carve breaks',
+    str_contains($breakOne, 'First Carve section.') && !str_contains($breakOne, 'Second Carve section.')
+        && substr_count($breakOne, 'post-nav-links') === 1,
+    $carve_snippet($breakOne),
+);
+$carve_check(
+    'post-content block shows page two and its links for Carve breaks',
+    str_contains($breakTwo, 'Second Carve section.') && !str_contains($breakTwo, 'First Carve section.')
+        && substr_count($breakTwo, 'post-nav-links') === 1,
+    $carve_snippet($breakTwo),
+);
+$classicBreak = $renderBreak(1, false);
+$carve_check(
+    'classic content leaves page links to the template',
+    !str_contains($classicBreak, 'post-nav-links') && str_contains((string)wp_link_pages(['echo' => 0]), 'post-nav-links'),
+    $carve_snippet($classicBreak),
+);
+\WpCarve\Settings::update(['split_page_breaks' => false]);
+$unsplitBreak = $renderBreak(1, true);
+$carve_check(
+    'disabled page splitting keeps the break and adds no links',
+    str_contains($unsplitBreak, 'First Carve section.') && str_contains($unsplitBreak, 'Second Carve section.')
+        && str_contains($unsplitBreak, 'class="page-break"') && !str_contains($unsplitBreak, 'post-nav-links'),
+    $carve_snippet($unsplitBreak),
+);
+set_query_var('page', '');
+wp_delete_post($breakId, true);
+
 // --- Comment safe mode strips dangerous HTML ---------------------------------
 if (class_exists(\WpCarve\Converter::class)) {
     $converter = new \WpCarve\Converter([]);

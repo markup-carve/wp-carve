@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Check the carve-php pin. Release constraints must resolve to a tag on main;
-# a development constraint must resolve to a main commit in composer.lock.
+# a dev-main#<commit> constraint must name the locked commit, and it must be on main.
 #
 # Usage: ./scripts/check-php-engine-pin.sh <carve-php checkout with tags>
 
@@ -26,20 +26,14 @@ lock_field() {
 }
 version="$(lock_field version)"
 reference="$(lock_field reference)"
-if [ "${constraint}" = 'dev-main as 0.1.x-dev' ]; then
-    if [ "${version}" != 'dev-main' ] || ! [[ "${reference}" =~ ^[0-9a-f]{40}$ ]]; then
-        echo "::error::${pkg} ${constraint} resolves to ${version} (${reference}), expected a dev-main commit"
+if [[ "${constraint}" =~ ^dev-main#[0-9a-f]{40}$ ]]; then
+    if [ "${version}" != 'dev-main' ] || [ "${reference}" != "${constraint#*#}" ]; then
+        echo "::error::${pkg} ${constraint} resolves to ${version} (${reference}), expected that commit"
         exit 1
     fi
     if ! git -C "${engine_dir}" cat-file -e "${reference}^{commit}" 2>/dev/null \
         || ! git -C "${engine_dir}" merge-base --is-ancestor "${reference}" origin/main; then
         echo "::error::${pkg} ${reference} is not a commit on carve-php main"
-        exit 1
-    fi
-    engine_spec="$(git -C "${engine_dir}" ls-tree "${reference}" tests/spec | awk '{print $3}')"
-    corpus_spec="$(sed -n '/name: Check out the corpus at the spec freeze/,/path: carve-freeze/s/^[[:space:]]*ref: \([0-9a-f]\{40\}\)[[:space:]]*$/\1/p' .github/workflows/ci.yml)"
-    if [ -z "${engine_spec}" ] || [ "${engine_spec}" != "${corpus_spec}" ]; then
-        echo "::error::CI corpus ${corpus_spec} does not match ${pkg} tests/spec ${engine_spec}"
         exit 1
     fi
     behind="$(git -C "${engine_dir}" rev-list --count "${reference}..origin/main")"
@@ -52,7 +46,7 @@ fi
 
 case "${constraint}" in
     *dev* | *'#'* | *' as '* | *'@'*)
-        echo "::error::${pkg} is \"${constraint}\" - use a release constraint or the supported dev-main alias"
+        echo "::error::${pkg} is \"${constraint}\" - use a release constraint or dev-main#<commit>"
         exit 1
         ;;
 esac

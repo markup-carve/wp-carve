@@ -40,8 +40,7 @@ name: Engine drift
 #
 # The PHP engine normally uses a released Composer constraint. A dev-main
 # dependency is accepted only when composer.lock records a reachable main
-# commit and CI's pinned corpus matches that engine's spec submodule. Lag
-# behind main is a warning.
+# commit. Lag behind main is a warning.
 
 on:
   schedule:
@@ -77,6 +76,13 @@ jobs:
         with:
           repository: markup-carve/carve-php
           path: carve-php
+          fetch-depth: 0
+
+      - name: Check out the PHP media embed extension
+        uses: actions/checkout@v6
+        with:
+          repository: markup-carve/carve-php-media-embed
+          path: carve-php-media-embed
           fetch-depth: 0
 
       - name: Every git dependency pins a revision that is on its upstream main

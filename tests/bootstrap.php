@@ -67,6 +67,14 @@ if (!class_exists('WP_Post')) {
     }
 }
 
+if (!class_exists('WP_Block')) {
+    class WP_Block
+    {
+        /** @var array<string, mixed> */
+        public array $context = [];
+    }
+}
+
 /**
  * A real hook registry, not a pair of no-ops.
  *
@@ -359,6 +367,22 @@ if (!function_exists('is_main_query')) {
     }
 }
 
+if (!function_exists('wp_link_pages')) {
+    function wp_link_pages(array $args = []): string
+    {
+        return (string)($GLOBALS['_wpcarve_test_page_links'] ?? '');
+    }
+}
+
+if (!function_exists('post_password_required')) {
+    function post_password_required(mixed $post = null): bool
+    {
+        $post = $post instanceof WP_Post ? $post : get_post();
+
+        return $post !== null && $post->post_password !== '' && empty($GLOBALS['_wpcarve_test_password_ok']);
+    }
+}
+
 if (!function_exists('is_feed')) {
     function is_feed(): bool
     {
@@ -634,5 +658,12 @@ if (!function_exists('set_transient')) {
         ];
 
         return true;
+    }
+}
+
+if (!function_exists('wp_oembed_get')) {
+    function wp_oembed_get(string $url): string|false
+    {
+        return '<iframe src="' . $url . '"></iframe>';
     }
 }
