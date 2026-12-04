@@ -18,8 +18,8 @@
     "test:js": "npm run palette:check && node --test tests/js/*.test.mjs"
   },
   "dependencies": {
-    "@markup-carve/carve": "github:markup-carve/carve-js#c09f4250a541ad80d8aff0028860c839b2504006",
-    "@markup-carve/carve-grammars": "github:markup-carve/carve-grammars#39ab02755c327ed21eaf00dbd85abde47859664a",
+    "@markup-carve/carve": "github:markup-carve/carve-js#5ee40e4ed92f42643708bd21f6e7f9cb037bb361",
+    "@markup-carve/carve-grammars": "github:markup-carve/carve-grammars#0720b8df3c3acb39a377fec56da6baab7f7bfb0d",
     "prismjs": "^1.30.0"
   },
   "devDependencies": {
