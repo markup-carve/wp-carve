@@ -349,6 +349,15 @@ $carve_check(
     apply_filters('pre_handle_404', false, $breakQuery) === true
         && apply_filters('pre_handle_404', false, $invalidBreakQuery) === false,
 );
+$leadingId = wp_insert_post([
+    'post_title' => 'Carve leading marker',
+    'post_status' => 'publish',
+    'post_content' => "\n<!--nextpage-->\nOne.\n\n{.page-break}\n***\n\nTwo.",
+]);
+update_post_meta($leadingId, '_wpcarve_enabled', '1');
+$leading = static fn (int $page): bool => apply_filters('pre_handle_404', false, new WP_Query(['p' => $leadingId, 'page' => $page]));
+$carve_check('a leading nextpage marker adds no page to the count', $leading(2) === true && $leading(3) === false);
+wp_delete_post($leadingId, true);
 $carve_check(
     'post-content block shows page one and its links for Carve breaks',
     str_contains($breakOne, 'First Carve section.') && !str_contains($breakOne, 'Second Carve section.')

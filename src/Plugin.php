@@ -493,15 +493,13 @@ class Plugin
             return $preempt;
         }
 
-        // Core checks raw nextpage markers before content_pagination runs.
-        $pages = explode(Pagination::MARKER, (string)$post->post_content);
-        if ($pages[0] === '') {
-            array_shift($pages);
+        // Core's own 404 check counts only raw nextpage markers, before content_pagination runs.
+        if (!Pagination::hasPageBreak((string)$post->post_content)) {
+            return $preempt;
         }
+        $data = $query->generate_postdata($post);
 
-        $splitPages = Pagination::splitPages($pages, $post);
-
-        return count($splitPages) > count($pages) && $page <= count($splitPages);
+        return is_array($data) && $page <= $data['numpages'];
     }
 
     /**
