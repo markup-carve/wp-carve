@@ -1,0 +1,2 @@
+# Merged pull requests that carry no changelog entry, one per line: <number>: <reason>
+253: release upload tooling only, the plugin itself does not change
