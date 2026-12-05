@@ -62,11 +62,12 @@ final class CarveCliRunner implements UpgradeRunner
         $prefix = get_temp_dir() . 'wpcarve-upgrade-' . bin2hex(random_bytes(12)) . '-';
         $errorLog = $prefix . 'stderr.log';
         $paths = [];
+        // The temp dir can be shared with other local users and the sources may be
+        // private posts: files written here, and the CLI's stderr log, are owner-only.
+        $umask = umask(0077);
         try {
-            self::createPrivate($errorLog);
             foreach ($sources as $key => $source) {
                 $path = $prefix . count($paths) . '.crv';
-                self::createPrivate($path);
                 $paths[$key] = $path;
                 if (file_put_contents($path, $source) === false) {
                     throw new RuntimeException('Cannot write upgrade input.');
@@ -98,29 +99,11 @@ final class CarveCliRunner implements UpgradeRunner
 
             return $results;
         } finally {
+            umask($umask);
             foreach ([...array_values($paths), $errorLog] as $path) {
                 if (is_file($path)) {
                     wp_delete_file($path);
                 }
             }
         }
-    }
-
-    /**
-     * The temp dir can be shared with other local users, and the sources may be
-     * private posts: create each file empty and owner-only before writing to it.
-     *
-     * @throws \RuntimeException
-     */
-    private static function createPrivate(string $path): void
-    {
-        $handle = @fopen($path, 'xb');
-        if ($handle === false) {
-            throw new RuntimeException('Cannot create upgrade file.');
-        }
-        fclose($handle);
-        if (!chmod($path, 0600)) {
-            throw new RuntimeException('Cannot restrict upgrade file.');
-        }
-    }
-}
+    }}
