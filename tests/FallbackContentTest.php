@@ -72,5 +72,28 @@ namespace WpCarve\Test {
             self::assertSame('New source', $block['attrs']['carve']);
             self::assertFalse($method->invokeArgs($fallback, [&$block]));
         }
+
+        public function testTheEditorLoadsCarveBlocksWithoutFallbackHtml(): void
+        {
+            $raw = '<!-- wp:paragraph --><p>x</p><!-- /wp:paragraph -->'
+                . '<!-- wp:carve/markup {"carve":"# A \\u002d\\u002d\\u003e"} --><div class="wpcarve"><h1>A</h1></div><!-- /wp:carve/markup -->'
+                . '<!-- wp:carve/admonition {"carve":"b"} -->' . "\n<aside>b</aside>\n" . '<!-- /wp:carve/admonition -->'
+                . '<!-- wp:carve/markup {"carve":"c"} /-->';
+            $expected = '<!-- wp:paragraph --><p>x</p><!-- /wp:paragraph -->'
+                . '<!-- wp:carve/markup {"carve":"# A \\u002d\\u002d\\u003e"} /-->'
+                . '<!-- wp:carve/admonition {"carve":"b"} /-->'
+                . '<!-- wp:carve/markup {"carve":"c"} /-->';
+            self::assertSame($expected, FallbackContent::withoutFallback($raw));
+
+            $edit = new \WP_REST_Request();
+            $edit->set_param('context', 'edit');
+            $response = (new FallbackContent())->stripForEditor(new \WP_REST_Response(['content' => ['raw' => $raw, 'rendered' => 'r']]), null, $edit);
+            self::assertSame(['raw' => $expected, 'rendered' => 'r'], $response->get_data()['content']);
+
+            $view = new \WP_REST_Request();
+            $view->set_param('context', 'view');
+            $kept = (new FallbackContent())->stripForEditor(new \WP_REST_Response(['content' => ['raw' => $raw]]), null, $view);
+            self::assertSame($raw, $kept->get_data()['content']['raw']);
+        }
     }
 }
