@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Improvements
 
+- Update carve-grammars to 0.2.1 for more reliable first Shiki highlighting.
 - Add `wp carve upgrade` to preview and write Carve 0.1 source upgrades in stored posts, blocks and comments (#258).
 
 ## [0.2.0] - 2026-12-04
