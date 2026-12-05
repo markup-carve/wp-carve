@@ -303,6 +303,10 @@ jobs:
           id="$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
             --jq "[.[] | select(.tag_name == \"$VER\")] | first | .id")"
           [ -n "$id" ] && [ "$id" != null ] || { echo "::error::no release for $VER"; exit 1; }
+          # A resumed run may find the ZIP of the failed run; GitHub refuses a second asset of that name.
+          old="$(gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets" --paginate \
+            --jq ".[] | select(.name == \"$(basename "$ZIP")\") | .id")"
+          [ -z "$old" ] || gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$old"
           gh api -X POST "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$id/assets?name=$(basename "$ZIP")" \
             -H "Content-Type: application/zip" --input "$ZIP" --jq '.name'
           # `tag_name` goes with every PATCH, or a draft loses its tag; `-F` so
