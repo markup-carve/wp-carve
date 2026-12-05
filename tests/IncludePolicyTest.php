@@ -159,6 +159,17 @@ class IncludePolicyTest extends TestCase
         $this->assertStringNotContainsString('Included chapter text.', $this->renderPost(12));
     }
 
+    public function testASaveKeepingTrustLeavesTheBitAsItWas(): void
+    {
+        $this->saveAs(self::ADMIN, 14, "{{ chapter.crv }}\n");
+
+        IncludePolicy::keepingTrust(14, fn () => $this->saveAs(self::AUTHOR, 14, "{{ chapter.crv }}\n"));
+
+        $this->assertSame('1', get_post_meta(14, IncludePolicy::TRUST_META, true));
+        $this->saveAs(self::AUTHOR, 14, "{{ chapter.crv }}\n");
+        $this->assertSame('', get_post_meta(14, IncludePolicy::TRUST_META, true));
+    }
+
     public function testAnotherUsersSaveReEvaluatesTheBit(): void
     {
         $this->saveAs(self::ADMIN, 13, "{{ chapter.crv }}\n");

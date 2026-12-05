@@ -29,11 +29,13 @@ use WpCarve\CLI\DetachCommand;
 use WpCarve\CLI\LintCommand;
 use WpCarve\CLI\MigrateCommand;
 use WpCarve\CLI\SourceCommand;
+use WpCarve\CLI\UpgradeCommand;
 use WpCarve\Includes\IncludePolicy;
 use WpCarve\Ingest\PasteController;
 use WpCarve\Meta\FrontmatterMeta;
 use WpCarve\Meta\RenderCache;
 use WpCarve\Rest\RenderController;
+use WpCarve\Upgrade\ContentUpgrader;
 
 /**
  * Plugin bootstrap: registers all WordPress hooks and wires the feature units.
@@ -59,6 +61,9 @@ class Plugin
         // the plugin slug, and core's just-in-time loader handles the rest.
         $this->converter = Converter::fromSettings();
         $settings = Settings::all();
+        if (get_option(ContentUpgrader::SINCE_OPTION) === false) {
+            add_option(ContentUpgrader::SINCE_OPTION, min(gmdate('Y-m-d H:i:s'), ContentUpgrader::FIRST_02_RELEASE));
+        }
 
         // --- Rendering surfaces ---
         if (!empty($settings['enable_shortcode'])) {
@@ -129,6 +134,7 @@ class Plugin
             WP_CLI::add_command('carve backfill', new BackfillCommand());
             WP_CLI::add_command('carve detach', new DetachCommand());
             WP_CLI::add_command('carve source', new SourceCommand());
+            WP_CLI::add_command('carve upgrade', new UpgradeCommand());
         }
     }
 
