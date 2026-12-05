@@ -62,13 +62,16 @@ final class CarveCliRunner implements UpgradeRunner
         $prefix = get_temp_dir() . 'wpcarve-upgrade-' . bin2hex(random_bytes(12)) . '-';
         $errorLog = $prefix . 'stderr.log';
         $paths = [];
+        // The temp dir can be shared with other local users and the sources may be
+        // private posts: files written here, and the CLI's stderr log, are owner-only.
+        $umask = umask(0077);
         try {
             foreach ($sources as $key => $source) {
                 $path = $prefix . count($paths) . '.crv';
+                $paths[$key] = $path;
                 if (file_put_contents($path, $source) === false) {
                     throw new RuntimeException('Cannot write upgrade input.');
                 }
-                $paths[$key] = $path;
             }
             $args = [...$this->command, 'upgrade', '--write', '--json', ...array_values($paths)];
             // stderr goes to a file: reading two pipes in turn can block once the other one fills.
@@ -96,6 +99,7 @@ final class CarveCliRunner implements UpgradeRunner
 
             return $results;
         } finally {
+            umask($umask);
             foreach ([...array_values($paths), $errorLog] as $path) {
                 if (is_file($path)) {
                     wp_delete_file($path);

@@ -82,7 +82,7 @@ final class ContentUpgrader
         $since = is_string($since) && $since !== '' ? $since : null;
         $explicit = array_key_exists('post', $options);
         $postType = $options['post_type'] ?? 'any';
-        if ($explicit && (!is_numeric($options['post']) || (int)$options['post'] < 1)) {
+        if ($explicit && filter_var($options['post'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false) {
             throw new InvalidArgumentException('--post takes a post ID.');
         }
         $rows = [];

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace WpCarve\Test;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use WpCarve\Upgrade\BlockSources;
 use WpCarve\Upgrade\CarveCliRunner;
@@ -106,7 +107,16 @@ final class UpgradeTest extends TestCase
         self::assertSame('edited', \get_post(10)->post_content);
     }
 
-    public function testAnInvalidPostIdIsRefused(): void
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function invalidPostIds(): array
+    {
+        return ['zero' => ['0'], 'fraction' => ['1.5'], 'exponent' => ['1e1'], 'word' => ['ten']];
+    }
+
+    #[DataProvider('invalidPostIds')]
+    public function testAnInvalidPostIdIsRefused(string $id): void
     {
         $this->expectException(\InvalidArgumentException::class);
         (new ContentUpgrader(new class implements UpgradeRunner {
@@ -114,7 +124,7 @@ final class UpgradeTest extends TestCase
             {
                 return [];
             }
-        }))->run(['post' => '0', 'comments' => true, 'write' => true]);
+        }))->run(['post' => $id, 'comments' => true, 'write' => true]);
     }
 
     public function testMismatchIsNotWritten(): void
@@ -204,7 +214,7 @@ final class UpgradeTest extends TestCase
         ];
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('awkwardSources')]
+    #[DataProvider('awkwardSources')]
     public function testReplaceRoundTripsAwkwardSources(string $source): void
     {
         $content = '<!-- wp:carve/markup {"carve":"old"} /-->';
@@ -247,7 +257,12 @@ final class UpgradeTest extends TestCase
 
     public function testCliRunner(): void
     {
-        $runner = new CarveCliRunner([PHP_BINARY, __DIR__ . '/fixtures/fake-carve.php'], static function (string $shell): array {
+        $modes = [];
+        $runner = new CarveCliRunner([PHP_BINARY, __DIR__ . '/fixtures/fake-carve.php'], static function (string $shell) use (&$modes): array {
+            preg_match_all("/'([^']+\\.crv)'/", $shell, $files);
+            foreach ($files[1] as $file) {
+                $modes[] = fileperms($file) & 0777;
+            }
             exec($shell, $output, $exit);
 
             return [$exit, implode("\n", $output)];
@@ -256,5 +271,6 @@ final class UpgradeTest extends TestCase
         self::assertSame('new', $result->output);
         self::assertSame('pass', $result->check);
         self::assertTrue($result->changed);
+        self::assertSame([0600], $modes);
     }
 }
