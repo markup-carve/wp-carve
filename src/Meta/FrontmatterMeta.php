@@ -39,6 +39,7 @@ class FrontmatterMeta
         $data = $this->extract($post->post_content);
         if ($data === []) {
             delete_post_meta($postId, '_wpcarve_frontmatter');
+            delete_post_meta($postId, '_wpcarve_excerpt');
 
             return;
         }
@@ -47,6 +48,8 @@ class FrontmatterMeta
 
         if (!empty($data['excerpt']) && trim((string)$post->post_excerpt) === '') {
             update_post_meta($postId, '_wpcarve_excerpt', sanitize_text_field((string)$data['excerpt']));
+        } else {
+            delete_post_meta($postId, '_wpcarve_excerpt');
         }
 
         $description = (string)($data['description'] ?? $data['seo_description'] ?? '');
