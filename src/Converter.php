@@ -834,9 +834,9 @@ class Converter
             // Headings keep their ids on the heading element, as in 0.1, so TOC
             // and permalink anchors resolve.
             'sections' => false,
-            // 0.2 makes smart typography core and on by default; the plugin
-            // setting keeps its 0.1 default (off).
-            'smartTypography' => !empty($this->settings['smart_quotes']) && !$isComment,
+            // The 0.1 engine rendered glyphs everywhere whatever `smart_quotes`
+            // said, so the default stays on; `smart_quotes` adds locale quotes.
+            'smartTypography' => (bool)($this->settings['smart_typography'] ?? true),
         ];
         $softBreak = (string)($this->settings[$isComment ? 'comment_soft_break' : 'post_soft_break'] ?? 'newline');
         if (in_array($softBreak, ['space', 'br'], true)) {
@@ -861,7 +861,7 @@ class Converter
         if (!$isComment && !empty($this->settings['wikilinks_enabled'])) {
             $extensions = array_merge($extensions, Standard::definitions('carve.wiki') ?? []);
         }
-        if ($options['smartTypography'] && is_string($this->settings['smart_quotes_locale'] ?? null) && $this->settings['smart_quotes_locale'] !== '') {
+        if ($options['smartTypography'] && !$isComment && !empty($this->settings['smart_quotes']) && is_string($this->settings['smart_quotes_locale'] ?? null) && $this->settings['smart_quotes_locale'] !== '') {
             $extensions[] = SmartQuotes::bundle($this->settings['smart_quotes_locale']);
         }
         if (!$isComment) {

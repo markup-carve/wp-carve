@@ -74,6 +74,32 @@ class EngineWiringTest extends TestCase
         $this->assertStringContainsString("<code>    x\n", $html);
     }
 
+    public function testDefaultSettingsKeepSmartTypography(): void
+    {
+        $html = (new Converter(Settings::defaults()))->toHtml("It's \"quoted\" -- 1...2\n");
+
+        $this->assertStringContainsString('It’s “quoted” – 1…2', $html);
+    }
+
+    public function testCommentsKeepSmartTypography(): void
+    {
+        $html = (new Converter(Settings::defaults()))->toHtml("It's \"quoted\"\n", 'comment');
+
+        $this->assertStringContainsString('It’s “quoted”', $html);
+    }
+
+    public function testSmartTypographyCanBeTurnedOff(): void
+    {
+        $settings = Settings::defaults();
+        $settings['smart_typography'] = false;
+        $settings['smart_quotes'] = true;
+        $settings['smart_quotes_locale'] = 'de';
+
+        $html = (new Converter($settings))->toHtml("It's \"quoted\" -- 1...2\n");
+
+        $this->assertStringContainsString('It\'s "quoted" -- 1...2', $html);
+    }
+
     public function testSmartQuoteLocaleReachesTheEngine(): void
     {
         $settings = Settings::defaults();

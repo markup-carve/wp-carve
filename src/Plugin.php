@@ -634,6 +634,7 @@ class Plugin
         return [
             'extensions' => Extensions::enabled($settings),
             'softBreak' => (string)($settings['post_soft_break'] ?? 'newline'),
+            'smartTypography' => (bool)($settings['smart_typography'] ?? true),
             'smartQuotes' => !empty($settings['smart_quotes']),
             'quoteLocale' => (string)($settings['smart_quotes_locale'] ?? ''),
             'tabWidth' => !empty($settings['normalize_tabs']) ? max(0, min(16, (int)($settings['tab_width'] ?? 2))) : null,

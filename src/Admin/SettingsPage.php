@@ -186,7 +186,8 @@ class SettingsPage
         $this->gridEnd();
         $this->group(__('Typography', 'carve-markup'));
         $this->grid();
-        $this->toggle($s, 'smart_quotes', __('Smart quotes', 'carve-markup'), __('Curly quotes, dashes, and ellipses.', 'carve-markup'));
+        $this->toggle($s, 'smart_typography', __('Smart typography', 'carve-markup'), __('Curly quotes, dashes, and ellipses in posts and comments.', 'carve-markup'));
+        $this->toggle($s, 'smart_quotes', __('Locale quotes', 'carve-markup'), __('Quote marks for the locale below, in posts. Needs smart typography.', 'carve-markup'));
         $this->text($s, 'smart_quotes_locale', __('Locale', 'carve-markup'), __('Quote style, e.g. en, de, fr.', 'carve-markup'), 'smart_quotes');
         $this->toggle($s, 'normalize_tabs', __('Normalize tabs', 'carve-markup'), __('Replace tabs in code blocks and code spans with spaces (width below).', 'carve-markup'));
         $this->number($s, 'tab_width', __('Tab width', 'carve-markup'), __('Spaces per tab (0-16).', 'carve-markup'), 'normalize_tabs');

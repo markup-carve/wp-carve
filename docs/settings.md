@@ -55,7 +55,8 @@ See [Profiles & rendering](profiles.md) for what each profile means.
 | `external_links_nofollow` | `false` | Also add `nofollow` to the `rel`. |
 | `mentions_enabled` | `false` | Turn `@name` into an author-archive link and `#tag` into a tag-archive link. Off, both stay literal source text. Templates come from `home_url()`; override with `wpcarve_mention_url` / `wpcarve_tag_url` if your author base or permalinks differ. |
 | `wikilinks_enabled` | `false` | Turn `:wiki[Page Title]` into a link to the matching post or page. Unresolved links become `href="#"` and keep their `wikilink` class, so a theme can style `a.wikilink[href="#"]` as a broken link. Override resolution with `wpcarve_wikilink_url`. |
-| `smart_quotes` | `false` | Curly quotes / dashes (the 0.2 `smartTypography` option). |
+| `smart_typography` | `true` | Curly quotes, dashes and ellipses in posts, comments and the preview (the 0.2 `smartTypography` option). Turn it off to keep the characters as typed. |
+| `smart_quotes` | `false` | Locale-specific quote marks in posts, on top of smart typography. |
 | `smart_quotes_locale` | `en` | Locale for quote glyphs (e.g. `en`, `de`, `fr`, `de-CH`), through the `carve.smartQuotes` extension. |
 | `mermaid_enabled` | `false` | Render ` ```mermaid ` fenced blocks as diagrams. |
 | `chart_enabled` | `false` | Render ` ```chart ` blocks with Chart.js. |
