@@ -21,6 +21,7 @@ class PluginTest extends TestCase
     {
         $GLOBALS['_wpcarve_test_options'] = [];
         $GLOBALS['_wpcarve_test_caps'] = [];
+        $GLOBALS['_wpcarve_test_meta'] = [];
     }
 
     protected function tearDown(): void
@@ -28,6 +29,7 @@ class PluginTest extends TestCase
         unset(
             $GLOBALS['_wpcarve_test_options'],
             $GLOBALS['_wpcarve_test_caps'],
+            $GLOBALS['_wpcarve_test_meta'],
             $GLOBALS['_wpcarve_test_current_post'],
         );
     }
@@ -41,6 +43,18 @@ class PluginTest extends TestCase
         (new ReflectionProperty($plugin, 'converter'))->setValue($plugin, new Converter(Settings::defaults()));
 
         return $plugin->maybeRenderExcerpt('Core fallback');
+    }
+
+    public function testExcerptUsesFrontmatterExcerpt(): void
+    {
+        wpcarve_test_set_post(1, ['post_content' => "---yaml\nexcerpt: A short teaser\n---\n\nThe whole post body."]);
+        update_post_meta(1, '_wpcarve_enabled', true);
+        update_post_meta(1, '_wpcarve_excerpt', 'A short teaser');
+
+        $plugin = new Plugin();
+        (new ReflectionProperty($plugin, 'converter'))->setValue($plugin, new Converter(Settings::defaults()));
+
+        $this->assertSame('A short teaser', $plugin->maybeRenderExcerpt('Core fallback'));
     }
 
     public function testExcerptOmitsFootnoteDefinition(): void

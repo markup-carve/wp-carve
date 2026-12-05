@@ -334,10 +334,14 @@ class Plugin
             return $excerpt;
         }
         $src = '';
+        $frontmatterExcerpt = (string)get_post_meta($post->ID, '_wpcarve_excerpt', true);
         if (trim((string)$post->post_excerpt) !== '') {
             // A hand-written excerpt is Carve too, so it keeps being rendered
             // rather than shown with its markers.
             $src = (string)$post->post_excerpt;
+        } elseif ($frontmatterExcerpt !== '') {
+            // The frontmatter `excerpt` that FrontmatterMeta stored on save.
+            $src = $frontmatterExcerpt;
         } elseif (get_post_meta($post->ID, '_wpcarve_enabled', true)) {
             $src = Pagination::withoutMarkers((string)$post->post_content);
         } elseif (self::postHasCarveBlock($post)) {

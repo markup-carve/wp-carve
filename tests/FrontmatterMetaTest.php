@@ -67,6 +67,16 @@ class FrontmatterMetaTest extends TestCase
         $this->assertSame('', get_post_meta(2, '_wpcarve_excerpt', true));
     }
 
+    public function testExcerptMetaIsClearedWhenTheKeyIsRemoved(): void
+    {
+        update_post_meta(4, '_wpcarve_enabled', '1');
+        (new FrontmatterMeta())->onSave(4, $this->post(4, "---yaml\nexcerpt: Old teaser\n---\n\nBody\n"));
+
+        (new FrontmatterMeta())->onSave(4, $this->post(4, "---yaml\ndescription: Still here\n---\n\nBody\n"));
+
+        $this->assertSame('', get_post_meta(4, '_wpcarve_excerpt', true));
+    }
+
     public function testJsonFrontmatterMapsToMeta(): void
     {
         $post = $this->post(3, "---json\n{\"description\":\"JSON desc\",\"canonical\":\"https://e.test/p\"}\n---\n\nBody\n");
