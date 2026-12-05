@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixes
 
+- The block editor no longer reports "Block contains unexpected or invalid content" for Carve blocks that carry saved fallback HTML. The editor now loads them without it; the next save writes it back.
 - Posts, comments and the preview render curly quotes, dashes and ellipses again with default settings, as they did in 0.1. The new Settings > Content > Typography > Smart typography toggle (`smart_typography`, on by default) turns them off; `smart_quotes` now only adds the locale quote style on top (#257).
 
 ### Improvements

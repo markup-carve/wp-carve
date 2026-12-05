@@ -575,6 +575,11 @@ if (!class_exists('WP_REST_Response')) {
         {
             return $this->status;
         }
+
+        public function set_data(mixed $data): void
+        {
+            $this->data = $data;
+        }
     }
 }
 
