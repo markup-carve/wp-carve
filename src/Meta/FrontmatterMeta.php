@@ -68,6 +68,10 @@ class FrontmatterMeta
      */
     public function extract(string $content): array
     {
+        // Skip the full parse for the common post without frontmatter.
+        if (!str_contains(substr($content, 0, 64), '---')) {
+            return [];
+        }
         // Frontmatter is a core node in 0.2: the first child of the document.
         $first = Carve::parse($content)->children[0] ?? null;
         if ($first === null || $first->type !== 'frontmatter') {
