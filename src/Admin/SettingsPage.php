@@ -176,7 +176,7 @@ class SettingsPage
         $this->toggle($s, 'external_links_new_tab', __('Open external links in a new tab', 'carve-markup'), '', 'external_links');
         $this->toggle($s, 'external_links_nofollow', __('Add nofollow to external links', 'carve-markup'), '', 'external_links');
         $this->toggle($s, 'mentions_enabled', __('Link mentions and tags', 'carve-markup'), __('Turn @name into an author archive link and #tag into a tag archive link.', 'carve-markup'));
-        $this->toggle($s, 'wikilinks_enabled', __('Resolve wiki links', 'carve-markup'), __('Turn [[Page Title]] into a link to the matching post or page. Unresolved links stay in the text so a theme can style them as broken.', 'carve-markup'));
+        $this->toggle($s, 'wikilinks_enabled', __('Resolve wiki links', 'carve-markup'), __('Turn :wiki[Page Title] into a link to the matching post or page. Use wp carve upgrade for stored 0.1 source. Unresolved links stay in the text so a theme can style them as broken.', 'carve-markup'));
         $this->gridEnd();
         $this->group(__('Table of contents', 'carve-markup'));
         $this->grid();
