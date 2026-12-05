@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-05
+
 ### Fixes
 
 - Split mode in the Carve block keeps the syntax highlighting inside the source box. The highlight layer used to grow to the preview's height and paint text below the input, and the two panes now end at the same height.
@@ -579,7 +581,8 @@ Initial release.
 - Render caching at save time and a REST endpoint for headless WordPress.
 - WP-CLI migration command.
 
-[Unreleased]: https://github.com/markup-carve/wp-carve/compare/0.1.13...HEAD
+[Unreleased]: https://github.com/markup-carve/wp-carve/compare/0.2.1...HEAD
+[0.2.1]: https://github.com/markup-carve/wp-carve/compare/0.2.0...0.2.1
 [0.1.13]: https://github.com/markup-carve/wp-carve/compare/0.1.12...0.1.13
 [0.1.12]: https://github.com/markup-carve/wp-carve/compare/0.1.11...0.1.12
 [0.1.11]: https://github.com/markup-carve/wp-carve/compare/0.1.10...0.1.11
