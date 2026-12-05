@@ -4,7 +4,7 @@ Tags: carve, markup, markdown, djot, editor
 Requires at least: 6.3
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 0.2.0
+Stable tag: 0.2.1
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -45,6 +45,13 @@ Installing from source (GitHub) instead? Run `composer install --no-dev`, option
 4. The Carve Markup settings screen.
 
 == Changelog ==
+
+= 0.2.1 =
+* Fixed: posts, comments and the preview render curly quotes, dashes and ellipses again with default settings; Settings > Content > Typography > Smart typography turns them off.
+* Fixed: the block editor no longer reports invalid content for Carve blocks with saved fallback HTML.
+* Fixed: split mode keeps the syntax highlighting inside the source box.
+* New: `wp carve upgrade` previews and writes Carve 0.1 source upgrades in stored posts, blocks and comments.
+* carve-grammars 0.2.1 makes the first editor highlight more reliable.
 
 = 0.2.0 =
 * Breaking: posts, comments, previews and the visual editor render Carve 0.2. Run the 0.2 upgrade tool (`carve upgrade`) on content written for 0.1.

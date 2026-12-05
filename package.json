@@ -1,6 +1,6 @@
 {
   "name": "@markup-carve/wp-carve",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "Build tooling for the in-browser Carve engine bundle used by wp-carve.",
