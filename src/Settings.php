@@ -51,6 +51,7 @@ class Settings
             'external_links_nofollow' => false,
             'mentions_enabled' => false,
             'wikilinks_enabled' => false,
+            'smart_typography' => true,
             'smart_quotes' => false,
             'smart_quotes_locale' => 'en',
             'torchlight_enabled' => false,

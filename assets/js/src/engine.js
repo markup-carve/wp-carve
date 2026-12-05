@@ -33,13 +33,13 @@ export const EXTENSION_NAMES = Object.keys(EXTENSIONS)
 export function renderOptions(settings = {}) {
   const names = Array.isArray(settings.extensions) ? settings.extensions : EXTENSION_NAMES
   const bundles = names.filter((name) => Object.hasOwn(EXTENSIONS, name)).map((name) => EXTENSIONS[name]())
-  const smart = Boolean(settings.smartQuotes)
-  if (smart && settings.quoteLocale) {
+  const smart = settings.smartTypography ?? true
+  if (smart && settings.smartQuotes && settings.quoteLocale) {
     bundles.push(smartQuotes({ locale: String(settings.quoteLocale) }))
   }
   const options = {
     sections: false,
-    smartTypography: smart,
+    smartTypography: Boolean(smart),
     extensions: bundles.flatMap((b) => b.extensions),
     renderers: Object.assign({}, ...bundles.map((b) => b.renderers)),
   }

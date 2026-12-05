@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixes
+
+- Posts, comments and the preview render curly quotes, dashes and ellipses again with default settings, as they did in 0.1. The new Settings > Content > Typography > Smart typography toggle (`smart_typography`, on by default) turns them off; `smart_quotes` now only adds the locale quote style on top (#257).
+
 ## [0.2.0] - 2026-12-04
 
 The plugin moves to Carve 0.2: the server renderer runs carve-php 0.2, and the preview and editors run carve-js 0.2 with carve-grammars 0.2. Source written for 0.1 needs the 0.2 upgrade tool (`carve upgrade`); see the Carve spec's `UPGRADING.md`.
