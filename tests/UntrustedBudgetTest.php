@@ -2,29 +2,6 @@
 
 declare(strict_types=1);
 
-namespace {
-function get_comment(): ?object
-{
-    return $GLOBALS['_wpcarve_budget_comment'] ?? null;
-}
-
-function get_comment_meta(int $id, string $key, bool $single = false): mixed
-{
-    return $GLOBALS['_wpcarve_budget_meta'][$id][$key] ?? '';
-}
-
-function update_comment_meta(int $id, string $key, mixed $value): void
-{
-    $GLOBALS['_wpcarve_budget_meta'][$id][$key] = $value;
-}
-
-function delete_comment_meta(int $id, string $key): void
-{
-    unset($GLOBALS['_wpcarve_budget_meta'][$id][$key]);
-}
-
-}
-
 namespace WpCarve\Test {
 
 use PHPUnit\Framework\TestCase;

@@ -20,6 +20,7 @@ defined('WPCARVE_URL') || define('WPCARVE_URL', 'http://example.test/wp-content/
 // In-memory post store driven by tests via wpcarve_test_set_post().
 $GLOBALS['_wpcarve_test_posts'] = [];
 $GLOBALS['_wpcarve_test_meta'] = [];
+$GLOBALS['_wpcarve_test_comments'] = [];
 
 /**
  * * @param int $id
@@ -40,6 +41,7 @@ function wpcarve_test_set_post(int $id, array $fields): void
     $post->post_password = (string)($fields['post_password'] ?? '');
     $post->post_name = (string)($fields['post_name'] ?? 'demo-post');
     $post->post_title = (string)($fields['post_title'] ?? 'Demo post');
+    $post->post_modified_gmt = (string)($fields['post_modified_gmt'] ?? '2020-01-01 00:00:00');
     $GLOBALS['_wpcarve_test_posts'][$id] = $post;
     $GLOBALS['_wpcarve_test_current_post'] = $id;
 }
@@ -62,6 +64,8 @@ if (!class_exists('WP_Post')) {
         public string $post_password = '';
 
         public string $post_name = '';
+
+        public string $post_modified_gmt = '';
 
         public string $post_title = '';
     }
@@ -233,7 +237,7 @@ if (!function_exists('wp_update_post')) {
     {
         $id = (int)($data['ID'] ?? 0);
         if (isset($GLOBALS['_wpcarve_test_posts'][$id]) && isset($data['post_content'])) {
-            $GLOBALS['_wpcarve_test_posts'][$id]->post_content = (string)$data['post_content'];
+            $GLOBALS['_wpcarve_test_posts'][$id]->post_content = stripslashes((string)$data['post_content']);
         }
 
         return $id;
@@ -256,6 +260,7 @@ if (!function_exists('update_post_meta')) {
         return true;
     }
 }
+
 
 if (!function_exists('get_current_user_id')) {
     function get_current_user_id(): int
@@ -665,5 +670,78 @@ if (!function_exists('wp_oembed_get')) {
     function wp_oembed_get(string $url): string|false
     {
         return '<iframe src="' . $url . '"></iframe>';
+    }
+}
+
+if (!function_exists('get_posts')) {
+    function get_posts(array $args = []): array
+    {
+        $ids = [];
+        foreach ($GLOBALS['_wpcarve_test_posts'] as $id => $post) {
+            $type = $args['post_type'] ?? 'any';
+            if ($type === 'any' || in_array($post->post_type, (array)$type, true)) {
+                $ids[] = $id;
+            }
+        }
+        $per = (int)($args['posts_per_page'] ?? -1);
+
+        return $per > 0 ? array_slice($ids, ($args['paged'] - 1) * $per, $per) : $ids;
+    }
+}
+
+if (!function_exists('metadata_exists')) {
+    function metadata_exists(string $type, int $id, string $key): bool
+    {
+        $store = $type === 'post' ? '_wpcarve_test_meta' : '_wpcarve_budget_meta';
+        return array_key_exists($key, $GLOBALS[$store][$id] ?? []);
+    }
+}
+
+if (!function_exists('get_comments')) {
+    function get_comments(array $args = []): array
+    {
+        $comments = array_values(array_filter($GLOBALS['_wpcarve_test_comments'], static fn ($comment) => (($args['status'] ?? 'all') === 'all' || $comment->comment_approved === '1')
+            && (!isset($args['post_id']) || (int)($comment->comment_post_ID ?? 0) === $args['post_id'])));
+        $number = (int)($args['number'] ?? 0);
+
+        return $number > 0 ? array_slice($comments, (int)($args['offset'] ?? 0), $number) : $comments;
+    }
+}
+
+if (!function_exists('get_post_types')) {
+    /**
+     * @return array<string, string>
+     */
+    function get_post_types(): array
+    {
+        return ['post' => 'post', 'page' => 'page', 'wp_block' => 'wp_block', 'revision' => 'revision'];
+    }
+}
+
+if (!function_exists('get_comment')) {
+    function get_comment(): ?object
+    {
+        return $GLOBALS['_wpcarve_budget_comment'] ?? null;
+    }
+}
+
+if (!function_exists('get_comment_meta')) {
+    function get_comment_meta(int $id, string $key, bool $single = false): mixed
+    {
+        return $GLOBALS['_wpcarve_budget_meta'][$id][$key] ?? '';
+    }
+}
+
+if (!function_exists('update_comment_meta')) {
+    function update_comment_meta(int $id, string $key, mixed $value): void
+    {
+        $GLOBALS['_wpcarve_budget_meta'][$id][$key] = $value;
+    }
+}
+
+if (!function_exists('delete_comment_meta')) {
+    function delete_comment_meta(int $id, string $key): void
+    {
+        unset($GLOBALS['_wpcarve_budget_meta'][$id][$key]);
     }
 }

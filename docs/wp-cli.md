@@ -3,6 +3,45 @@
 The plugin registers `wp carve migrate` (`WpCarve\CLI\MigrateCommand`, backed by
 `WpCarve\Migration\Migrator`) and `wp carve lint` (`WpCarve\CLI\LintCommand`).
 
+## `wp carve upgrade`
+
+Upgrade stored Carve 0.1 source to Carve 0.2. Install Node.js and the CLI with
+`npm i -g @markup-carve/carve`, or pass `--carve=<path>` to use another
+executable. Run `wp carve upgrade` first to preview changes. Add `--write` to
+save sources that the CLI marks `pass` or `explained`.
+
+The command scans Carve blocks and whole-post Carve content in every post type
+that stores content, synced patterns and templates included. Use `--post=<id>`
+or `--post_type=<type>` to narrow the scan. Add `--comments` for approved
+comments, or `--all-comments` to include unapproved comments; with `--post` or
+`--post_type` only comments on those posts are included. `--verbose` prints
+individual rewrite records. Sources are sent to the CLI in batches of 100.
+
+The CLI reads every source as Carve 0.1, so the command skips content that is
+0.2 already:
+
+- Sources it wrote before. It stores a hash of each written source in
+  `_wpcarve_02_upgraded`, so a later run still picks up blocks that needed
+  review the first time.
+- Posts modified and comments written since the site moved to 0.2. The plugin
+  stores that time in the `wpcarve_syntax_02_since` option the first time it
+  runs, and never later than the 0.2.0 release (2026-12-04 18:12:11 UTC),
+  because 0.2.0 did not record it. Pass `--since="Y-m-d H:i:s"` (UTC) when you
+  know when the site really updated.
+
+Skipped sources are listed with the reason. To upgrade a post edited since then
+that still holds 0.1 source, name it with `--post=<id>`. That upgrades every
+Carve source in the post, so check first that none of it was written in 0.2. Its
+comments keep the date check. A post that changes while the command runs is
+left alone and reported as failed.
+
+Before the first post write, the command saves its original content in
+`_wpcarve_pre02_content`. Each write goes through `wp_update_post`, so it adds a
+revision and updates the post's modified date. The save skips kses, since
+only Carve source changes, and keeps the post's include trust as it was.
+For comments, it saves the original source in `_wpcarve_raw_pre02`. A `mismatch`
+needs manual review and is never written.
+
 ## Deactivation commands
 
 `wp carve backfill` refreshes the saved HTML in existing Carve blocks. Use

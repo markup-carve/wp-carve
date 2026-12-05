@@ -35,6 +35,8 @@ class IncludePolicy
 
     private static bool $writing = false;
 
+    private static ?int $keepTrustFor = null;
+
     public function register(): void
     {
         add_action('save_post', [$this, 'onSave'], 1, 2);
@@ -48,7 +50,7 @@ class IncludePolicy
      */
     public function onSave(int $postId, WP_Post $post): void
     {
-        if (wp_is_post_revision($postId)) {
+        if (wp_is_post_revision($postId) || self::$keepTrustFor === $postId) {
             return;
         }
 
@@ -63,6 +65,26 @@ class IncludePolicy
             update_post_meta($postId, self::TRUST_META, '1');
         } finally {
             self::$writing = false;
+        }
+    }
+
+    /**
+     * Runs a save that must leave the post's include trust as it is, such as a
+     * source upgrade from WP-CLI, which has no user whose trust could apply.
+     *
+     * @param int $postId
+     * @param callable(): mixed $save
+     *
+     * @return mixed
+     */
+    public static function keepingTrust(int $postId, callable $save): mixed
+    {
+        $previous = self::$keepTrustFor;
+        self::$keepTrustFor = $postId;
+        try {
+            return $save();
+        } finally {
+            self::$keepTrustFor = $previous;
         }
     }
 
