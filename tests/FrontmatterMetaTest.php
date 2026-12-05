@@ -77,6 +77,15 @@ class FrontmatterMetaTest extends TestCase
         $this->assertSame('', get_post_meta(4, '_wpcarve_excerpt', true));
     }
 
+    public function testStoredFrontmatterKeepsItsJsonEscapes(): void
+    {
+        update_post_meta(6, '_wpcarve_enabled', '1');
+        (new FrontmatterMeta())->onSave(6, $this->post(6, "---yaml\ntitle: He said \"hi\" here\n---\n\nBody\n"));
+
+        $stored = json_decode((string)get_post_meta(6, '_wpcarve_frontmatter', true), true);
+        $this->assertSame('He said "hi" here', $stored['title'] ?? null);
+    }
+
     public function testJsonFrontmatterMapsToMeta(): void
     {
         $post = $this->post(3, "---json\n{\"description\":\"JSON desc\",\"canonical\":\"https://e.test/p\"}\n---\n\nBody\n");

@@ -45,9 +45,9 @@ class PluginTest extends TestCase
         return $plugin->maybeRenderExcerpt('Core fallback');
     }
 
-    private function excerptWithMeta(array $meta): string
+    private function excerptWithMeta(array $meta, string $excerpt = 'A short teaser'): string
     {
-        wpcarve_test_set_post(1, ['post_content' => "---yaml\nexcerpt: A short teaser\n---\n\nThe whole post body."]);
+        wpcarve_test_set_post(1, ['post_content' => "---yaml\n" . ($excerpt === '' ? 'title: T' : "excerpt: $excerpt") . "\n---\n\nThe whole post body."]);
         foreach ($meta as $key => $value) {
             update_post_meta(1, $key, $value);
         }
@@ -60,10 +60,15 @@ class PluginTest extends TestCase
 
     public function testExcerptUsesFrontmatterExcerpt(): void
     {
-        $this->assertSame('A short teaser', $this->excerptWithMeta([
-            '_wpcarve_enabled' => true,
-            '_wpcarve_frontmatter' => '{"excerpt":"A short teaser"}',
-        ]));
+        $this->assertSame('A short teaser', $this->excerptWithMeta(['_wpcarve_enabled' => true]));
+    }
+
+    public function testFrontmatterExcerptKeepsQuotesAndAutolinks(): void
+    {
+        $this->assertSame(
+            'Read https://example.com, he said “hi”.',
+            $this->excerptWithMeta(['_wpcarve_enabled' => true], 'Read <https://example.com>, he said "hi".'),
+        );
     }
 
     public function testExcerptIgnoresStaleExcerptMeta(): void
@@ -71,17 +76,20 @@ class PluginTest extends TestCase
         // Releases before 0.2.1 never cleared _wpcarve_excerpt once the key left the frontmatter.
         $this->assertSame('The whole post body.', $this->excerptWithMeta([
             '_wpcarve_enabled' => true,
-            '_wpcarve_frontmatter' => '{"title":"T"}',
             '_wpcarve_excerpt' => 'Old teaser',
-        ]));
+        ], ''));
     }
 
     public function testExcerptIgnoresFrontmatterOfPostOutOfCarveMode(): void
     {
-        $this->assertSame('Core fallback', $this->excerptWithMeta([
-            '_wpcarve_frontmatter' => '{"excerpt":"A short teaser"}',
-            '_wpcarve_excerpt' => 'A short teaser',
-        ]));
+        $this->assertSame('Core fallback', $this->excerptWithMeta(['_wpcarve_excerpt' => 'A short teaser']));
+    }
+
+    public function testExcerptIgnoresFrontmatterWhenMappingIsOff(): void
+    {
+        $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['frontmatter_meta' => false] + Settings::defaults();
+
+        $this->assertSame('The whole post body.', $this->excerptWithMeta(['_wpcarve_enabled' => true]));
     }
 
     public function testExcerptOmitsFootnoteDefinition(): void

@@ -339,7 +339,7 @@ class Plugin
             // rather than shown with its markers.
             $src = (string)$post->post_excerpt;
         } elseif (get_post_meta($post->ID, '_wpcarve_enabled', true)) {
-            $src = self::frontmatterExcerpt($post->ID);
+            $src = self::frontmatterExcerpt((string)$post->post_content);
             if ($src === '') {
                 $src = Pagination::withoutMarkers((string)$post->post_content);
             }
@@ -363,16 +363,18 @@ class Plugin
     }
 
     /**
-     * The frontmatter `excerpt` as of the last save. Read from
-     * `_wpcarve_frontmatter`, which every save rewrites whole, not from
-     * `_wpcarve_excerpt`, which releases before 0.2.1 never cleared.
+     * The `excerpt` of the post's current frontmatter. Read from the source, not
+     * from meta: `_wpcarve_excerpt` was never cleared before 0.2.1, and saves stop
+     * updating meta once the frontmatter_meta setting is off.
      */
-    private static function frontmatterExcerpt(int $postId): string
+    private static function frontmatterExcerpt(string $content): string
     {
-        $data = json_decode((string)get_post_meta($postId, '_wpcarve_frontmatter', true), true);
-        $excerpt = is_array($data) ? ($data['excerpt'] ?? '') : '';
+        if (!Settings::get('frontmatter_meta')) {
+            return '';
+        }
+        $excerpt = (new FrontmatterMeta())->extract($content)['excerpt'] ?? '';
 
-        return is_scalar($excerpt) ? sanitize_text_field((string)$excerpt) : '';
+        return is_scalar($excerpt) ? trim((string)$excerpt) : '';
     }
 
     /**
