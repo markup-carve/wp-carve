@@ -447,13 +447,25 @@
 
 .wpcarve-split .wpcarve-source {
 	min-height: 28em;
+	height: 70vh;
 	resize: vertical;
+}
+
+/* The highlight layer fills this wrapper; a grid-stretched wrapper would paint
+   text below the textarea, so it keeps the textarea's own height. */
+.wpcarve-split .wpcarve-highlight-editor {
+	align-self: start;
+}
+
+.wpcarve-highlight-editor .wpcarve-source {
+	display: block;
 }
 
 .wpcarve-split .wpcarve-preview {
 	margin-top: 0;
 	min-height: 28em;
 	max-height: 70vh;
+	box-sizing: border-box;
 	overflow: auto;
 }
 
@@ -461,6 +473,10 @@
 .wpcarve-block.is-carve-fullscreen .wpcarve-split .wpcarve-preview {
 	min-height: 78vh;
 	max-height: none;
+}
+
+.wpcarve-block.is-carve-fullscreen .wpcarve-split .wpcarve-source {
+	height: 78vh;
 }
 
 /* Diagram export controls (copy / download), revealed on hover. */
