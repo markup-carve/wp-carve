@@ -745,3 +745,17 @@ if (!function_exists('delete_comment_meta')) {
         unset($GLOBALS['_wpcarve_budget_meta'][$id][$key]);
     }
 }
+
+if (!function_exists('get_temp_dir')) {
+    function get_temp_dir(): string
+    {
+        return rtrim(sys_get_temp_dir(), '/') . '/';
+    }
+}
+
+if (!function_exists('wp_delete_file')) {
+    function wp_delete_file(string $file): void
+    {
+        @unlink($file);
+    }
+}

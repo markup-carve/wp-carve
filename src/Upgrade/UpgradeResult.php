@@ -8,7 +8,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-final readonly class UpgradeResult
+final class UpgradeResult
 {
     public bool $writable;
 

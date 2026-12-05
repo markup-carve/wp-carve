@@ -247,7 +247,11 @@ final class UpgradeTest extends TestCase
 
     public function testCliRunner(): void
     {
-        $runner = new CarveCliRunner([PHP_BINARY, __DIR__ . '/fixtures/fake-carve.php']);
+        $runner = new CarveCliRunner([PHP_BINARY, __DIR__ . '/fixtures/fake-carve.php'], static function (string $shell): array {
+            exec($shell, $output, $exit);
+
+            return [$exit, implode("\n", $output)];
+        });
         $result = $runner->run(['first' => 'old'])['first'];
         self::assertSame('new', $result->output);
         self::assertSame('pass', $result->check);

@@ -17,21 +17,36 @@ use WpCarve\Includes\IncludePolicy;
 final class ContentUpgrader
 {
     /**
+     * Option holding the UTC time the 0.2 plugin first ran on this site.
+     *
      * @var string
      */
     public const SINCE_OPTION = 'wpcarve_syntax_02_since';
 
     /**
-     * @var int
+     * 0.2.0 shipped without recording its install time; nothing saved since can be trusted to be 0.1.
+     *
+     * @var string
      */
-    /** Hashes of the sources this command wrote, so a second run leaves them alone. */
-    private const DONE_META = '_wpcarve_02_upgraded';
-
-    /** 0.2.0 shipped without recording its install time; nothing saved since can be trusted to be 0.1. */
-    private const SAVED_AT_META = '_wpcarve_02_upgraded_at';
-
     public const FIRST_02_RELEASE = '2026-12-04 18:12:11';
 
+    /**
+     * Hashes of the sources this command wrote, so a second run leaves them alone.
+     *
+     * @var string
+     */
+    private const DONE_META = '_wpcarve_02_upgraded';
+
+    /**
+     * The post's modified date after this command's own save.
+     *
+     * @var string
+     */
+    private const SAVED_AT_META = '_wpcarve_02_upgraded_at';
+
+    /**
+     * @var int
+     */
     private const BATCH = 100;
 
     /**
@@ -55,6 +70,8 @@ final class ContentUpgrader
 
     /**
      * @param array<string, mixed> $options
+     *
+     * @throws \InvalidArgumentException When the post ID is not a positive integer.
      *
      * @return array<string, array{result: \WpCarve\Upgrade\UpgradeResult, written: bool, error: ?string, kind: string, id: int, index: ?int}>
      */
@@ -154,7 +171,7 @@ final class ContentUpgrader
 
             return;
         }
-        for ($page = 1; ; $page++) {
+        for ($page = 1;; $page++) {
             $ids = get_posts([
                 'post_type' => $postType === 'any' ? self::postTypes() : $postType,
                 'post_status' => 'any',
@@ -168,6 +185,7 @@ final class ContentUpgrader
             if ($ids === []) {
                 return;
             }
+
             yield $ids;
         }
     }
@@ -187,6 +205,8 @@ final class ContentUpgrader
     /**
      * Drops the sources this command wrote before: the upgrade is not idempotent.
      *
+     * @param string $kind
+     * @param int $id
      * @param array<string, string> $sources
      *
      * @return array<string, string>
@@ -213,6 +233,8 @@ final class ContentUpgrader
     }
 
     /**
+     * @param string $kind
+     * @param int $id
      * @param array<int, string> $outputs
      */
     private function markDone(string $kind, int $id, array $outputs): void
