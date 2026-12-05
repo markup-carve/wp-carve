@@ -39,14 +39,18 @@ class FrontmatterMeta
         $data = $this->extract($post->post_content);
         if ($data === []) {
             delete_post_meta($postId, '_wpcarve_frontmatter');
+            delete_post_meta($postId, '_wpcarve_excerpt');
 
             return;
         }
 
-        update_post_meta($postId, '_wpcarve_frontmatter', wp_json_encode($data));
+        // update_post_meta() unslashes, which would strip the JSON escapes.
+        update_post_meta($postId, '_wpcarve_frontmatter', wp_slash((string)wp_json_encode($data)));
 
         if (!empty($data['excerpt']) && trim((string)$post->post_excerpt) === '') {
             update_post_meta($postId, '_wpcarve_excerpt', sanitize_text_field((string)$data['excerpt']));
+        } else {
+            delete_post_meta($postId, '_wpcarve_excerpt');
         }
 
         $description = (string)($data['description'] ?? $data['seo_description'] ?? '');
@@ -62,8 +66,12 @@ class FrontmatterMeta
     /**
      * @return array<string, mixed>
      */
-    private function extract(string $content): array
+    public function extract(string $content): array
     {
+        // Skip the full parse for the common post without frontmatter.
+        if (!str_contains(substr($content, 0, 64), '---')) {
+            return [];
+        }
         // Frontmatter is a core node in 0.2: the first child of the document.
         $first = Carve::parse($content)->children[0] ?? null;
         if ($first === null || $first->type !== 'frontmatter') {

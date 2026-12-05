@@ -339,7 +339,10 @@ class Plugin
             // rather than shown with its markers.
             $src = (string)$post->post_excerpt;
         } elseif (get_post_meta($post->ID, '_wpcarve_enabled', true)) {
-            $src = Pagination::withoutMarkers((string)$post->post_content);
+            $src = self::frontmatterExcerpt((string)$post->post_content);
+            if ($src === '') {
+                $src = Pagination::withoutMarkers((string)$post->post_content);
+            }
         } elseif (self::postHasCarveBlock($post)) {
             // Block posts previously fell through to core, which drops the
             // dynamic block entirely (empty excerpt) - or, when the comment
@@ -357,6 +360,21 @@ class Plugin
         $text = trim((string)preg_replace('/\s+/u', ' ', $text));
 
         return wp_trim_words($text, 55);
+    }
+
+    /**
+     * The `excerpt` of the post's current frontmatter. Read from the source, not
+     * from meta: `_wpcarve_excerpt` was never cleared before 0.2.1, and saves stop
+     * updating meta once the frontmatter_meta setting is off.
+     */
+    private static function frontmatterExcerpt(string $content): string
+    {
+        if (!Settings::get('frontmatter_meta')) {
+            return '';
+        }
+        $excerpt = (new FrontmatterMeta())->extract($content)['excerpt'] ?? '';
+
+        return is_scalar($excerpt) ? trim((string)$excerpt) : '';
     }
 
     /**
