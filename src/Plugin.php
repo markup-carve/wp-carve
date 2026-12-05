@@ -334,16 +334,15 @@ class Plugin
             return $excerpt;
         }
         $src = '';
-        $frontmatterExcerpt = (string)get_post_meta($post->ID, '_wpcarve_excerpt', true);
         if (trim((string)$post->post_excerpt) !== '') {
             // A hand-written excerpt is Carve too, so it keeps being rendered
             // rather than shown with its markers.
             $src = (string)$post->post_excerpt;
-        } elseif ($frontmatterExcerpt !== '') {
-            // The frontmatter `excerpt` that FrontmatterMeta stored on save.
-            $src = $frontmatterExcerpt;
         } elseif (get_post_meta($post->ID, '_wpcarve_enabled', true)) {
-            $src = Pagination::withoutMarkers((string)$post->post_content);
+            $src = self::frontmatterExcerpt($post->ID);
+            if ($src === '') {
+                $src = Pagination::withoutMarkers((string)$post->post_content);
+            }
         } elseif (self::postHasCarveBlock($post)) {
             // Block posts previously fell through to core, which drops the
             // dynamic block entirely (empty excerpt) - or, when the comment
@@ -361,6 +360,19 @@ class Plugin
         $text = trim((string)preg_replace('/\s+/u', ' ', $text));
 
         return wp_trim_words($text, 55);
+    }
+
+    /**
+     * The frontmatter `excerpt` as of the last save. Read from
+     * `_wpcarve_frontmatter`, which every save rewrites whole, not from
+     * `_wpcarve_excerpt`, which releases before 0.2.1 never cleared.
+     */
+    private static function frontmatterExcerpt(int $postId): string
+    {
+        $data = json_decode((string)get_post_meta($postId, '_wpcarve_frontmatter', true), true);
+        $excerpt = is_array($data) ? ($data['excerpt'] ?? '') : '';
+
+        return is_scalar($excerpt) ? sanitize_text_field((string)$excerpt) : '';
     }
 
     /**

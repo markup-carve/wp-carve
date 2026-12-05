@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixes
 
-- An `excerpt` in a post's frontmatter is the post excerpt again when the post has no hand-written one. It was saved on every save but never shown, so archives and feeds used the first 55 words instead. Removing the key now clears the stored value too.
+- An `excerpt` in the frontmatter of a whole-post Carve post is its excerpt when it has no hand-written one. The plugin stored it on save but never showed it, so archives and feeds used the first 55 words instead.
 - Split mode in the Carve block keeps the syntax highlighting inside the source box. The highlight layer used to grow to the preview's height and paint text below the input, and the two panes now end at the same height.
 - The block editor no longer reports "Block contains unexpected or invalid content" for Carve blocks that carry saved fallback HTML. The editor now loads them without it; the next save writes it back.
 - Posts, comments and the preview render curly quotes, dashes and ellipses again with default settings, as they did in 0.1. The new Settings > Content > Typography > Smart typography toggle (`smart_typography`, on by default) turns them off; `smart_quotes` now only adds the locale quote style on top (#257).

@@ -47,6 +47,7 @@ Installing from source (GitHub) instead? Run `composer install --no-dev`, option
 == Changelog ==
 
 = 0.2.1 =
+* Fixed: an `excerpt` in a whole-post Carve post's frontmatter is used as its excerpt when it has no hand-written one.
 * Fixed: posts, comments and the preview render curly quotes, dashes and ellipses again with default settings; Settings > Content > Typography > Smart typography turns them off.
 * Fixed: the block editor no longer reports invalid content for Carve blocks with saved fallback HTML.
 * Fixed: split mode keeps the syntax highlighting inside the source box.
