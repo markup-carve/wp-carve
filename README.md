@@ -42,7 +42,3 @@ This is *strong* text.
 - [Carve documentation](https://markup-carve.github.io/carve/)
 - [Plugin guide and feature overview](docs/README.md)
 - [REST API](docs/rest-api.md)
-
-## License
-
-[MIT](LICENSE)
