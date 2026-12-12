@@ -462,6 +462,9 @@ class Converter
         $options = $this->optionsFor($context === 'editor' ? 'editor' : 'text:' . $context, $profileOverride);
         if (self::hasWriter('plain')) {
             $tree = Carve::parse($source, (new EngineOptions($options))->parse());
+            foreach ($this->documentTransforms($context === 'editor' ? 'editor' : 'text:' . $context) as $transform) {
+                $tree = $transform->transform->transform($tree);
+            }
             $tree = (new PlainTextPreparation())->withoutNotes($tree);
 
             return trim(Carve::writeTo('plain', $tree, new Options(smartTypography: (bool)$options['smartTypography'])));
