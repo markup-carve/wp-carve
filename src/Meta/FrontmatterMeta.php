@@ -8,6 +8,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use MarkupCarve\Carve\Ast\Node\Frontmatter;
 use MarkupCarve\Carve\Carve;
 use WP_Post;
 
@@ -74,12 +75,12 @@ class FrontmatterMeta
         }
         // Frontmatter is a core node in 0.2: the first child of the document.
         $first = Carve::parse($content)->children[0] ?? null;
-        if ($first === null || $first->type !== 'frontmatter') {
+        if (!$first instanceof Frontmatter) {
             return [];
         }
 
-        $format = (string)($first->f['format'] ?? '');
-        $raw = (string)($first->f['value'] ?? '');
+        $format = $first->format;
+        $raw = $first->value;
 
         if ($format === 'json') {
             $decoded = json_decode($raw, true);
