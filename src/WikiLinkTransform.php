@@ -8,6 +8,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use Closure;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
 use MarkupCarve\Carve\Ast\Node;
@@ -29,7 +30,7 @@ final class WikiLinkTransform
 
     public function run(Document $view): Document
     {
-        return (new ChildListRewriter($this->replace(...)))->document($view);
+        return (new ChildListRewriter(Closure::fromCallable([$this, 'replace'])))->document($view);
     }
 
     /**

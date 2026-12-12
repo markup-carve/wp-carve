@@ -8,6 +8,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use Closure;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
 use MarkupCarve\Carve\Ast\Node;
@@ -23,7 +24,7 @@ final class PlainTextPreparation
 {
     public function withoutNotes(Document $document): Document
     {
-        return (new ChildListRewriter($this->filter(...)))->document($document);
+        return (new ChildListRewriter(Closure::fromCallable([$this, 'filter'])))->document($document);
     }
 
     /**

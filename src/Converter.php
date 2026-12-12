@@ -337,7 +337,7 @@ class Converter
             array_push($transforms, ...Transforms::tabNormalize(max(0, min(16, (int)($this->settings['tab_width'] ?? 2))))->transforms());
         }
         if ($base !== 'comment' && !empty($this->settings['wikilinks_enabled'])) {
-            $transforms[] = new DocumentTransform('wpcarve.wikilinks', (new WikiLinkTransform($forText))->run(...));
+            $transforms[] = new DocumentTransform('wpcarve.wikilinks', Closure::fromCallable([new WikiLinkTransform($forText), 'run']));
         }
 
         return $transforms;
