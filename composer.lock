@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "d4c41232a2a43a36381c68257a150dd6",
+    "content-hash": "aba6d618a885dd303d3648fbab540ae9",
     "packages": [
         {
             "name": "dereuromark/media-embed",
@@ -393,16 +393,16 @@
         },
         {
             "name": "markup-carve/carve-php",
-            "version": "dev-main",
+            "version": "0.2.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/markup-carve/carve-php.git",
-                "reference": "afae19a313bcad5d816b79fa3c81138688331840"
+                "reference": "9910046cb7ce30ff3d211f78e87f43b6bb43e992"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/markup-carve/carve-php/zipball/afae19a313bcad5d816b79fa3c81138688331840",
-                "reference": "afae19a313bcad5d816b79fa3c81138688331840",
+                "url": "https://api.github.com/repos/markup-carve/carve-php/zipball/9910046cb7ce30ff3d211f78e87f43b6bb43e992",
+                "reference": "9910046cb7ce30ff3d211f78e87f43b6bb43e992",
                 "shasum": ""
             },
             "require": {
@@ -425,7 +425,6 @@
                 "league/commonmark": "Required for Markdown and GFM import (^2.10.10).",
                 "php-collective/djot": "Required for Djot import (^0.1.36)."
             },
-            "default-branch": true,
             "bin": [
                 "bin/carve"
             ],
@@ -498,7 +497,7 @@
                 "renderer"
             ],
             "support": {
-                "source": "https://github.com/markup-carve/carve-php/tree/main",
+                "source": "https://github.com/markup-carve/carve-php/tree/0.2.1",
                 "issues": "https://github.com/markup-carve/carve-php/issues"
             },
             "funding": [
@@ -507,7 +506,7 @@
                     "url": "https://github.com/dereuromark"
                 }
             ],
-            "time": "2026-12-12T10:50:26+00:00"
+            "time": "2026-12-12T12:18:44+00:00"
         },
         {
             "name": "markup-carve/carve-php-media-embed",
@@ -4329,18 +4328,9 @@
             "time": "2025-05-07T01:16:12+00:00"
         }
     ],
-    "aliases": [
-        {
-            "package": "markup-carve/carve-php",
-            "version": "dev-main",
-            "alias": "0.2.1",
-            "alias_normalized": "0.2.1.0"
-        }
-    ],
+    "aliases": [],
     "minimum-stability": "dev",
-    "stability-flags": {
-        "markup-carve/carve-php": 20
-    },
+    "stability-flags": {},
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
