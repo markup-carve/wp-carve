@@ -26,8 +26,10 @@ lock_field() {
 }
 version="$(lock_field version)"
 reference="$(lock_field reference)"
-if [[ "${constraint}" =~ ^dev-main#[0-9a-f]{40}$ ]]; then
-    if [ "${version}" != 'dev-main' ] || [ "${reference}" != "${constraint#*#}" ]; then
+if [[ "${constraint}" =~ ^dev-main#[0-9a-f]{40}(\ as\ 0\.2\.1)?$ ]]; then
+    pinned_commit="${constraint#*#}"
+    pinned_commit="${pinned_commit%% *}"
+    if [ "${version}" != 'dev-main' ] || [ "${reference}" != "${pinned_commit}" ]; then
         echo "::error::${pkg} ${constraint} resolves to ${version} (${reference}), expected that commit"
         exit 1
     fi
