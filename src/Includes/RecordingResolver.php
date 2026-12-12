@@ -8,7 +8,9 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResolver;
+use MarkupCarve\Carve\Include\IncludeResponse;
 
 /**
  * Remembers each lookup with the file it was made from, so a cached render can
@@ -25,15 +27,10 @@ class RecordingResolver implements IncludeResolver
     {
     }
 
-    /**
-     * @param array{path: string, options: array<mixed>, section?: mixed, from?: string, budget: int} $request
-     *
-     * @return array{text: string, id: string}|array{error: string, id?: string}
-     */
-    public function resolve(array $request): array
+    public function resolve(IncludeRequest $request): IncludeResponse
     {
-        $path = $request['path'];
-        $including = $request['from'] ?? null;
+        $path = $request->path;
+        $including = $request->from;
         $this->lookups[$path . "\0" . $including] = [$path, $including];
 
         return $this->inner->resolve($request);
