@@ -11,9 +11,15 @@ if (!defined('ABSPATH')) {
 use ArrayObject;
 use Closure;
 use LengthException;
-use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Ast\Node as AstNode;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveInputError;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Extension\CitationMode;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\Navigation;
@@ -21,8 +27,7 @@ use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Extension\Transforms;
 use MarkupCarve\Carve\Include\FileResolver;
-use MarkupCarve\Carve\InputError;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Option\Includes;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\MediaEmbed\MediaEmbedExtension;
 use MarkupCarve\MediaEmbed\MediaEmbedLinter;
@@ -76,7 +81,7 @@ class Converter
     /**
      * Attributes carried by a captioned code block's figure.
      *
-     * @var \ArrayObject<string, array<string, mixed>>
+     * @var \ArrayObject<string, array<string, string>>
      */
     private ArrayObject $captionCodeAttrs;
 
@@ -146,7 +151,7 @@ class Converter
         $options = $this->optionsFor($context, $profileOverride);
         $citationTransforms = [];
         if ($bibliography !== null && $context !== 'editor' && $context !== 'comment') {
-            $citations = Citations::bundle($citationMode === '' ? 'numbered' : $citationMode, $bibliography);
+            $citations = Citations::bundle(CitationMode::from($citationMode === '' ? 'numbered' : $citationMode), $bibliography);
             $options['extensions'][] = $citations;
             $citationTransforms = $citations->transforms();
         }
@@ -156,7 +161,7 @@ class Converter
             $html = $includes !== null && $context !== 'editor' && $context !== 'comment'
                 ? $this->renderWithIncludes($source, $options, $includes, $context, $maxNesting, $citationTransforms)
                 : $this->renderSource($source, $options, $context, $maxNesting, $citationTransforms);
-        } catch (InputError) {
+        } catch (CarveInputError) {
             throw new LengthException('Input length exceeds the profile limit');
         }
 
@@ -211,20 +216,20 @@ class Converter
     private function renderSource(string $source, array $options, string $context, ?int $maxNesting, array $extraTransforms = []): string
     {
         $transforms = [...$this->documentTransforms($context), ...$extraTransforms];
+        $engineOptions = new EngineOptions($options);
         if ($maxNesting === null && $transforms === []) {
-            return Carve::render($source, $options);
+            return Carve::render($source, $engineOptions->render());
         }
 
-        $parseOptions = array_intersect_key($options, ['extensions' => true, 'includes' => true, 'headingIds' => true]);
-        $tree = Carve::parse($source, $parseOptions);
-        if ($maxNesting !== null && self::nestingDepth($tree) > $maxNesting) {
+        $tree = Carve::parse($source, $engineOptions->parse());
+        if ($maxNesting !== null && self::nestingDepth($tree, new NodeWalker($tree)) > $maxNesting) {
             throw new LengthException('Nesting budget exceeded');
         }
         if ($transforms === []) {
-            return Carve::render($tree, $options);
+            return Carve::render($tree, $engineOptions->render());
         }
 
-        return Carve::renderWithDocumentTransforms($tree, $transforms, $options)->html;
+        return Carve::renderWithDocumentTransforms($tree, $transforms, $engineOptions->render())->html;
     }
 
     /**
@@ -255,16 +260,16 @@ class Converter
             return $this->renderSource($source, $options, $context, $maxNesting, $extraTransforms);
         }
 
-        $includes = ['resolver' => $resolver, 'bytes' => self::INCLUDE_BYTE_BUDGET];
-        $parseOptions = array_intersect_key($options, ['extensions' => true, 'headingIds' => true]) + ['includes' => $includes];
-        $tree = Carve::parse($source, $parseOptions);
-        if ($maxNesting !== null && self::nestingDepth($tree) > $maxNesting) {
+        $includes = new Includes($resolver, bytes: self::INCLUDE_BYTE_BUDGET);
+        $engineOptions = new EngineOptions($options);
+        $tree = Carve::parse($source, $engineOptions->parse($includes));
+        if ($maxNesting !== null && self::nestingDepth($tree, new NodeWalker($tree)) > $maxNesting) {
             throw new LengthException('Nesting budget exceeded');
         }
         $transforms = [...$this->documentTransforms($context), ...$extraTransforms];
         $result = $transforms === []
-            ? Carve::renderWithDiagnostics($tree, $options)
-            : Carve::renderWithDocumentTransforms($tree, $transforms, $options);
+            ? Carve::renderWithDiagnostics($tree, $engineOptions->render($includes))
+            : Carve::renderWithDocumentTransforms($tree, $transforms, $engineOptions->render($includes));
         // The render-loss entries carry no resolver detail (no reason a path
         // was refused), unlike the parse entries, so only they are recorded.
         $report->record(
@@ -272,7 +277,7 @@ class Converter
             $resolver->lookups(),
             array_values(array_filter(
                 $result->diagnostics,
-                static fn (Diagnostic $d): bool => $d->channel === 'render-loss' && str_starts_with($d->code, 'include-'),
+                static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss && str_starts_with($d->code->value, 'include-'),
             )),
         );
 
@@ -282,16 +287,14 @@ class Converter
     /**
      * Deepest nesting of block containers in a tree.
      */
-    private static function nestingDepth(Node $node): int
+    private static function nestingDepth(AstNode $node, NodeWalker $walker): int
     {
         $max = 0;
-        foreach ($node->children ?? [] as $child) {
-            if ($child instanceof Node) {
-                $max = max($max, self::nestingDepth($child));
-            }
+        foreach ($walker->children($node) as $child) {
+            $max = max($max, self::nestingDepth($child, $walker));
         }
 
-        return $max + (isset(self::NESTING_TYPES[$node->type]) ? 1 : 0);
+        return $max + (isset(self::NESTING_TYPES[$node->type()->value]) ? 1 : 0);
     }
 
     /**
@@ -308,25 +311,25 @@ class Converter
         if (!empty($this->settings['torchlight_enabled']) && !$forText && $base !== 'editor') {
             $diffBlocks = $this->diffBlocks;
             $captionCodeAttrs = $this->captionCodeAttrs;
-            $transforms[] = new DocumentTransform('wpcarve.diffFigures', static function (Node $doc) use ($diffBlocks, $captionCodeAttrs): Node {
+            $transforms[] = new DocumentTransform('wpcarve.diffFigures', static function (Document $view) use ($diffBlocks, $captionCodeAttrs): Document {
                 $diffBlocks->exchangeArray([]);
                 $captionCodeAttrs->exchangeArray([]);
-                self::walk($doc, static function (Node $node) use ($diffBlocks, $captionCodeAttrs): void {
-                    $attrs = $node->f['attrs'] ?? null;
-                    if ($node->type === 'code_block' && isset($node->f['caption']) && $attrs instanceof Attrs) {
-                        $key = $node->file . ':' . $node->end;
-                        $pairs = ['class' => implode(' ', $attrs->classes)];
-                        foreach ($attrs->pairs as [$name, $value]) {
-                            $pairs[$name] = $value;
-                        }
-                        $captionCodeAttrs[$key] = $pairs;
-                        if (in_array('diff', $attrs->classes, true)) {
-                            $diffBlocks[$key] = true;
-                        }
+                foreach ((new NodeWalker($view))->walk() as $block) {
+                    if (!$block instanceof CodeBlock || $block->caption === null || $block->attrs === null) {
+                        continue;
                     }
-                });
+                    $key = ($block->pos->file ?? '') . ':' . $block->pos->endOffset;
+                    $attrs = ['class' => implode(' ', $block->attrs->classes ?? [])];
+                    foreach ($block->attrs->keyValues ?? [] as [$name, $value]) {
+                        $attrs[$name] = $value;
+                    }
+                    $captionCodeAttrs[$key] = $attrs;
+                    if (in_array('diff', $block->attrs->classes ?? [], true)) {
+                        $diffBlocks[$key] = true;
+                    }
+                }
 
-                return $doc;
+                return $view;
             });
         }
         // The editor seed keeps the author's tabs so the source round-trips.
@@ -334,77 +337,10 @@ class Converter
             array_push($transforms, ...Transforms::tabNormalize(max(0, min(16, (int)($this->settings['tab_width'] ?? 2))))->transforms());
         }
         if ($base !== 'comment' && !empty($this->settings['wikilinks_enabled'])) {
-            // Plain text discards the href, so the text path never looks a page up.
-            $transforms[] = new DocumentTransform('wpcarve.wikilinks', static function (Node $doc) use ($forText): Node {
-                self::walk($doc, static function (Node $node) use ($forText): void {
-                    foreach ($node->children ?? [] as $i => $child) {
-                        if (!$child instanceof Node || $child->type !== 'inline_extension' || ($child->f['name'] ?? '') !== 'carve.wiki') {
-                            continue;
-                        }
-                        $label = array_values(array_filter($child->f['fallback'] ?? [], static fn ($c): bool => $c instanceof Node));
-                        $page = trim(implode('', array_map(static fn (Node $c): string => (string)($c->f['value'] ?? ''), $label)));
-                        // Built through the public parser so the attributes take the
-                        // engine's own shape.
-                        $link = Carve::parse('[x](#){.wikilink data-wikilink="p"}')->children[0]->children[0] ?? null;
-                        $attrs = $link instanceof Node ? ($link->f['attrs'] ?? null) : null;
-                        if (!$link instanceof Node || !is_object($attrs) || !isset($attrs->pairs[0][1])) {
-                            continue;
-                        }
-                        $attrs->pairs[0][1] = $page;
-                        $link->f['href'] = $forText ? '#' : self::wikilinkUrl($page);
-                        $link->children = $label;
-                        $node->children[$i] = $link;
-                    }
-                });
-
-                return $doc;
-            });
+            $transforms[] = new DocumentTransform('wpcarve.wikilinks', (new WikiLinkTransform($forText))->run(...));
         }
 
         return $transforms;
-    }
-
-    /**
-     * Visit a node and every descendant, parents first.
-     *
-     * @param \MarkupCarve\Carve\Node $node
-     * @param \Closure(\MarkupCarve\Carve\Node): void $visit
-     */
-    private static function walk(Node $node, Closure $visit): void
-    {
-        $visit($node);
-        foreach ($node->children ?? [] as $child) {
-            if ($child instanceof Node) {
-                self::walk($child, $visit);
-            }
-        }
-    }
-
-    /**
-     * Resolve `:wiki[Page Title]` against real content.
-     *
-     * An unresolved link becomes `#` rather than disappearing: the anchor keeps
-     * its `wikilink` class and `data-wikilink` title, so a theme can style
-     * `a.wikilink[href="#"]` as a broken link the way a wiki does.
-     */
-    private static function wikilinkUrl(string $page): string
-    {
-        /** @var string|null $resolved */
-        $resolved = apply_filters('wpcarve_wikilink_url', null, $page);
-        if (is_string($resolved) && $resolved !== '') {
-            return $resolved;
-        }
-
-        if (!function_exists('get_page_by_path') || !function_exists('sanitize_title')) {
-            return '#';
-        }
-
-        $post = get_page_by_path(sanitize_title($page), OBJECT, ['post', 'page']);
-        if ($post === null || !function_exists('get_permalink')) {
-            return '#';
-        }
-
-        return (string)get_permalink($post);
     }
 
     /**
@@ -525,7 +461,10 @@ class Converter
         $source = $abbrevDefs . $carve;
         $options = $this->optionsFor($context === 'editor' ? 'editor' : 'text:' . $context, $profileOverride);
         if (self::hasWriter('plain')) {
-            return trim(Carve::writeTo('plain', $this->textTree($source, $options, $context), ['smartTypography' => $options['smartTypography']]));
+            $tree = Carve::parse($source, (new EngineOptions($options))->parse());
+            $tree = (new PlainTextPreparation())->withoutNotes($tree);
+
+            return trim(Carve::writeTo('plain', $tree, new Options(smartTypography: (bool)$options['smartTypography'])));
         }
 
         $html = $this->renderSource($source, $options, $context === 'editor' ? 'editor' : 'text:' . $context, null);
@@ -536,33 +475,6 @@ class Converter
         $text = html_entity_decode(wp_strip_all_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
         return trim((string)preg_replace("/\n{2,}/", "\n", $text));
-    }
-
-    /**
-     * The parsed tree of the plain-text path with the context's document transforms applied.
-     *
-     * @param string $source
-     * @param array<string, mixed> $options
-     * @param string $context
-     */
-    private function textTree(string $source, array $options, string $context): Node
-    {
-        $parseOptions = array_intersect_key($options, ['extensions' => true, 'headingIds' => true]);
-        $tree = Carve::parse($source, $parseOptions);
-        foreach ($this->documentTransforms($context === 'editor' ? 'editor' : 'text:' . $context) as $transform) {
-            $tree = ($transform->run)($tree);
-        }
-        // Notes stay out of excerpts and feeds, as the 0.1 text target did.
-        self::walk($tree, static function (Node $node): void {
-            if ($node->children !== null) {
-                $node->children = array_values(array_filter(
-                    $node->children,
-                    static fn (Node $child): bool => !in_array($child->type, ['footnote', 'footnote_ref', 'inline_footnote'], true),
-                ));
-            }
-        });
-
-        return $tree;
     }
 
     /**
@@ -721,19 +633,19 @@ class Converter
      * null to keep the engine's block.
      *
      * @param \ArrayObject<string, true> $diffBlocks
-     * @param \ArrayObject<string, array<string, mixed>> $captionCodeAttrs
+     * @param \ArrayObject<string, array<string, string>> $captionCodeAttrs
      * @param \WpCarve\Extension\TorchlightExtension $torchlight
      */
     private static function torchlightRenderer(ArrayObject $diffBlocks, ArrayObject $captionCodeAttrs, TorchlightExtension $torchlight): Closure
     {
-        return static function (Node $node, string $html) use ($diffBlocks, $captionCodeAttrs, $torchlight): ?string {
-            $attrs = $captionCodeAttrs[$node->file . ':' . $node->end] ?? [];
-            $own = $node->f['attrs'] ?? null;
-            if ($own instanceof Attrs) {
-                if ($own->classes !== []) {
-                    $attrs['class'] = implode(' ', $own->classes);
+        return static function (CodeBlock $node, string $html) use ($diffBlocks, $captionCodeAttrs, $torchlight): ?string {
+            $key = ($node->pos->file ?? '') . ':' . $node->pos->endOffset;
+            $attrs = $captionCodeAttrs[$key] ?? [];
+            if ($node->attrs !== null) {
+                if ($node->attrs->classes !== null) {
+                    $attrs['class'] = implode(' ', $node->attrs->classes);
                 }
-                foreach ($own->pairs as [$name, $value]) {
+                foreach ($node->attrs->keyValues ?? [] as [$name, $value]) {
                     $attrs[$name] = $value;
                 }
             }
@@ -742,10 +654,10 @@ class Converter
             }
 
             return $torchlight->highlight(
-                (string)($node->f['value'] ?? ''),
-                (string)($node->f['syntax'] ?? ''),
+                $node->value,
+                $node->syntax ?? '',
                 $attrs,
-                isset($diffBlocks[$node->file . ':' . $node->end]),
+                isset($diffBlocks[$key]),
             );
         };
     }

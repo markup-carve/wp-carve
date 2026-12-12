@@ -9,6 +9,7 @@ if (!defined('ABSPATH')) {
 }
 
 use MarkupCarve\Carve\Include\FileResolver;
+use MarkupCarve\Carve\Include\IncludeRequest;
 use Throwable;
 use WP_Post;
 use WpCarve\Plugin;
@@ -228,13 +229,10 @@ class IncludePolicy
         $states = [];
         foreach ($lookups as [$path, $including]) {
             $key = $path . "\0" . $including;
-            $request = ['path' => $path, 'options' => [], 'budget' => PHP_INT_MAX];
-            if ($including !== null) {
-                $request['from'] = $including;
-            }
+            $request = new IncludeRequest($path, PHP_INT_MAX, from: $including);
             try {
                 $resolved = $resolver->resolve($request);
-                $states[] = $key . "\0" . (isset($resolved['text']) ? md5($resolved['text']) : '-');
+                $states[] = $key . "\0" . ($resolved->text !== null ? md5($resolved->text) : '-');
             } catch (Throwable) {
                 $states[] = $key . "\0-";
             }
