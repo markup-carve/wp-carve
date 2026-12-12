@@ -13,6 +13,25 @@ import Placeholder from '@tiptap/extension-placeholder';
 import * as carve from '@markup-carve/carve';
 import { CarveKit, carveToProseMirror, proseMirrorToTree, serializeToCarve as writeCarve } from '@markup-carve/carve-grammars/tiptap';
 
+// The published Tiptap kit still emits AST 2.0 while carve-js 0.2.1 reads AST 3.0.
+// Migrate the kit's tree at the engine boundary until the kit publishes its 3.0 update.
+function editorTree( tree ) {
+	return tree.astVersion === carve.AST_VERSION ? tree : carve.migrateTree( tree ).tree;
+}
+
+const editorEngine = {
+	...carve,
+	write: ( tree, options ) => carve.write( editorTree( tree ), options ),
+	treesEqual: ( left, right ) => carve.treesEqual(
+		left.type === 'document' ? editorTree( left ) : left,
+		right.type === 'document' ? editorTree( right ) : right
+	),
+	parseWithLayout: ( source, options ) => {
+		const result = carve.parseWithLayout( source, options );
+		return { ...result, document: result.tree };
+	},
+};
+
 const ADMONITION_KINDS = new Set( [ 'note', 'tip', 'warning', 'danger', 'info', 'success', 'example', 'quote' ] );
 
 /**
@@ -34,13 +53,13 @@ export function carveContent( source ) {
  */
 export function serializeToCarve( json, source ) {
 	try {
-		return writeCarve( json, { engine: carve, source } );
+		return writeCarve( json, { engine: editorEngine, source } );
 	} catch ( error ) {
 		// A tree the writer cannot spell (text typed against a symbol) is written with its loss report dropped.
 		if ( ! ( error instanceof carve.CarveWriteError ) ) {
 			throw error;
 		}
-		return carve.writeWithDiagnostics( proseMirrorToTree( json ) ).source;
+		return carve.writeWithDiagnostics( editorTree( proseMirrorToTree( json ) ) ).source;
 	}
 }
 
