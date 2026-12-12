@@ -47,10 +47,15 @@ and `editor`; apply anything that injects generated markup to `post` only, so
 the visual editor does not serialize it back into the source.
 
 ``` php
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClosureTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\FenceExtension;
+use MarkupCarve\Carve\Extension\Matcher;
+use MarkupCarve\Carve\Extension\Output\Raw;
 use MarkupCarve\Carve\Extension\RenderHost;
-use MarkupCarve\Carve\Node;
 
 add_filter('wpcarve_extensions', function (array $extensions, string $context): array {
     if ($context !== 'post') {
@@ -60,14 +65,10 @@ add_filter('wpcarve_extensions', function (array $extensions, string $context): 
     $extensions[] = new ExtensionDefinition(
         'acme.shout',
         '1',
-        matcher: ['form' => 'fence', 'name' => 'shout'],
-        transform: static function (Claim $claim): Node {
-            $node = new Node('block_extension', []);
-            $node->f = ['name' => 'acme.shout', 'version' => '1', 'fallback' => [$claim->copyNode()]];
-
-            return $node;
-        },
-        renderer: static fn (Node $node, RenderHost $host): string => '<p class="shout">LOUD</p>',
+        matcher: new Matcher(BlockExtensionForm::Fence, 'shout'),
+        transform: new ClosureTransform(static fn (Claim $claim): ?Node => (new FenceExtension('acme.shout', 'text/plain'))->of($claim)),
+        renderer: static fn (Node $node, RenderHost $host): Raw => new Raw('<p class="shout">LOUD</p>'),
+        trustedRaw: true,
     );
 
     return $extensions;

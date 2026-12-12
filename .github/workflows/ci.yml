@@ -50,13 +50,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      # A fixed carve `main` commit, so the job tests this plugin's locked
-      # engine, not an upstream change.
+      # Use the published spec that corresponds to the locked engine release.
       - name: Check out the 0.2 conformance examples
         uses: actions/checkout@v6
         with:
           repository: markup-carve/carve
-          ref: 0.2.0 # published Carve spec release
+          ref: 0.2.1 # published Carve spec release
           path: carve-spec
 
       - name: Setup PHP
@@ -72,7 +71,8 @@ jobs:
         run: |
           set -euo pipefail
           php scripts/conformance-through-engine.php carve-spec/spec/0.2/conformance/examples.json \
-            --list --baseline=scripts/conformance-divergences.txt | tee "${RUNNER_TEMP}/conformance-run.txt"
+            --list --baseline=scripts/conformance-divergences.txt \
+            --spec-dir=carve-spec/spec/0.2 | tee "${RUNNER_TEMP}/conformance-run.txt"
           documents="$(sed -n 's/^documents=//p' "${RUNNER_TEMP}/conformance-run.txt")"
           wrong="$(sed -n 's/^wrong=//p' "${RUNNER_TEMP}/conformance-run.txt")"
           if [ -z "${documents}" ] || [ -z "${wrong}" ]; then

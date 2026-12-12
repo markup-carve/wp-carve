@@ -11,9 +11,15 @@ if (!defined('ABSPATH')) {
 use ArrayObject;
 use Closure;
 use LengthException;
-use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Ast\Node as AstNode;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveInputError;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Extension\CitationMode;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\Navigation;
@@ -21,8 +27,8 @@ use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Extension\Transforms;
 use MarkupCarve\Carve\Include\FileResolver;
-use MarkupCarve\Carve\InputError;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Option\Includes;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\MediaEmbed\MediaEmbedExtension;
 use MarkupCarve\MediaEmbed\MediaEmbedLinter;
 use Throwable;
@@ -75,7 +81,7 @@ class Converter
     /**
      * Attributes carried by a captioned code block's figure.
      *
-     * @var \ArrayObject<string, array<string, mixed>>
+     * @var \ArrayObject<string, array<string, string>>
      */
     private ArrayObject $captionCodeAttrs;
 
@@ -141,11 +147,11 @@ class Converter
         // editor seed must not carry them: they render <abbr> spans that serialize
         // back into per-post source (freezing a global setting into the post). So
         // the editor context renders the source alone.
-        $abbrevDefs = $context === 'editor' ? '' : $this->abbreviationDefs();
+        $abbrevDefs = $context === 'editor' ? '' : (new HostPresentation($this->settings))->abbreviationDefs();
         $options = $this->optionsFor($context, $profileOverride);
         $citationTransforms = [];
         if ($bibliography !== null && $context !== 'editor' && $context !== 'comment') {
-            $citations = Citations::bundle($citationMode === '' ? 'numbered' : $citationMode, $bibliography);
+            $citations = Citations::bundle(CitationMode::from($citationMode === '' ? 'numbered' : $citationMode), $bibliography);
             $options['extensions'][] = $citations;
             $citationTransforms = $citations->transforms();
         }
@@ -155,7 +161,7 @@ class Converter
             $html = $includes !== null && $context !== 'editor' && $context !== 'comment'
                 ? $this->renderWithIncludes($source, $options, $includes, $context, $maxNesting, $citationTransforms)
                 : $this->renderSource($source, $options, $context, $maxNesting, $citationTransforms);
-        } catch (InputError) {
+        } catch (CarveInputError) {
             throw new LengthException('Input length exceeds the profile limit');
         }
 
@@ -180,7 +186,7 @@ class Converter
         // become diff markers. The engine leaves them as text; present them here,
         // before sanitizing (the added spans are allowlisted).
         $html = self::presentLanguageDiff($html);
-        $html = $this->presentHostFeatures($html, $context);
+        $html = (new HostPresentation($this->settings))->html($html, $context);
 
         // Rendering is always sanitized: the engine escapes raw HTML unless the
         // profile and `rawHtml` both allow it, and the generated markup
@@ -210,20 +216,20 @@ class Converter
     private function renderSource(string $source, array $options, string $context, ?int $maxNesting, array $extraTransforms = []): string
     {
         $transforms = [...$this->documentTransforms($context), ...$extraTransforms];
+        $engineOptions = new EngineOptions($options);
         if ($maxNesting === null && $transforms === []) {
-            return Carve::render($source, $options);
+            return Carve::render($source, $engineOptions->render());
         }
 
-        $parseOptions = array_intersect_key($options, ['extensions' => true, 'includes' => true, 'headingIds' => true]);
-        $tree = Carve::parse($source, $parseOptions);
-        if ($maxNesting !== null && self::nestingDepth($tree) > $maxNesting) {
+        $tree = Carve::parse($source, $engineOptions->parse());
+        if ($maxNesting !== null && self::nestingDepth($tree, new NodeWalker($tree)) > $maxNesting) {
             throw new LengthException('Nesting budget exceeded');
         }
         if ($transforms === []) {
-            return Carve::render($tree, $options);
+            return Carve::render($tree, $engineOptions->render());
         }
 
-        return Carve::renderWithDocumentTransforms($tree, $transforms, $options)->html;
+        return Carve::renderWithDocumentTransforms($tree, $transforms, $engineOptions->render())->html;
     }
 
     /**
@@ -254,16 +260,16 @@ class Converter
             return $this->renderSource($source, $options, $context, $maxNesting, $extraTransforms);
         }
 
-        $includes = ['resolver' => $resolver, 'bytes' => self::INCLUDE_BYTE_BUDGET];
-        $parseOptions = array_intersect_key($options, ['extensions' => true, 'headingIds' => true]) + ['includes' => $includes];
-        $tree = Carve::parse($source, $parseOptions);
-        if ($maxNesting !== null && self::nestingDepth($tree) > $maxNesting) {
+        $includes = new Includes($resolver, bytes: self::INCLUDE_BYTE_BUDGET);
+        $engineOptions = new EngineOptions($options);
+        $tree = Carve::parse($source, $engineOptions->parse($includes));
+        if ($maxNesting !== null && self::nestingDepth($tree, new NodeWalker($tree)) > $maxNesting) {
             throw new LengthException('Nesting budget exceeded');
         }
         $transforms = [...$this->documentTransforms($context), ...$extraTransforms];
         $result = $transforms === []
-            ? Carve::renderWithDiagnostics($tree, $options)
-            : Carve::renderWithDocumentTransforms($tree, $transforms, $options);
+            ? Carve::renderWithDiagnostics($tree, $engineOptions->render($includes))
+            : Carve::renderWithDocumentTransforms($tree, $transforms, $engineOptions->render($includes));
         // The render-loss entries carry no resolver detail (no reason a path
         // was refused), unlike the parse entries, so only they are recorded.
         $report->record(
@@ -271,7 +277,7 @@ class Converter
             $resolver->lookups(),
             array_values(array_filter(
                 $result->diagnostics,
-                static fn (Diagnostic $d): bool => $d->channel === 'render-loss' && str_starts_with($d->code, 'include-'),
+                static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss && str_starts_with($d->code->value, 'include-'),
             )),
         );
 
@@ -281,16 +287,14 @@ class Converter
     /**
      * Deepest nesting of block containers in a tree.
      */
-    private static function nestingDepth(Node $node): int
+    private static function nestingDepth(AstNode $node, NodeWalker $walker): int
     {
         $max = 0;
-        foreach ($node->children ?? [] as $child) {
-            if ($child instanceof Node) {
-                $max = max($max, self::nestingDepth($child));
-            }
+        foreach ($walker->children($node) as $child) {
+            $max = max($max, self::nestingDepth($child, $walker));
         }
 
-        return $max + (isset(self::NESTING_TYPES[$node->type]) ? 1 : 0);
+        return $max + (isset(self::NESTING_TYPES[$node->type()->value]) ? 1 : 0);
     }
 
     /**
@@ -307,25 +311,25 @@ class Converter
         if (!empty($this->settings['torchlight_enabled']) && !$forText && $base !== 'editor') {
             $diffBlocks = $this->diffBlocks;
             $captionCodeAttrs = $this->captionCodeAttrs;
-            $transforms[] = new DocumentTransform('wpcarve.diffFigures', static function (Node $doc) use ($diffBlocks, $captionCodeAttrs): Node {
+            $transforms[] = new DocumentTransform('wpcarve.diffFigures', static function (Document $view) use ($diffBlocks, $captionCodeAttrs): Document {
                 $diffBlocks->exchangeArray([]);
                 $captionCodeAttrs->exchangeArray([]);
-                self::walk($doc, static function (Node $node) use ($diffBlocks, $captionCodeAttrs): void {
-                    $attrs = $node->f['attrs'] ?? null;
-                    if ($node->type === 'code_block' && isset($node->f['caption']) && $attrs instanceof Attrs) {
-                        $key = $node->file . ':' . $node->end;
-                        $pairs = ['class' => implode(' ', $attrs->classes)];
-                        foreach ($attrs->pairs as [$name, $value]) {
-                            $pairs[$name] = $value;
-                        }
-                        $captionCodeAttrs[$key] = $pairs;
-                        if (in_array('diff', $attrs->classes, true)) {
-                            $diffBlocks[$key] = true;
-                        }
+                foreach ((new NodeWalker($view))->walk() as $block) {
+                    if (!$block instanceof CodeBlock || $block->caption === null || $block->attrs === null) {
+                        continue;
                     }
-                });
+                    $key = ($block->pos->file ?? '') . ':' . $block->pos->endOffset;
+                    $attrs = ['class' => implode(' ', $block->attrs->classes ?? [])];
+                    foreach ($block->attrs->keyValues ?? [] as [$name, $value]) {
+                        $attrs[$name] = $value;
+                    }
+                    $captionCodeAttrs[$key] = $attrs;
+                    if (in_array('diff', $block->attrs->classes ?? [], true)) {
+                        $diffBlocks[$key] = true;
+                    }
+                }
 
-                return $doc;
+                return $view;
             });
         }
         // The editor seed keeps the author's tabs so the source round-trips.
@@ -333,77 +337,10 @@ class Converter
             array_push($transforms, ...Transforms::tabNormalize(max(0, min(16, (int)($this->settings['tab_width'] ?? 2))))->transforms());
         }
         if ($base !== 'comment' && !empty($this->settings['wikilinks_enabled'])) {
-            // Plain text discards the href, so the text path never looks a page up.
-            $transforms[] = new DocumentTransform('wpcarve.wikilinks', static function (Node $doc) use ($forText): Node {
-                self::walk($doc, static function (Node $node) use ($forText): void {
-                    foreach ($node->children ?? [] as $i => $child) {
-                        if (!$child instanceof Node || $child->type !== 'inline_extension' || ($child->f['name'] ?? '') !== 'carve.wiki') {
-                            continue;
-                        }
-                        $label = array_values(array_filter($child->f['fallback'] ?? [], static fn ($c): bool => $c instanceof Node));
-                        $page = trim(implode('', array_map(static fn (Node $c): string => (string)($c->f['value'] ?? ''), $label)));
-                        // Built through the public parser so the attributes take the
-                        // engine's own shape.
-                        $link = Carve::parse('[x](#){.wikilink data-wikilink="p"}')->children[0]->children[0] ?? null;
-                        $attrs = $link instanceof Node ? ($link->f['attrs'] ?? null) : null;
-                        if (!$link instanceof Node || !is_object($attrs) || !isset($attrs->pairs[0][1])) {
-                            continue;
-                        }
-                        $attrs->pairs[0][1] = $page;
-                        $link->f['href'] = $forText ? '#' : self::wikilinkUrl($page);
-                        $link->children = $label;
-                        $node->children[$i] = $link;
-                    }
-                });
-
-                return $doc;
-            });
+            $transforms[] = new DocumentTransform('wpcarve.wikilinks', Closure::fromCallable([new WikiLinkTransform($forText), 'run']));
         }
 
         return $transforms;
-    }
-
-    /**
-     * Visit a node and every descendant, parents first.
-     *
-     * @param \MarkupCarve\Carve\Node $node
-     * @param \Closure(\MarkupCarve\Carve\Node): void $visit
-     */
-    private static function walk(Node $node, Closure $visit): void
-    {
-        $visit($node);
-        foreach ($node->children ?? [] as $child) {
-            if ($child instanceof Node) {
-                self::walk($child, $visit);
-            }
-        }
-    }
-
-    /**
-     * Resolve `:wiki[Page Title]` against real content.
-     *
-     * An unresolved link becomes `#` rather than disappearing: the anchor keeps
-     * its `wikilink` class and `data-wikilink` title, so a theme can style
-     * `a.wikilink[href="#"]` as a broken link the way a wiki does.
-     */
-    private static function wikilinkUrl(string $page): string
-    {
-        /** @var string|null $resolved */
-        $resolved = apply_filters('wpcarve_wikilink_url', null, $page);
-        if (is_string($resolved) && $resolved !== '') {
-            return $resolved;
-        }
-
-        if (!function_exists('get_page_by_path') || !function_exists('sanitize_title')) {
-            return '#';
-        }
-
-        $post = get_page_by_path(sanitize_title($page), OBJECT, ['post', 'page']);
-        if ($post === null || !function_exists('get_permalink')) {
-            return '#';
-        }
-
-        return (string)get_permalink($post);
     }
 
     /**
@@ -462,7 +399,7 @@ class Converter
         }
 
         $options = $this->optionsFor($context);
-        $diagnostics = Carve::lint($carve, ['extensions' => $options['extensions'] ?? []]);
+        $diagnostics = Carve::lint($carve, new Options(extensions: $options['extensions'] ?? []));
         // Carve::lint() has no extension hook, so media-embed lints its own
         // directives against the instance the render registered.
         foreach ($options['extensions'] ?? [] as $extension) {
@@ -473,12 +410,13 @@ class Converter
         $findings = array_map(
             static fn (Diagnostic $d): LintFinding => LintFinding::fromDiagnostic($d, $carve),
             array_filter($diagnostics, static function (Diagnostic $d) use ($carve): bool {
-                if ($d->code !== 'html-comment-renders-as-text' || $d->startOffset < 0) {
+                if ($d->code->value !== 'html-comment-renders-as-text' || $d->range === null) {
                     return true;
                 }
-                $lineStart = strrpos(substr($carve, 0, $d->startOffset), "\n");
+                $offset = $d->range->startOffset;
+                $lineStart = strrpos(substr($carve, 0, $offset), "\n");
                 $lineStart = $lineStart === false ? 0 : $lineStart + 1;
-                $lineEnd = strpos($carve, "\n", $d->startOffset);
+                $lineEnd = strpos($carve, "\n", $offset);
                 $line = substr($carve, $lineStart, ($lineEnd === false ? strlen($carve) : $lineEnd) - $lineStart);
 
                 return $line !== Pagination::MARKER;
@@ -519,11 +457,17 @@ class Converter
          */
         $carve = (string)apply_filters('wpcarve_source', $carve, $context);
 
-        $abbrevDefs = $context === 'editor' ? '' : $this->abbreviationDefs();
+        $abbrevDefs = $context === 'editor' ? '' : (new HostPresentation($this->settings))->abbreviationDefs();
         $source = $abbrevDefs . $carve;
         $options = $this->optionsFor($context === 'editor' ? 'editor' : 'text:' . $context, $profileOverride);
         if (self::hasWriter('plain')) {
-            return trim(Carve::writeTo('plain', $this->textTree($source, $options, $context), ['smartTypography' => $options['smartTypography']]));
+            $tree = Carve::parse($source, (new EngineOptions($options))->parse());
+            foreach ($this->documentTransforms($context === 'editor' ? 'editor' : 'text:' . $context) as $transform) {
+                $tree = $transform->transform->transform($tree);
+            }
+            $tree = (new PlainTextPreparation())->withoutNotes($tree);
+
+            return trim(Carve::writeTo('plain', $tree, new Options(smartTypography: (bool)$options['smartTypography'])));
         }
 
         $html = $this->renderSource($source, $options, $context === 'editor' ? 'editor' : 'text:' . $context, null);
@@ -534,33 +478,6 @@ class Converter
         $text = html_entity_decode(wp_strip_all_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
         return trim((string)preg_replace("/\n{2,}/", "\n", $text));
-    }
-
-    /**
-     * The parsed tree of the plain-text path with the context's document transforms applied.
-     *
-     * @param string $source
-     * @param array<string, mixed> $options
-     * @param string $context
-     */
-    private function textTree(string $source, array $options, string $context): Node
-    {
-        $parseOptions = array_intersect_key($options, ['extensions' => true, 'headingIds' => true]);
-        $tree = Carve::parse($source, $parseOptions);
-        foreach ($this->documentTransforms($context === 'editor' ? 'editor' : 'text:' . $context) as $transform) {
-            $tree = ($transform->run)($tree);
-        }
-        // Notes stay out of excerpts and feeds, as the 0.1 text target did.
-        self::walk($tree, static function (Node $node): void {
-            if ($node->children !== null) {
-                $node->children = array_values(array_filter(
-                    $node->children,
-                    static fn (Node $child): bool => !in_array($child->type, ['footnote', 'footnote_ref', 'inline_footnote'], true),
-                ));
-            }
-        });
-
-        return $tree;
     }
 
     /**
@@ -575,225 +492,22 @@ class Converter
         }
     }
 
-    /**
-     * A collapsed data table for a Chart.js config: rows per label, one column
-     * per dataset. The chart itself needs JS; this fallback is always in the
-     * DOM, so the numbers stay accessible, indexable and copyable. Returns ''
-     * for configs without a labels/datasets shape (Vega specs etc.).
-     */
     public static function chartDataTable(string $json): string
     {
-        $config = json_decode($json, true);
-        if (!is_array($config)) {
-            return '';
-        }
-        $labels = $config['data']['labels'] ?? null;
-        $datasets = $config['data']['datasets'] ?? null;
-        if (!is_array($labels) || $labels === [] || !is_array($datasets) || $datasets === []) {
-            return '';
-        }
-
-        $head = '<th scope="col"></th>';
-        foreach ($datasets as $i => $set) {
-            $name = is_array($set) && isset($set['label']) && is_scalar($set['label'])
-                ? (string)$set['label']
-                /* translators: %d: 1-based index of an unnamed chart data series. */
-                : sprintf(__('Series %d', 'carve-markup'), $i + 1);
-            $head .= '<th scope="col">' . esc_html($name) . '</th>';
-        }
-
-        $rows = '';
-        foreach (array_values($labels) as $r => $label) {
-            $rows .= '<tr><th scope="row">' . esc_html(is_scalar($label) ? (string)$label : '') . '</th>';
-            foreach ($datasets as $set) {
-                $value = is_array($set) && isset($set['data'][$r]) && is_scalar($set['data'][$r])
-                    ? (string)$set['data'][$r]
-                    : '';
-                $rows .= '<td>' . esc_html($value) . '</td>';
-            }
-            $rows .= '</tr>';
-        }
-
-        return '<details class="wpcarve-chart-data"><summary>' . esc_html__('Chart data', 'carve-markup') . '</summary>'
-            . '<table><thead><tr>' . $head . '</tr></thead><tbody>' . $rows . '</tbody></table></details>';
+        return ChartData::table($json);
     }
 
-    /**
-     * Site-wide abbreviation definitions, from a `KEY: expansion` per line
-     * setting, emitted as Carve `*[KEY]: expansion` definition lines that render
-     * nothing themselves but turn matching words into <abbr> across all content.
-     */
-    private function abbreviationDefs(): string
-    {
-        $raw = (string)($this->settings['abbreviations'] ?? '');
-        if (trim($raw) === '') {
-            return '';
-        }
-        $defs = [];
-        foreach (preg_split('/\r\n|\r|\n/', $raw) ?: [] as $line) {
-            $line = trim($line);
-            if ($line === '' || !str_contains($line, ':')) {
-                continue;
-            }
-            [$key, $value] = array_map('trim', explode(':', $line, 2));
-            if ($key === '' || $value === '') {
-                continue;
-            }
-            $defs[] = '*[' . $key . ']: ' . $value;
-        }
-
-        return $defs !== [] ? implode("\n", $defs) . "\n\n" : '';
-    }
-
-    /**
-     * Run rendered HTML through wp_kses with the Carve allowlist. This is the
-     * authoritative sanitization gate: it strips <script>/<style>, drops event
-     * handlers, and sanitizes inline styles and URL schemes. No-op only outside
-     * WordPress (the unit suite has no wp_kses); the WP-integration checks
-     * exercise the real filter.
-     */
     public static function sanitizeHtml(string $html): string
     {
-        if ($html === '' || !function_exists('wp_kses')) {
-            return $html;
-        }
-
-        [$html, $svgUris] = self::maskImgFenceSvgUris($html);
-        $html = wp_kses($html, self::allowedHtml());
-
-        return $svgUris === [] ? $html : strtr($html, $svgUris);
+        return HtmlSanitizer::sanitize($html);
     }
 
     /**
-     * The sanitized `data:image/svg+xml` URI an `img` fence emits, as the engine
-     * spells it: `rawurlencode` output with `!*'()` restored, so the value can
-     * only hold unreserved characters and percent escapes.
-     *
-     * @var string
-     */
-    private const SVG_DATA_URI_PATTERN = '/src="(data:image\/svg\+xml,[A-Za-z0-9%\-_.~!*\'()]*)"/';
-
-    /**
-     * An `img` tag, bounded by the fact that the engine escapes `<` and `>`
-     * inside every attribute value it writes.
-     *
-     * @var string
-     */
-    private const IMG_TAG_PATTERN = '/<img\s[^<>]*>/i';
-
-    /**
-     * Hide the `img` fence's data URI from wp_kses behind an opaque token, so it
-     * survives sanitization, then restore it afterwards.
-     *
-     * `data:` is not in wp_allowed_protocols(), so kses rewrites the URI to the
-     * relative `image/svg+xml,%3Csvg...` and every img fence renders a 404. The
-     * alternative - adding `data:` to the protocol allowlist - would admit every
-     * data URI on every surface, comments included, which is a far larger change
-     * than the defect.
-     *
-     * What makes the restored URI safe is the `<img>` boundary, not the token: a
-     * browser renders an SVG referenced by `<img src>` in a restricted mode with
-     * no script execution, no external fetches and no access to the embedding
-     * document, whatever the SVG contains. The engine's SvgSanitizer is a second,
-     * independent layer on top (see the class note in carve-php: it is a
-     * tokenizer with a presentational allowlist, and it is explicitly NOT
-     * browser-grade, which is why the engine's inline-SVG mode stays off here).
-     *
-     * So the match is anchored to `<img>` tags and to the engine's own URI
-     * spelling. An `<iframe src="data:image/svg+xml,...">` - which WOULD run
-     * script, and which author raw HTML could spell on a profile that allows raw
-     * nodes - is deliberately not matched and keeps being stripped.
-     *
-     * @param string $html
-     *
-     * @return array{0: string, 1: array<string, string>}
-     */
-    private static function maskImgFenceSvgUris(string $html): array
-    {
-        if (!str_contains($html, 'data:image/svg+xml,')) {
-            return [$html, []];
-        }
-
-        $uris = [];
-        $masked = preg_replace_callback(
-            self::IMG_TAG_PATTERN,
-            static function (array $tag) use (&$uris): string {
-                return (string)preg_replace_callback(
-                    self::SVG_DATA_URI_PATTERN,
-                    static function (array $match) use (&$uris): string {
-                        // Minted per call from 128 random bits, so nothing in the
-                        // author's own text can spell a token and have a URI
-                        // substituted into it.
-                        $token = 'wpcarve-svg-' . bin2hex(random_bytes(16));
-                        $uris[$token] = $match[1];
-
-                        return 'src="' . $token . '"';
-                    },
-                    $tag[0],
-                );
-            },
-            $html,
-        );
-
-        return $masked === null ? [$html, []] : [$masked, $uris];
-    }
-
-    /**
-     * Allowed tags/attributes for sanitizing rendered Carve output: the core
-     * `post` allowlist (which already permits class, id, role, and any aria- or
-     * data- attribute globally) plus the elements Carve generates beyond it - task-list
-     * checkboxes and media-embed iframes. URL attributes stay restricted to
-     * core's allowed protocols, so javascript: URIs never survive.
-     *
      * @return array<string, array<string, bool>>
      */
     public static function allowedHtml(): array
     {
-        $allowed = function_exists('wp_kses_allowed_html')
-            ? wp_kses_allowed_html('post')
-            : [];
-
-        $allowed['input'] = [
-            'type' => true,
-            'checked' => true,
-            'disabled' => true,
-            'aria-label' => true,
-            'class' => true,
-            'id' => true,
-            // Radio groups for the CSS-only tabs / code-group widgets share a
-            // `name` so exactly one panel shows at a time. Core's `post`
-            // allowlist has no global `name`, so without this wp_kses strips it,
-            // ungrouping the radios and breaking panel switching.
-            'name' => true,
-        ];
-        $allowed['label'] = [
-            'for' => true,
-            'class' => true,
-        ];
-        $allowed['iframe'] = [
-            'src' => true,
-            'width' => true,
-            'height' => true,
-            'title' => true,
-            'class' => true,
-            'allow' => true,
-            'allowfullscreen' => true,
-            'frameborder' => true,
-            'loading' => true,
-            'referrerpolicy' => true,
-        ];
-
-        /**
-         * Filter the allowed HTML tags/attributes for sanitizing rendered Carve.
-         *
-         * @param array<string, array<string, bool>> $allowed wp_kses-style allowlist.
-         */
-        if (function_exists('apply_filters')) {
-            /** @var array<string, array<string, bool>> */
-            return apply_filters('wpcarve_allowed_html', $allowed);
-        }
-
-        return $allowed;
+        return HtmlSanitizer::allowed();
     }
 
     /**
@@ -851,8 +565,8 @@ class Converter
         }
         if (!$isComment && !empty($this->settings['mentions_enabled'])) {
             $options['social'] = [
-                'mentionUrl' => self::archiveTemplate('wpcarve_mention_url', 'author'),
-                'tagUrl' => self::archiveTemplate('wpcarve_tag_url', 'tag'),
+                'mentionUrl' => HostPresentation::archiveTemplate('wpcarve_mention_url', 'author'),
+                'tagUrl' => HostPresentation::archiveTemplate('wpcarve_tag_url', 'tag'),
             ];
         }
 
@@ -922,19 +636,19 @@ class Converter
      * null to keep the engine's block.
      *
      * @param \ArrayObject<string, true> $diffBlocks
-     * @param \ArrayObject<string, array<string, mixed>> $captionCodeAttrs
+     * @param \ArrayObject<string, array<string, string>> $captionCodeAttrs
      * @param \WpCarve\Extension\TorchlightExtension $torchlight
      */
     private static function torchlightRenderer(ArrayObject $diffBlocks, ArrayObject $captionCodeAttrs, TorchlightExtension $torchlight): Closure
     {
-        return static function (Node $node, string $html) use ($diffBlocks, $captionCodeAttrs, $torchlight): ?string {
-            $attrs = $captionCodeAttrs[$node->file . ':' . $node->end] ?? [];
-            $own = $node->f['attrs'] ?? null;
-            if ($own instanceof Attrs) {
-                if ($own->classes !== []) {
-                    $attrs['class'] = implode(' ', $own->classes);
+        return static function (CodeBlock $node, string $html) use ($diffBlocks, $captionCodeAttrs, $torchlight): ?string {
+            $key = ($node->pos->file ?? '') . ':' . $node->pos->endOffset;
+            $attrs = $captionCodeAttrs[$key] ?? [];
+            if ($node->attrs !== null) {
+                if ($node->attrs->classes !== null) {
+                    $attrs['class'] = implode(' ', $node->attrs->classes);
                 }
-                foreach ($own->pairs as [$name, $value]) {
+                foreach ($node->attrs->keyValues ?? [] as [$name, $value]) {
                     $attrs[$name] = $value;
                 }
             }
@@ -943,164 +657,11 @@ class Converter
             }
 
             return $torchlight->highlight(
-                (string)($node->f['value'] ?? ''),
-                (string)($node->f['syntax'] ?? ''),
+                $node->value,
+                $node->syntax ?? '',
                 $attrs,
-                isset($diffBlocks[$node->file . ':' . $node->end]),
+                isset($diffBlocks[$key]),
             );
         };
-    }
-
-    /**
-     * Features the 0.1 engine provided as extensions and 0.2 dropped, rebuilt
-     * on the rendered HTML: external link attributes, heading permalinks, the
-     * injected table of contents and turning mentions off.
-     */
-    private function presentHostFeatures(string $html, string $context): string
-    {
-        $s = $this->settings;
-        $isComment = $context === 'comment';
-        $isEditor = $context === 'editor';
-        $isFeed = $context === 'feed';
-
-        // @mention and #tag are core syntax in 0.2 and cannot be denied, so with
-        // mentions off the span the engine writes goes back to its text.
-        if (empty($s['mentions_enabled'])) {
-            $html = (string)preg_replace('/<span class="(?:mention|tag)"><strong>([@#][^<]*)<\/strong><\/span>/', '$1', $html);
-        }
-        if ($isComment) {
-            return $html;
-        }
-        if (!empty($s['external_links'])) {
-            $html = self::markExternalLinks($html, !empty($s['external_links_new_tab']), !empty($s['external_links_nofollow']));
-        }
-        if ($isEditor) {
-            return $html;
-        }
-        // `::: toc` places a contents list where the author wrote it (the 0.1
-        // TocPlacementExtension); not gated on toc_enabled, which controls the
-        // injected list below.
-        $html = (string)preg_replace_callback(
-            '/<div class="toc">\s*<\/div>/',
-            static fn (): string => '<nav class="toc"><ul>' . self::tocItems($html, 2, 6) . '</ul></nav>',
-            $html,
-        );
-        if (!empty($s['toc_enabled']) && !$isFeed) {
-            $html = self::injectToc(
-                $html,
-                (int)($s['toc_min_level'] ?? 2),
-                (int)($s['toc_max_level'] ?? 4),
-                (string)($s['toc_list_type'] ?? 'ul') === 'ol' ? 'ol' : 'ul',
-                (string)($s['toc_position'] ?? 'top'),
-            );
-        }
-        // A feed carries no CSS, so a hover-only anchor would show as a bare pilcrow.
-        if (!empty($s['permalinks_enabled']) && !$isFeed) {
-            $anchor = '<span class="permalink-wrapper"><a class="permalink" href="#$3" aria-label="' . esc_attr__('Permalink', 'carve-markup') . '">¶</a></span>';
-            $html = (string)preg_replace('/<h([1-6])( id="([^"]+)")([^>]*)>(.*?)<\/h\1>/s', '<h$1$2$4>$5' . $anchor . '</h$1>', $html);
-            // A shifted level above 6 renders as a div heading (C2-H-021).
-            $html = (string)preg_replace('/<div( role="heading" aria-level="\d+")( id="([^"]+)")([^>]*)>(.*?)<\/div>/s', '<div$1$2$4>$5' . $anchor . '</div>', $html);
-        }
-
-        return $html;
-    }
-
-    private static function markExternalLinks(string $html, bool $newTab, bool $nofollow): string
-    {
-        $internal = self::internalHosts();
-
-        return (string)preg_replace_callback(
-            '/<a href="(https?:\/\/[^"]+)"([^>]*)>/i',
-            static function (array $m) use ($internal, $newTab, $nofollow): string {
-                $host = wp_parse_url(html_entity_decode($m[1]), PHP_URL_HOST);
-                if (!is_string($host) || in_array(strtolower($host), array_map('strtolower', $internal), true)) {
-                    return $m[0];
-                }
-                $attrs = $m[2];
-                $authored = preg_match('/ rel="([^"]*)"/', $attrs, $rm) === 1 ? preg_split('/\s+/', trim($rm[1])) ?: [] : [];
-                $rel = array_values(array_unique(array_filter(array_merge($authored, ['noopener', 'noreferrer', $nofollow ? 'nofollow' : '']))));
-                $attrs = (string)preg_replace('/ rel="[^"]*"/', '', $attrs) . ' rel="' . implode(' ', $rel) . '"';
-                if ($newTab && !str_contains($attrs, ' target=')) {
-                    $attrs .= ' target="_blank"';
-                }
-
-                return '<a href="' . $m[1] . '"' . $attrs . '>';
-            },
-            $html,
-        );
-    }
-
-    /**
-     * A collapsible contents list of the headings in a level range, placed at
-     * the top or bottom of the content (`none` places nothing).
-     */
-    private static function tocItems(string $html, int $min, int $max): string
-    {
-        preg_match_all('/<h([1-6]) id="([^"]+)"[^>]*>(.*?)<\/h\1>/s', $html, $matches, PREG_SET_ORDER);
-        $items = '';
-        foreach ($matches as $m) {
-            $level = (int)$m[1];
-            if ($level >= $min && $level <= $max) {
-                $items .= '<li class="toc-level-' . $level . '"><a href="#' . $m[2] . '">' . wp_strip_all_tags($m[3]) . '</a></li>';
-            }
-        }
-
-        return $items;
-    }
-
-    private static function injectToc(string $html, int $min, int $max, string $listType, string $position): string
-    {
-        $items = $position === 'none' ? '' : self::tocItems($html, $min, $max);
-        if ($items === '') {
-            return $html;
-        }
-        $toc = '<details class="toc"><summary>' . esc_html__('Table of Contents', 'carve-markup') . '</summary><'
-            . $listType . '>' . $items . '</' . $listType . '></details>';
-
-        return $position === 'bottom' ? $html . "\n" . $toc : $toc . "\n" . $html;
-    }
-
-    /**
-     * The hosts that count as this site, so everything else is "external".
-     *
-     * A site can be reachable on more than one host - a staging domain, a
-     * multisite mapping, a CDN - and only the site knows which. The filter is
-     * the answer to that; the default is the one host WordPress is sure of.
-     *
-     * @return array<int, string>
-     */
-    private static function internalHosts(): array
-    {
-        $hosts = [];
-        if (function_exists('home_url') && function_exists('wp_parse_url')) {
-            $host = wp_parse_url((string)home_url(), PHP_URL_HOST);
-            if (is_string($host) && $host !== '') {
-                $hosts[] = $host;
-            }
-        }
-
-        /** @var array<int, string> $filtered */
-        $filtered = (array)apply_filters('wpcarve_internal_hosts', $hosts);
-
-        return array_values(array_filter(array_map('strval', $filtered), static fn (string $h): bool => $h !== ''));
-    }
-
-    /**
-     * A `{name}` URL template for an author or tag archive.
-     *
-     * Built from `home_url()` rather than `get_author_posts_url()` because the
-     * extension needs a TEMPLATE and those functions need a resolved term - and
-     * because a mention may name someone who is not a user here. Sites that
-     * have moved their author base, or that route mentions somewhere else
-     * entirely, replace the whole template through the filter.
-     */
-    private static function archiveTemplate(string $filter, string $base): string
-    {
-        $template = '/' . $base . '/{name}/';
-        if (function_exists('home_url')) {
-            $template = (string)home_url('/' . $base . '/{name}/');
-        }
-
-        return (string)apply_filters($filter, $template, $base);
     }
 }

@@ -13,8 +13,8 @@
         "php": ">=8.2",
         "league/commonmark": "^2.10.10",
         "markup-carve/carve-grammars": "0.2.1",
-        "markup-carve/carve-php": "0.2.0",
-        "markup-carve/carve-php-media-embed": "0.2.0",
+        "markup-carve/carve-php": "^0.2.1",
+        "markup-carve/carve-php-media-embed": "dev-main#2a3a7ae3b7b399cd4459a795ef365fafd968a104 as 0.2.1",
         "php-collective/djot": "^0.1.36",
         "torchlight/engine": "^1.0"
     },

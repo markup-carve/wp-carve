@@ -75,7 +75,7 @@ final class Extensions
     {
         return match ($name) {
             // Tabs render as the standard radio widget the 0.1 TabsExtension wrote.
-            'tabs' => [Tabs::extensions(true), []],
+            'tabs' => [[Tabs::bundle()], []],
             'details' => [[Details::bundle()], []],
             'spoiler' => [[Spoiler::bundle()], []],
             'codeGroup' => [[CodeGroup::bundle()], []],

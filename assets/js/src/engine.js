@@ -2,14 +2,14 @@
 // Bundled by `npm run build` into ../vendor/carve.js (IIFE), exposing
 // `window.wpCarveEngine.carveToHtml`. The plugin loads it before the editor
 // script; when it is absent the editor falls back to the REST endpoint.
-import { render, renderWithDocumentTransforms, lint, parse, encodeTree, stringOffsetOfByte, tabsExtensions, tabsRenderer } from '@markup-carve/carve'
-import { codeGroup, details, imgFence, listTable, semanticSpan, smartQuotes, spoiler, tabNormalize } from '@markup-carve/carve/extensions'
+import { render, lint, parse, encodeTree, stringOffsetOfByte } from '@markup-carve/carve'
+import { codeGroup, details, imgFence, listTable, semanticSpan, smartQuotes, spoiler, tabNormalize, tabs } from '@markup-carve/carve/extensions'
 import { analyzeDocument, semanticChanges } from './workbench.js'
 
 // The content extensions by the names of WpCarve\Extensions::CATALOG, so the
 // preview registers what the server render registers.
 const EXTENSIONS = {
-  tabs: () => ({ extensions: tabsExtensions, renderers: { 'carve.tabs': tabsRenderer } }),
+  tabs,
   details,
   spoiler,
   codeGroup,
@@ -37,6 +37,9 @@ export function renderOptions(settings = {}) {
   if (smart && settings.smartQuotes && settings.quoteLocale) {
     bundles.push(smartQuotes({ locale: String(settings.quoteLocale) }))
   }
+  if (Number.isInteger(settings.tabWidth)) {
+    bundles.push(tabNormalize({ width: settings.tabWidth }))
+  }
   const options = {
     sections: false,
     smartTypography: Boolean(smart),
@@ -46,15 +49,12 @@ export function renderOptions(settings = {}) {
   if (settings.softBreak === 'space' || settings.softBreak === 'br') {
     options.softBreak = settings.softBreak
   }
-  const transforms = Number.isInteger(settings.tabWidth) ? tabNormalize(settings.tabWidth).transforms ?? [] : []
-  return { options, transforms }
+  return { options, transforms: [] }
 }
 
 export function carveToHtml(source, settings) {
-  const { options, transforms } = renderOptions(settings)
-  return transforms.length > 0
-    ? renderWithDocumentTransforms(String(source ?? ''), transforms, options).html
-    : render(String(source ?? ''), options)
+  const { options } = renderOptions(settings)
+  return render(String(source ?? ''), options)
 }
 
 function position(source, byte) {
