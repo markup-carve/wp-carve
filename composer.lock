@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "aba6d618a885dd303d3648fbab540ae9",
+    "content-hash": "2ca3ca2d8b3d1ffc6e7f59e0a9ab2be5",
     "packages": [
         {
             "name": "dereuromark/media-embed",
@@ -510,21 +510,21 @@
         },
         {
             "name": "markup-carve/carve-php-media-embed",
-            "version": "0.2.0",
+            "version": "dev-main",
             "source": {
                 "type": "git",
-                "url": "git@github.com:markup-carve/carve-php-media-embed.git",
-                "reference": "1850f6b52c3c9c1ecb2daadd3404f60fcadfb8c4"
+                "url": "https://github.com/markup-carve/carve-php-media-embed.git",
+                "reference": "2a3a7ae3b7b399cd4459a795ef365fafd968a104"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/markup-carve/carve-php-media-embed/zipball/1850f6b52c3c9c1ecb2daadd3404f60fcadfb8c4",
-                "reference": "1850f6b52c3c9c1ecb2daadd3404f60fcadfb8c4",
+                "url": "https://api.github.com/repos/markup-carve/carve-php-media-embed/zipball/2a3a7ae3b7b399cd4459a795ef365fafd968a104",
+                "reference": "2a3a7ae3b7b399cd4459a795ef365fafd968a104",
                 "shasum": ""
             },
             "require": {
                 "dereuromark/media-embed": "^1.0",
-                "markup-carve/carve-php": "^0.2.0",
+                "markup-carve/carve-php": "^0.2.1",
                 "php": ">=8.2"
             },
             "require-dev": {
@@ -534,6 +534,7 @@
                 "phpunit/phpunit": "^11.5 || ^12.0 || ^13.0",
                 "squizlabs/php_codesniffer": "^4.0"
             },
+            "default-branch": true,
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -588,7 +589,7 @@
                 "issues": "https://github.com/markup-carve/carve-php-media-embed/issues",
                 "source": "https://github.com/markup-carve/carve-php-media-embed"
             },
-            "time": "2026-12-04T11:55:03+00:00"
+            "time": "2026-12-12T12:27:33+00:00"
         },
         {
             "name": "nette/schema",
@@ -4328,9 +4329,18 @@
             "time": "2025-05-07T01:16:12+00:00"
         }
     ],
-    "aliases": [],
+    "aliases": [
+        {
+            "package": "markup-carve/carve-php-media-embed",
+            "version": "dev-main",
+            "alias": "0.2.1",
+            "alias_normalized": "0.2.1.0"
+        }
+    ],
     "minimum-stability": "dev",
-    "stability-flags": {},
+    "stability-flags": {
+        "markup-carve/carve-php-media-embed": 20
+    },
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {

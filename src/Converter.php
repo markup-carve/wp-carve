@@ -23,6 +23,7 @@ use MarkupCarve\Carve\Extension\Transforms;
 use MarkupCarve\Carve\Include\FileResolver;
 use MarkupCarve\Carve\InputError;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\MediaEmbed\MediaEmbedExtension;
 use MarkupCarve\MediaEmbed\MediaEmbedLinter;
 use Throwable;
@@ -462,7 +463,7 @@ class Converter
         }
 
         $options = $this->optionsFor($context);
-        $diagnostics = Carve::lint($carve, ['extensions' => $options['extensions'] ?? []]);
+        $diagnostics = Carve::lint($carve, new Options(extensions: $options['extensions'] ?? []));
         // Carve::lint() has no extension hook, so media-embed lints its own
         // directives against the instance the render registered.
         foreach ($options['extensions'] ?? [] as $extension) {
@@ -473,12 +474,13 @@ class Converter
         $findings = array_map(
             static fn (Diagnostic $d): LintFinding => LintFinding::fromDiagnostic($d, $carve),
             array_filter($diagnostics, static function (Diagnostic $d) use ($carve): bool {
-                if ($d->code !== 'html-comment-renders-as-text' || $d->startOffset < 0) {
+                if ($d->code->value !== 'html-comment-renders-as-text' || $d->range === null) {
                     return true;
                 }
-                $lineStart = strrpos(substr($carve, 0, $d->startOffset), "\n");
+                $offset = $d->range->startOffset;
+                $lineStart = strrpos(substr($carve, 0, $offset), "\n");
                 $lineStart = $lineStart === false ? 0 : $lineStart + 1;
-                $lineEnd = strpos($carve, "\n", $d->startOffset);
+                $lineEnd = strpos($carve, "\n", $offset);
                 $line = substr($carve, $lineStart, ($lineEnd === false ? strlen($carve) : $lineEnd) - $lineStart);
 
                 return $line !== Pagination::MARKER;
