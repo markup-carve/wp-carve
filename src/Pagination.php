@@ -8,9 +8,10 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\ThematicBreak;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Node;
 use WP_Post;
 
 /**
@@ -71,20 +72,17 @@ class Pagination
             return [];
         }
         $offsets = [];
-        $walk = static function (Node $node) use (&$walk, &$offsets, $source): void {
-            if ($node->type === 'paragraph' && $node->start >= 0) {
-                $text = substr($source, $node->start, $node->end - $node->start);
+        foreach ((new NodeWalker(Carve::parse($source)))->filter(Paragraph::class) as $node) {
+            if ($node instanceof Paragraph && $node->pos !== null) {
+                $start = $node->pos->startOffset;
+                $text = substr($source, $start, $node->pos->endOffset - $start);
                 if (preg_match_all('/^<!--nextpage-->$/m', $text, $matches, PREG_OFFSET_CAPTURE)) {
                     foreach ($matches[0] as $match) {
-                        $offsets[] = $node->start + $match[1];
+                        $offsets[] = $start + $match[1];
                     }
                 }
             }
-            foreach ($node->children ?? [] as $child) {
-                $walk($child);
-            }
-        };
-        $walk(Carve::parse($source));
+        }
 
         return $offsets;
     }
@@ -103,13 +101,12 @@ class Pagination
         $tree = Carve::parse($source);
         $parts = [];
         $cursor = 0;
-        foreach ($tree->children ?? [] as $node) {
-            $attrs = $node->f['attrs'] ?? null;
-            if ($node->type !== 'thematic_break' || !$attrs instanceof Attrs || !in_array('page-break', $attrs->classes, true)) {
+        foreach ($tree->children as $node) {
+            if (!$node instanceof ThematicBreak || !in_array('page-break', $node->attrs === null ? [] : ($node->attrs->classes ?? []), true) || $node->pos === null) {
                 continue;
             }
-            $end = $node->end;
-            $before = $node->start;
+            $end = $node->pos->endOffset;
+            $before = $node->pos->startOffset;
             if ($before > $cursor && $source[$before - 1] === "\n") {
                 --$before;
             }

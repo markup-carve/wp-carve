@@ -29,13 +29,13 @@ final class LintFinding
     {
         $line = 1;
         $column = 1;
-        if ($diagnostic->startOffset >= 0 && $diagnostic->file === null) {
-            $before = substr($source, 0, min($diagnostic->startOffset, strlen($source)));
+        if ($diagnostic->range !== null && $diagnostic->file === null) {
+            $before = substr($source, 0, min($diagnostic->range->startOffset, strlen($source)));
             $line = substr_count($before, "\n") + 1;
             $lastBreak = strrpos($before, "\n");
             $column = mb_strlen($lastBreak === false ? $before : substr($before, $lastBreak + 1), 'UTF-8') + 1;
         }
 
-        return new self($line, $column, $diagnostic->code, $diagnostic->message, $diagnostic->severity);
+        return new self($line, $column, $diagnostic->code->value, $diagnostic->message, $diagnostic->severity->value);
     }
 }

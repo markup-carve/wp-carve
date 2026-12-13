@@ -231,14 +231,16 @@ and `editor`, but apply extensions that **inject generated markup** for `post`
 only.
 
 ```php
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
 
 add_filter('wpcarve_extensions', function (array $extensions, string $context): array {
     if (in_array($context, ['post', 'feed'], true)) {
         $extensions[] = new ExtensionDefinition(
             'acme.callout',
             '1',
-            matcher: ['form' => 'div', 'name' => 'callout'],
+            matcher: new Matcher(BlockExtensionForm::Div, 'callout'),
             transform: [MyCallout::class, 'transform'](...),
             renderer: [MyCallout::class, 'render'](...),
         );

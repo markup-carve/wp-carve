@@ -24,12 +24,13 @@
 #
 #   2. DOWNGRADE TARGET - the version rector.php's DOWN_TO_PHP_8x set aims at.
 #      Zero is not the honest number here: the DOWN_TO_PHP_80 set leaves native
-#      enum declarations and trait constants in place, so some staged files do
-#      not parse at the target no matter what this repository does. What the
-#      check asserts is not HOW MANY files fail but WHY each one fails: every
-#      failure must sit on a line spelling one of those two constructs. Anything
-#      else - a construct rector does rewrite, a file it never visited, a tree
-#      the downgrade skipped - is unaccounted and fails the job by name.
+#      enum declarations, trait constants, enum values in constants, standalone
+#      true union types and named arguments after unpacking in place. Some staged
+#      files therefore do not parse at the target. What the check asserts is not
+#      HOW MANY files fail but WHY each one fails: every failure must match a
+#      specific construct. Anything else - a construct rector does rewrite,
+#      a file it never visited, or a tree the downgrade skipped - is unaccounted
+#      and fails the job by name.
 #
 #      This used to be a count against a hand-edited ceiling, which meant every
 #      engine release that added an enum or a trait constant raised the number
@@ -136,9 +137,9 @@ lint_at() {
 # Say why one failure happened, or nothing at all if no known construct explains
 # it. $1 is the staged path as lint_at reported it, $2 the line, $3 the message.
 #
-# Both constructs below are PHP 8.1/8.2 syntax that rector's DOWN_TO_PHP_80 set
-# has no rule for, which is why they survive a downgrade that worked. Neither is
-# reachable at the declared floor, which assertion 1 holds at zero.
+# The constructs below are PHP 8.1/8.2 syntax that rector's DOWN_TO_PHP_80 set
+# has no rule for, which is why they survive a downgrade that worked. All parse
+# at the declared floor, which assertion 1 checks without tolerance.
 explain_failure() {
 	local path="$1" line="$2" message="$3" source_line
 	case "$message" in
@@ -146,10 +147,28 @@ explain_failure() {
 			echo 'trait constants (PHP 8.2)'
 			return
 			;;
+		*'Cannot combine named arguments and argument unpacking'*)
+			if sed -n "${line}p" "$DIST/${path#./}" | grep -qE '\.\.\.\$[A-Za-z_][A-Za-z0-9_]*, [A-Za-z_][A-Za-z0-9_]*:'; then
+				echo 'named argument after unpacking (PHP 8.1)'
+				return
+			fi
+			;;
+		*'as class name as it is reserved'*)
+			if grep -qE '\|true([^A-Za-z0-9_]|$)' "$DIST/${path#./}"; then
+				echo 'standalone true union type (PHP 8.2)'
+				return
+			fi
+			;;
 	esac
 	source_line="$(sed -n "${line}p" "$DIST/${path#./}" 2>/dev/null || true)"
 	if printf '%s' "$source_line" | grep -qE '^[[:space:]]*enum[[:space:]]+[A-Za-z_]'; then
 		echo 'native enum declaration (PHP 8.1)'
+		return
+	fi
+	if [[ "$message" == *'Constant expression contains invalid operations'* ]] \
+		&& printf '%s' "$source_line" | grep -qE '^[[:space:]]*(private|protected|public)?[[:space:]]*const[[:space:]]+' \
+		&& sed -n "${line},$((line + 16))p" "$DIST/${path#./}" | grep -qE '::[A-Za-z_][A-Za-z0-9_]*->value'; then
+		echo 'enum value in constant (PHP 8.2)'
 		return
 	fi
 	echo ''

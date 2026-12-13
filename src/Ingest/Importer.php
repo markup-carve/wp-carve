@@ -10,6 +10,9 @@ if (!defined('ABSPATH')) {
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Option\ImportFormat;
+use MarkupCarve\Carve\Option\PhpImport;
+use MarkupCarve\Carve\Options;
 
 /**
  * Converts foreign markup to Carve with the carve-php 0.2 importer.
@@ -38,7 +41,8 @@ final class Importer
         }
 
         // WordPress authors use GitHub Markdown alerts and task lists.
-        $result = Carve::importDocument($source, ['from' => $from === 'markdown' ? 'gfm' : $from]);
+        $format = $from === 'markdown' ? ImportFormat::Gfm : ImportFormat::from($from);
+        $result = Carve::importDocument($source, new Options(), new PhpImport($format));
 
         return [
             'value' => $result->source,
@@ -61,19 +65,19 @@ final class Importer
      */
     private static function entry(Diagnostic $diagnostic): array
     {
-        $fidelity = $diagnostic->fidelity ?? match (true) {
-            str_contains($diagnostic->code, 'dropped') => 'dropped',
-            $diagnostic->severity === 'hint' => 'normalized',
+        $fidelity = $diagnostic->fidelity->value ?? match (true) {
+            str_contains($diagnostic->code->value, 'dropped') => 'dropped',
+            $diagnostic->severity->value === 'hint' => 'normalized',
             default => 'approximated',
         };
 
         return [
-            'code' => $diagnostic->code,
+            'code' => $diagnostic->code->value,
             'message' => $diagnostic->message,
-            'severity' => $diagnostic->severity,
+            'severity' => $diagnostic->severity->value,
             'fidelity' => $fidelity,
             'element' => (string)$diagnostic->foreignType,
-            'channel' => $diagnostic->channel,
+            'channel' => $diagnostic->channel->value,
         ];
     }
 }

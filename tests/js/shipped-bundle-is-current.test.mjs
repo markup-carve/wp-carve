@@ -23,7 +23,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
-import { render, tabsExtensions, tabsRenderer } from '@markup-carve/carve';
+import { render } from '@markup-carve/carve';
+import { tabs, details, spoiler, codeGroup, listTable, imgFence, semanticSpan } from '@markup-carve/carve/extensions';
 
 const bundle = await readFile(new URL('../../assets/js/vendor/carve.js', import.meta.url), 'utf8');
 const scope = {};
@@ -40,11 +41,17 @@ runInNewContext(bundle, {
 
 // The same options assets/js/src/engine.js renders with, so a difference is
 // the engine's and not the configuration's.
+const bundles = [tabs(), details(), spoiler(), codeGroup(), listTable(), semanticSpan()];
+const imageBundle = imgFence();
+bundles.push({
+	extensions: imageBundle.extensions.filter((definition) => definition.name === 'carve.imgFence.img'),
+	renderers: { 'carve.imgFence.img': imageBundle.renderers['carve.imgFence.img'] },
+});
 const options = {
 	sections: false,
 	smartTypography: false,
-	extensions: tabsExtensions,
-	renderers: { 'carve.tabs': tabsRenderer },
+	extensions: bundles.flatMap((bundle) => bundle.extensions),
+	renderers: Object.assign({}, ...bundles.map((bundle) => bundle.renderers)),
 };
 
 /**

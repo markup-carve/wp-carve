@@ -2,9 +2,9 @@
 Contributors: markmarkmark
 Tags: carve, markup, markdown, djot, editor
 Requires at least: 6.3
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.2.1
+Stable tag: 0.2.2
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -45,6 +45,9 @@ Installing from source (GitHub) instead? Run `composer install --no-dev`, option
 4. The Carve Markup settings screen.
 
 == Changelog ==
+
+= 0.2.2 =
+* Fixed: update the PHP and browser integrations for the Carve 0.2.1 engine APIs.
 
 = 0.2.1 =
 * Fixed: an `excerpt` in a whole-post Carve post's frontmatter is used as its excerpt when it has no hand-written one.

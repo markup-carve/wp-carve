@@ -8,11 +8,16 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClosureTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
+use MarkupCarve\Carve\Extension\FenceExtension;
+use MarkupCarve\Carve\Extension\Matcher;
+use MarkupCarve\Carve\Extension\Output\Raw;
 use MarkupCarve\Carve\Extension\RenderHost;
-use MarkupCarve\Carve\Node;
 use WpCarve\Converter;
 
 /**
@@ -60,30 +65,20 @@ class DiagramFences implements ExtensionProvider
         return new ExtensionDefinition(
             $name,
             '1',
-            matcher: ['form' => 'fence', 'name' => $language],
-            transform: static function (Claim $claim) use ($name, $class): Node {
-                $node = new Node('block_extension', []);
-                $node->f = [
-                    'name' => $name,
-                    'version' => '1',
-                    'props' => ['class' => $class],
-                    'payload' => [['format' => 'text/plain', 'value' => (string)($claim->node->f['value'] ?? '')]],
-                    'fallback' => [$claim->copyNode()],
-                ];
-
-                return $node;
-            },
-            renderer: static function (Node $node, RenderHost $host) use ($class, $json): string {
-                $payload = $node->f['payload'][0]['value'] ?? '';
-                $source = is_string($payload) ? rtrim($payload, "\n") : '';
+            matcher: new Matcher(BlockExtensionForm::Fence, $language),
+            transform: new ClosureTransform(static fn (Claim $claim): ?TypedNode => (new FenceExtension($name, 'text/plain'))->of($claim)),
+            renderer: static function (TypedNode $node, RenderHost $host) use ($class, $json): Raw {
+                $source = FenceExtension::source($node);
+                $safeClass = htmlspecialchars($class, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
                 if (!$json) {
-                    return '<pre class="' . RenderHost::escapeAttribute($class) . '">' . RenderHost::escapeText($source) . '</pre>';
+                    return new Raw('<pre class="' . $safeClass . '">' . htmlspecialchars($source, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</pre>');
                 }
 
-                return '<div class="' . RenderHost::escapeAttribute($class) . '" role="img" aria-label="'
-                    . RenderHost::escapeAttribute($class) . '" data-carve-json="' . RenderHost::escapeAttribute($source) . '"></div>'
-                    . ($class === 'chart' ? Converter::chartDataTable($source) : '');
+                return new Raw('<div class="' . $safeClass . '" role="img" aria-label="'
+                    . $safeClass . '" data-carve-json="' . htmlspecialchars($source, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"></div>'
+                    . ($class === 'chart' ? Converter::chartDataTable($source) : ''));
             },
+            trustedRaw: true,
         );
     }
 }
