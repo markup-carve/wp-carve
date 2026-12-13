@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Improvements
 
-- Update the syntax grammars to the published 0.2.2 release and media embeds to 0.2.1 (#273).
+- Update the syntax grammars to the published 0.2.3 release for correct smart typography highlighting, including arrows after operator characters (#277), and media embeds to 0.2.1 (#273).
 - Settings help uses the Carve 0.2 wiki link syntax, and the README directs readers to the license file (#269, #272).
 
 ## [0.2.1] - 2026-12-05
