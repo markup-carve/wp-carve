@@ -305,10 +305,35 @@
 		} );
 	}
 
+	// Mermaid finds its own nodes through the global document, so run() on a node
+	// in the editor-canvas iframe leaves an empty SVG. Draw here, then move it.
+	var framedMermaidId = 0;
+
+	function drawFramedMermaid() {
+		window.mermaid.initialize( {
+			startOnLoad: false,
+			suppressErrorRendering: true,
+			theme: effectiveDark() ? 'dark' : 'default',
+		} );
+		each( '.mermaid', function ( el ) {
+			window.mermaid
+				.render( 'carve-mermaid-' + ++framedMermaidId, el.textContent )
+				.then( function ( result ) {
+					el.innerHTML = result.svg;
+				} )
+				.catch( function ( e ) {
+					// Half-typed source: leave it visible until the next render.
+					window.console && console.warn( 'carve mermaid:', e );
+				} );
+		} );
+	}
+
 	function run() {
 		// Mermaid (text in <pre class="mermaid">). Sources are stashed so a
 		// scheme change can re-render with the matching mermaid theme.
-		if ( window.mermaid ) {
+		if ( window.mermaid && rootDoc !== document ) {
+			drawFramedMermaid();
+		} else if ( window.mermaid ) {
 			rootDoc.querySelectorAll( '.wpcarve .mermaid' ).forEach( function ( n ) {
 				if ( n.dataset.carveSource === undefined ) {
 					n.dataset.carveSource = n.textContent;
@@ -369,8 +394,14 @@
 				var holder = document.createElement( 'div' );
 				holder.id = 'WaveDrom_Display_carve_' + i;
 				el.textContent = '';
-				el.appendChild( holder );
-				window.WaveDrom.RenderWaveForm( i, src, 'WaveDrom_Display_carve_' );
+				// WaveDrom finds the holder by id in the global document, so draw
+				// there first when the block is in the editor-canvas iframe.
+				( rootDoc === document ? el : document.body ).appendChild( holder );
+				try {
+					window.WaveDrom.RenderWaveForm( i, src, 'WaveDrom_Display_carve_' );
+				} finally {
+					el.appendChild( holder );
+				}
 			} );
 		}
 
