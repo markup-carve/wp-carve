@@ -48,6 +48,7 @@ Installing from source (GitHub) instead? Run `composer install --no-dev`, option
 
 = 0.2.2 =
 * Fixed: update the PHP and browser integrations for the Carve 0.2.1 engine APIs.
+* Fixed: show Mermaid and WaveDrom diagrams in the block editor preview; Mermaid follows color scheme changes.
 
 = 0.2.1 =
 * Fixed: an `excerpt` in a whole-post Carve post's frontmatter is used as its excerpt when it has no hand-written one.
