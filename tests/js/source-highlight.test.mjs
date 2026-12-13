@@ -35,3 +35,19 @@ test( 'a first-line dash run without a closer highlights the rest as front matte
 	const ranges = highlightRanges( '---\ntitle: Draft\n\n# Not a heading\n' );
 	assert.ok( ! ranges.some( ( range ) => range.scopes.includes( 'title' ) ) );
 } );
+
+test( 'the shipped grammar scopes exact arrows without swallowing adjacent operators', () => {
+	const arrows = [ '-->', '--->', '<--', '<---', '<--->', '==>', '===>', '<==', '<===', '<==>', '<===>' ];
+	for ( const arrow of arrows ) {
+		const source = `a ${ arrow } b`;
+		const scoped = highlightRanges( source ).filter( ( range ) => range.scopes.includes( 'typography' ) );
+		assert.deepEqual( scoped.map( ( range ) => source.slice( range.from, range.to ) ), [ arrow ], source );
+	}
+	for ( const [ source, expected ] of [ [ 'a >--> b', '-->' ], [ 'a -==> b', '==>' ], [ 'a >-- b', '--' ] ] ) {
+		const scoped = highlightRanges( source ).filter( ( range ) => range.scopes.includes( 'typography' ) );
+		assert.deepEqual( scoped.map( ( range ) => source.slice( range.from, range.to ) ), [ expected ], source );
+	}
+	for ( const source of [ 'a <=> b', 'a <-> b', 'a !== b' ] ) {
+		assert.ok( ! highlightRanges( source ).some( ( range ) => range.scopes.includes( 'typography' ) ), source );
+	}
+} );

@@ -31,3 +31,16 @@ test( 'textarea highlighting tracks edits and scroll without replacing the input
 	assert.equal( wrap.querySelector( 'pre' ).scrollTop, 12 );
 	window.happyDOM.abort();
 } );
+
+test( 'the shipped source highlighter uses the updated grammar', () => {
+	const window = new Window( { url: 'http://localhost/' } );
+	window.eval( readFileSync( new URL( '../../assets/js/vendor/carve-source-highlight.js', import.meta.url ), 'utf8' ) );
+	for ( const [ source, expected ] of [ [ 'a >--> b', '-->' ], [ 'a -==> b', '==>' ], [ 'a >-- b', '--' ] ] ) {
+		const scoped = window.wpCarveHighlight.highlightRanges( source ).filter( ( range ) => range.scopes.includes( 'typography' ) );
+		assert.deepEqual( Array.from( scoped, ( range ) => source.slice( range.from, range.to ) ), [ expected ], source );
+	}
+	for ( const source of [ 'a <=> b', 'a <-> b', 'a !== b' ] ) {
+		assert.ok( ! window.wpCarveHighlight.highlightRanges( source ).some( ( range ) => range.scopes.includes( 'typography' ) ), source );
+	}
+	window.happyDOM.abort();
+} );
