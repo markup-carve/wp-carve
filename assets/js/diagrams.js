@@ -313,6 +313,10 @@
 		window.mermaid.initialize( {
 			startOnLoad: false,
 			suppressErrorRendering: true,
+			// HTML labels would be measured with wp-admin's text styles and shown
+			// with the theme's, which cuts them off.
+			htmlLabels: false,
+			flowchart: { htmlLabels: false },
 			theme: effectiveDark() ? 'dark' : 'default',
 		} );
 		each( '.mermaid', function ( el ) {

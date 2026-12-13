@@ -53,6 +53,36 @@ test('mermaid draws into the editor iframe', async () => {
 	assert.equal(result.leftovers, 0);
 });
 
+test('mermaid labels fit when the page and the iframe style text differently', async () => {
+	const browser = await chromium.launch();
+	try {
+		const page = await browser.newPage();
+		// wp-admin sizes every p at 13px; the theme styles the canvas.
+		await page.setContent('<style>p{font-size:13px}</style><iframe style="width:900px;height:500px"></iframe>');
+		await page.addScriptTag({ path: asset('vendor/mermaid.min.js') });
+		await page.addScriptTag({ path: asset('diagrams.js') });
+		const nodes = await page.evaluate(async () => {
+			const doc = document.querySelector('iframe').contentDocument;
+			doc.head.innerHTML = '<style>p{font-size:20px;line-height:2}</style>';
+			doc.body.innerHTML = '<div class="wpcarve"><pre class="mermaid">flowchart LR\n  A[Carve source] --&gt; B[Resolve]</pre></div>';
+			window.wpCarveDiagrams.run(doc);
+			await new Promise((resolve) => setTimeout(resolve, 2000));
+			return [...doc.querySelectorAll('.node')].map((node) => {
+				const box = node.querySelector('rect.label-container, rect.basic').getBoundingClientRect();
+				const label = node.querySelector('foreignObject p, text').getBoundingClientRect();
+				const clip = node.querySelector('foreignObject')?.getBoundingClientRect() ?? box;
+				return { label: label.width, height: label.height, clipWidth: clip.width, clipHeight: clip.height, text: node.textContent.trim() };
+			});
+		});
+		assert.deepEqual(nodes.map((node) => node.text), ['Carve source', 'Resolve']);
+		for (const node of nodes) {
+			assert.ok(node.label > 0 && node.label <= node.clipWidth + 1 && node.height <= node.clipHeight + 1, JSON.stringify(node));
+		}
+	} finally {
+		await browser.close();
+	}
+});
+
 test('repeated runs draw a mermaid diagram once', async () => {
 	const result = await renderInIframe(['mermaid.min.js'], flow, 3);
 	assert.deepEqual(result.errors, []);
