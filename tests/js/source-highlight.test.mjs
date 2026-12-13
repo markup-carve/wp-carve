@@ -37,7 +37,7 @@ test( 'a first-line dash run without a closer highlights the rest as front matte
 } );
 
 test( 'the shipped grammar scopes exact arrows without swallowing adjacent operators', () => {
-	const arrows = [ '-->', '--->', '<--', '<---', '<--->', '==>', '===>', '<==', '<===', '<==>', '<===>' ];
+	const arrows = [ '-->', '--->', '<--', '<---', '<-->', '<--->', '==>', '===>', '<==', '<===', '<==>', '<===>' ];
 	for ( const arrow of arrows ) {
 		const source = `a ${ arrow } b`;
 		const scoped = highlightRanges( source ).filter( ( range ) => range.scopes.includes( 'typography' ) );
