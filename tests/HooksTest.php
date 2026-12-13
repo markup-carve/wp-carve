@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 namespace WpCarve\Test;
 
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClosureTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\FenceExtension;
+use MarkupCarve\Carve\Extension\Matcher;
+use MarkupCarve\Carve\Extension\Output\Raw;
 use MarkupCarve\Carve\Extension\RenderHost;
-use MarkupCarve\Carve\Node;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use WpCarve\Converter;
@@ -47,14 +52,10 @@ class HooksTest extends TestCase
         return new ExtensionDefinition(
             'test.shout',
             '1',
-            matcher: ['form' => 'fence', 'name' => 'shout'],
-            transform: static function (Claim $claim): Node {
-                $node = new Node('block_extension', []);
-                $node->f = ['name' => 'test.shout', 'version' => '1', 'fallback' => [$claim->copyNode()]];
-
-                return $node;
-            },
-            renderer: static fn (Node $node, RenderHost $host): string => '<p class="shouted">LOUD</p>',
+            matcher: new Matcher(BlockExtensionForm::Fence, 'shout'),
+            transform: new ClosureTransform(static fn (Claim $claim): ?Node => (new FenceExtension('test.shout', 'text/plain'))->of($claim)),
+            renderer: static fn (Node $node, RenderHost $host): Raw => new Raw('<p class="shouted">LOUD</p>'),
+            trustedRaw: true,
         );
     }
 

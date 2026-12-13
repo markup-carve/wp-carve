@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-13
+
+### Fixes
+
+- Posts, comments, previews, and editor conversions use the published Carve PHP and JavaScript 0.2.1 engines. Extension hooks, typed AST 3.0 data, lint findings, and plain-text excerpts follow their current APIs (#273).
+- The visual editor and preview keep heading IDs, tables, symbols, and highlighted code consistent with the server renderer after the engine update (#273).
+
+### Improvements
+
+- Update the syntax grammars to the published 0.2.2 release and media embeds to 0.2.1 (#273).
+
 ## [0.2.1] - 2026-12-05
 
 ### Fixes
@@ -586,7 +597,8 @@ Initial release.
 - Render caching at save time and a REST endpoint for headless WordPress.
 - WP-CLI migration command.
 
-[Unreleased]: https://github.com/markup-carve/wp-carve/compare/0.2.1...HEAD
+[Unreleased]: https://github.com/markup-carve/wp-carve/compare/0.2.2...HEAD
+[0.2.2]: https://github.com/markup-carve/wp-carve/compare/0.2.1...0.2.2
 [0.2.1]: https://github.com/markup-carve/wp-carve/compare/0.2.0...0.2.1
 [0.1.13]: https://github.com/markup-carve/wp-carve/compare/0.1.12...0.1.13
 [0.1.12]: https://github.com/markup-carve/wp-carve/compare/0.1.11...0.1.12
