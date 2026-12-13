@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Posts, comments, previews, and editor conversions use the published Carve PHP and JavaScript 0.2.1 engines. Extension hooks, typed AST 3.0 data, lint findings, and plain-text excerpts follow their current APIs (#273).
 - The visual editor and preview keep heading IDs, tables, symbols, and highlighted code consistent with the server renderer after the engine update (#273).
-- Mermaid and WaveDrom diagrams appear in the Split and Preview modes of the Carve block (#274).
+- Mermaid and WaveDrom diagrams appear in the Split and Preview modes of the Carve block, and Mermaid follows color scheme changes there (#274, #276).
 
 ### Improvements
 

@@ -106,3 +106,37 @@ test('wavedrom draws into the editor iframe', async () => {
 	assert.match(result.text, /clk/);
 	assert.equal(result.leftovers, 0);
 });
+
+test('mermaid in the editor iframe follows a color scheme change', async () => {
+	const browser = await chromium.launch();
+	try {
+		const page = await browser.newPage();
+		await page.setContent('<iframe style="width:900px;height:500px"></iframe>');
+		await page.addScriptTag({ path: asset('vendor/mermaid.min.js') });
+		await page.addScriptTag({ path: asset('diagrams.js') });
+		const result = await page.evaluate(async (markup) => {
+			const doc = document.querySelector('iframe').contentDocument;
+			doc.body.innerHTML = `<div class="wpcarve">${markup}</div>`;
+			const diagram = doc.querySelector('.mermaid');
+			window.wpCarveDiagrams.run(doc);
+			await new Promise((resolve) => setTimeout(resolve, 1000));
+			const light = diagram.querySelector('svg style')?.textContent;
+			document.documentElement.dataset.theme = 'dark';
+			document.dispatchEvent(new Event('wpcarve:scheme-change'));
+			await new Promise((resolve) => setTimeout(resolve, 1500));
+			return {
+				light,
+				dark: diagram.querySelector('svg style')?.textContent,
+				text: diagram.textContent,
+				svgs: diagram.querySelectorAll('svg').length,
+			};
+		}, flow);
+		assert.ok(result.light, 'light SVG has theme styles');
+		assert.ok(result.dark, 'dark SVG has theme styles');
+		assert.notEqual(result.dark, result.light);
+		assert.equal(result.svgs, 1);
+		assert.match(result.text, /First[\s\S]*Second/);
+	} finally {
+		await browser.close();
+	}
+});

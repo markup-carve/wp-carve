@@ -125,6 +125,7 @@
 		}
 		var nodes = document.querySelectorAll( '.wpcarve .mermaid' );
 		if ( ! nodes.length ) {
+			rerenderFramedMermaid();
 			return;
 		}
 		nodes.forEach( function ( n ) {
@@ -137,9 +138,13 @@
 		} );
 		try {
 			window.mermaid.initialize( { startOnLoad: false, theme: effectiveDark() ? 'dark' : 'default' } );
-			window.mermaid.run( { nodes: nodes } );
+			Promise.resolve( window.mermaid.run( { nodes: nodes } ) ).then( rerenderFramedMermaid, function ( e ) {
+				window.console && console.error( 'carve mermaid:', e );
+				rerenderFramedMermaid();
+			} );
 		} catch ( e ) {
 			window.console && console.error( 'carve mermaid:', e );
+			rerenderFramedMermaid();
 		}
 	}
 
@@ -308,27 +313,60 @@
 	// Mermaid finds its own nodes through the global document, so run() on a node
 	// in the editor-canvas iframe leaves an empty SVG. Draw here, then move it.
 	var framedMermaidId = 0;
+	var framedMermaidSources = new Map();
 
-	function drawFramedMermaid() {
+	function initializeFramedMermaid() {
 		window.mermaid.initialize( {
 			startOnLoad: false,
 			suppressErrorRendering: true,
-			// HTML labels would be measured with wp-admin's text styles and shown
-			// with the theme's, which cuts them off.
+			// Use SVG text so its measurements survive the move into the iframe.
 			htmlLabels: false,
 			flowchart: { htmlLabels: false },
 			theme: effectiveDark() ? 'dark' : 'default',
 		} );
-		each( '.mermaid', function ( el ) {
-			window.mermaid
-				.render( 'carve-mermaid-' + ++framedMermaidId, el.textContent )
-				.then( function ( result ) {
+	}
+
+	function renderFramedMermaid( el, source ) {
+		var id = ++framedMermaidId;
+		el.dataset.carveRenderId = String( id );
+		window.mermaid
+			.render( 'carve-mermaid-' + id, source )
+			.then( function ( result ) {
+				if ( el.isConnected && el.dataset.carveRenderId === String( id ) ) {
 					el.innerHTML = result.svg;
-				} )
-				.catch( function ( e ) {
-					// Half-typed source: leave it visible until the next render.
-					window.console && console.warn( 'carve mermaid:', e );
-				} );
+				}
+			} )
+			.catch( function ( e ) {
+				// Half-typed source: leave it visible until the next render.
+				window.console && console.warn( 'carve mermaid:', e );
+			} );
+	}
+
+	function rerenderFramedMermaid() {
+		if ( ! framedMermaidSources.size ) {
+			return;
+		}
+		initializeFramedMermaid();
+		framedMermaidSources.forEach( function ( source, el ) {
+			if ( ! el.isConnected ) {
+				framedMermaidSources.delete( el );
+				return;
+			}
+			renderFramedMermaid( el, source );
+		} );
+	}
+
+	function drawFramedMermaid() {
+		initializeFramedMermaid();
+		framedMermaidSources.forEach( function ( source, el ) {
+			if ( ! el.isConnected ) {
+				framedMermaidSources.delete( el );
+			}
+		} );
+		each( '.mermaid', function ( el ) {
+			var source = el.textContent;
+			framedMermaidSources.set( el, source );
+			renderFramedMermaid( el, source );
 		} );
 	}
 
