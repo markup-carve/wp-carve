@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8b62c7bbec4adb3ca2056bfd6b995c43",
+    "content-hash": "7f60597e1dc9000018770d509db54876",
     "packages": [
         {
             "name": "dereuromark/media-embed",
@@ -350,16 +350,16 @@
         },
         {
             "name": "markup-carve/carve-grammars",
-            "version": "v0.2.2",
+            "version": "v0.2.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/markup-carve/carve-grammars.git",
-                "reference": "6e83aecc6e49a04d5500efd55c20e0ab68ecb8b5"
+                "reference": "6564158bd2efcae7bc69d394b87c36b18defcdc2"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/markup-carve/carve-grammars/zipball/6e83aecc6e49a04d5500efd55c20e0ab68ecb8b5",
-                "reference": "6e83aecc6e49a04d5500efd55c20e0ab68ecb8b5",
+                "url": "https://api.github.com/repos/markup-carve/carve-grammars/zipball/6564158bd2efcae7bc69d394b87c36b18defcdc2",
+                "reference": "6564158bd2efcae7bc69d394b87c36b18defcdc2",
                 "shasum": ""
             },
             "require": {
@@ -389,7 +389,7 @@
                 "issues": "https://github.com/markup-carve/carve-grammars/issues",
                 "source": "https://github.com/markup-carve/carve-grammars"
             },
-            "time": "2026-12-12T16:59:42+00:00"
+            "time": "2026-12-13T01:39:58+00:00"
         },
         {
             "name": "markup-carve/carve-php",
