@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "7f60597e1dc9000018770d509db54876",
+    "content-hash": "6bbade282873d29d47ae26bc064dfd7a",
     "packages": [
         {
             "name": "dereuromark/media-embed",
@@ -82,7 +82,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-08-25T16:42:22+00:00"
+            "time": "2026-08-25T16:42:22+00:00",
+            "published-time": "2026-08-25T16:44:40+00:00"
         },
         {
             "name": "dflydev/dot-access-data",
@@ -350,21 +351,22 @@
         },
         {
             "name": "markup-carve/carve-grammars",
-            "version": "v0.2.3",
+            "version": "dev-main",
             "source": {
                 "type": "git",
                 "url": "https://github.com/markup-carve/carve-grammars.git",
-                "reference": "6564158bd2efcae7bc69d394b87c36b18defcdc2"
+                "reference": "de8c1b170b28a6f845aba145fff49625f7a173bc"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/markup-carve/carve-grammars/zipball/6564158bd2efcae7bc69d394b87c36b18defcdc2",
-                "reference": "6564158bd2efcae7bc69d394b87c36b18defcdc2",
+                "url": "https://api.github.com/repos/markup-carve/carve-grammars/zipball/de8c1b170b28a6f845aba145fff49625f7a173bc",
+                "reference": "de8c1b170b28a6f845aba145fff49625f7a173bc",
                 "shasum": ""
             },
             "require": {
                 "php": ">=8.1"
             },
+            "default-branch": true,
             "type": "library",
             "license": [
                 "MIT"
@@ -389,7 +391,7 @@
                 "issues": "https://github.com/markup-carve/carve-grammars/issues",
                 "source": "https://github.com/markup-carve/carve-grammars"
             },
-            "time": "2026-12-13T01:39:58+00:00"
+            "time": "2026-12-13T17:36:43+00:00"
         },
         {
             "name": "markup-carve/carve-php",
@@ -510,7 +512,7 @@
         },
         {
             "name": "markup-carve/carve-php-media-embed",
-            "version": "0.2.1",
+            "version": "dev-main",
             "source": {
                 "type": "git",
                 "url": "https://github.com/markup-carve/carve-php-media-embed.git",
@@ -534,6 +536,7 @@
                 "phpunit/phpunit": "^11.5 || ^12.0 || ^13.0",
                 "squizlabs/php_codesniffer": "^4.0"
             },
+            "default-branch": true,
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -988,7 +991,8 @@
             "support": {
                 "source": "https://github.com/php-fig/http-client"
             },
-            "time": "2023-09-23T14:17:50+00:00"
+            "time": "2023-09-23T14:17:50+00:00",
+            "published-time": "2023-09-23T14:18:12+00:00"
         },
         {
             "name": "psr/http-factory",
@@ -1043,7 +1047,8 @@
             "support": {
                 "source": "https://github.com/php-fig/http-factory"
             },
-            "time": "2024-04-15T12:06:14+00:00"
+            "time": "2024-04-15T12:06:14+00:00",
+            "published-time": "2024-05-10T07:32:19+00:00"
         },
         {
             "name": "psr/http-message",
@@ -1096,7 +1101,8 @@
             "support": {
                 "source": "https://github.com/php-fig/http-message/tree/2.0"
             },
-            "time": "2023-04-04T09:54:51+00:00"
+            "time": "2023-04-04T09:54:51+00:00",
+            "published-time": "2023-04-04T09:55:35+00:00"
         },
         {
             "name": "psr/simple-cache",
@@ -1147,7 +1153,8 @@
             "support": {
                 "source": "https://github.com/php-fig/simple-cache/tree/3.0.0"
             },
-            "time": "2021-10-29T13:26:27+00:00"
+            "time": "2021-10-29T13:26:27+00:00",
+            "published-time": "2021-10-29T13:27:19+00:00"
         },
         {
             "name": "symfony/deprecation-contracts",
@@ -4330,7 +4337,10 @@
     ],
     "aliases": [],
     "minimum-stability": "dev",
-    "stability-flags": {},
+    "stability-flags": {
+        "markup-carve/carve-grammars": 20,
+        "markup-carve/carve-php-media-embed": 20
+    },
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
