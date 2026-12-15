@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8782fa5fbadbb2aa04f9fce4657c88ac",
+    "content-hash": "9a68dcdbb051b8f86df39542de38f0b7",
     "packages": [
         {
             "name": "dereuromark/media-embed",
@@ -351,7 +351,7 @@
         },
         {
             "name": "markup-carve/carve-grammars",
-            "version": "dev-main",
+            "version": "v0.2.5",
             "source": {
                 "type": "git",
                 "url": "https://github.com/markup-carve/carve-grammars.git",
@@ -366,7 +366,6 @@
             "require": {
                 "php": ">=8.1"
             },
-            "default-branch": true,
             "type": "library",
             "license": [
                 "MIT"
@@ -513,7 +512,7 @@
         },
         {
             "name": "markup-carve/carve-php-media-embed",
-            "version": "dev-main",
+            "version": "0.2.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/markup-carve/carve-php-media-embed.git",
@@ -537,7 +536,6 @@
                 "phpunit/phpunit": "^11.5 || ^12.0 || ^13.0",
                 "squizlabs/php_codesniffer": "^4.0"
             },
-            "default-branch": true,
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -4339,10 +4337,7 @@
     ],
     "aliases": [],
     "minimum-stability": "dev",
-    "stability-flags": {
-        "markup-carve/carve-grammars": 20,
-        "markup-carve/carve-php-media-embed": 20
-    },
+    "stability-flags": {},
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
