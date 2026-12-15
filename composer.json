@@ -12,9 +12,9 @@
     "require": {
         "php": ">=8.2",
         "league/commonmark": "^2.10.10",
-        "markup-carve/carve-grammars": "dev-main#de8c1b170b28a6f845aba145fff49625f7a173bc",
-        "markup-carve/carve-php": "0.2.1",
-        "markup-carve/carve-php-media-embed": "dev-main#2e2fd9e7478184bae45b0c7fba0bcfd031c291f0",
+        "markup-carve/carve-grammars": "0.2.5",
+        "markup-carve/carve-php": "0.2.2",
+        "markup-carve/carve-php-media-embed": "0.2.1",
         "php-collective/djot": "^0.1.36",
         "torchlight/engine": "^1.0"
     },
