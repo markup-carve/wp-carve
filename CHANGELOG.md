@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-15
+
+### Fixes
+
+- The visual editor can insert and reopen inline and captioned images from the WordPress media picker with the updated editor kit (#280).
+- Selecting text in the visual editor leaves the post unchanged, even when it ends in a block quote (#280).
+
+### Improvements
+
+- Post and comment rendering is built on carve-php 0.2.2. Editor previews use carve-js 0.2.2, and syntax highlighting uses Carve grammars 0.2.5 (#278, #280).
+
 ## [0.2.2] - 2026-12-13
 
 ### Fixes
@@ -599,7 +610,8 @@ Initial release.
 - Render caching at save time and a REST endpoint for headless WordPress.
 - WP-CLI migration command.
 
-[Unreleased]: https://github.com/markup-carve/wp-carve/compare/0.2.2...HEAD
+[Unreleased]: https://github.com/markup-carve/wp-carve/compare/0.2.3...HEAD
+[0.2.3]: https://github.com/markup-carve/wp-carve/compare/0.2.2...0.2.3
 [0.2.2]: https://github.com/markup-carve/wp-carve/compare/0.2.1...0.2.2
 [0.2.1]: https://github.com/markup-carve/wp-carve/compare/0.2.0...0.2.1
 [0.1.13]: https://github.com/markup-carve/wp-carve/compare/0.1.12...0.1.13
