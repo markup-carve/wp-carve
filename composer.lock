@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6bbade282873d29d47ae26bc064dfd7a",
+    "content-hash": "8782fa5fbadbb2aa04f9fce4657c88ac",
     "packages": [
         {
             "name": "dereuromark/media-embed",
@@ -355,12 +355,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/markup-carve/carve-grammars.git",
-                "reference": "de8c1b170b28a6f845aba145fff49625f7a173bc"
+                "reference": "824456e75a08c275be57ad32663834dd5bdfcc9f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/markup-carve/carve-grammars/zipball/de8c1b170b28a6f845aba145fff49625f7a173bc",
-                "reference": "de8c1b170b28a6f845aba145fff49625f7a173bc",
+                "url": "https://api.github.com/repos/markup-carve/carve-grammars/zipball/824456e75a08c275be57ad32663834dd5bdfcc9f",
+                "reference": "824456e75a08c275be57ad32663834dd5bdfcc9f",
                 "shasum": ""
             },
             "require": {
@@ -391,20 +391,20 @@
                 "issues": "https://github.com/markup-carve/carve-grammars/issues",
                 "source": "https://github.com/markup-carve/carve-grammars"
             },
-            "time": "2026-12-13T17:36:43+00:00"
+            "time": "2026-12-14T23:44:53+00:00"
         },
         {
             "name": "markup-carve/carve-php",
-            "version": "0.2.1",
+            "version": "0.2.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/markup-carve/carve-php.git",
-                "reference": "9910046cb7ce30ff3d211f78e87f43b6bb43e992"
+                "reference": "2681e249d14437d753fa33c8bdca4b7226da82f6"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/markup-carve/carve-php/zipball/9910046cb7ce30ff3d211f78e87f43b6bb43e992",
-                "reference": "9910046cb7ce30ff3d211f78e87f43b6bb43e992",
+                "url": "https://api.github.com/repos/markup-carve/carve-php/zipball/2681e249d14437d753fa33c8bdca4b7226da82f6",
+                "reference": "2681e249d14437d753fa33c8bdca4b7226da82f6",
                 "shasum": ""
             },
             "require": {
@@ -412,12 +412,13 @@
                 "symfony/polyfill-intl-normalizer": "^1.27"
             },
             "conflict": {
-                "league/commonmark": "<2.10.10"
+                "league/commonmark": "<2.10.10",
+                "php-collective/djot": "<0.1.37"
             },
             "require-dev": {
                 "league/commonmark": "^2.10.10",
                 "php-collective/code-sniffer": "^0.6.8",
-                "php-collective/djot": "^0.1.36",
+                "php-collective/djot": "^0.1.37",
                 "phpstan/phpstan": "^2.4.0",
                 "phpunit/phpunit": "^11.0 || ^12.0 || ^13.0"
             },
@@ -425,7 +426,7 @@
                 "ext-dom": "Required for HTML import and HTML heading-ID conversion.",
                 "ext-intl": "Recommended for heading-ID transliteration: enables ICU romanization of non-Latin scripts (e.g. CJK, Arabic). Without it, a baked map covers Latin/Cyrillic/punctuation identically and other scripts fall back to the generated `section` id.",
                 "league/commonmark": "Required for Markdown and GFM import (^2.10.10).",
-                "php-collective/djot": "Required for Djot import (^0.1.36)."
+                "php-collective/djot": "Required for Djot import (^0.1.37)."
             },
             "bin": [
                 "bin/carve"
@@ -499,7 +500,7 @@
                 "renderer"
             ],
             "support": {
-                "source": "https://github.com/markup-carve/carve-php/tree/0.2.1",
+                "source": "https://github.com/markup-carve/carve-php/tree/0.2.2",
                 "issues": "https://github.com/markup-carve/carve-php/issues"
             },
             "funding": [
@@ -508,7 +509,7 @@
                     "url": "https://github.com/dereuromark"
                 }
             ],
-            "time": "2026-12-12T12:18:44+00:00"
+            "time": "2026-12-15T00:25:59+00:00"
         },
         {
             "name": "markup-carve/carve-php-media-embed",
@@ -827,16 +828,16 @@
         },
         {
             "name": "php-collective/djot",
-            "version": "0.1.36",
+            "version": "0.1.37",
             "source": {
                 "type": "git",
                 "url": "https://github.com/php-collective/djot-php.git",
-                "reference": "3274f7b71a7227b71b7eadef4d21f996d4d92db2"
+                "reference": "7191199eddf71ada3eaa99da08e0e6f54fa070d0"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/php-collective/djot-php/zipball/3274f7b71a7227b71b7eadef4d21f996d4d92db2",
-                "reference": "3274f7b71a7227b71b7eadef4d21f996d4d92db2",
+                "url": "https://api.github.com/repos/php-collective/djot-php/zipball/7191199eddf71ada3eaa99da08e0e6f54fa070d0",
+                "reference": "7191199eddf71ada3eaa99da08e0e6f54fa070d0",
                 "shasum": ""
             },
             "require": {
@@ -881,7 +882,7 @@
             ],
             "support": {
                 "issues": "https://github.com/php-collective/djot-php/issues",
-                "source": "https://github.com/php-collective/djot-php/tree/0.1.36"
+                "source": "https://github.com/php-collective/djot-php/tree/0.1.37"
             },
             "funding": [
                 {
@@ -889,7 +890,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-11-30T06:10:55+00:00"
+            "time": "2026-12-08T08:20:51+00:00",
+            "published-time": "2026-12-13T08:59:31+00:00"
         },
         {
             "name": "psr/event-dispatcher",
