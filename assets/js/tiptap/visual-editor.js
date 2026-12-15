@@ -120,7 +120,8 @@ export async function initVisualEditor( container, initialCarve, onChange ) {
 	const editor = new Editor( {
 		element: surfaceEl,
 		extensions: [
-			CarveKit,
+			// Selection alone must never append a paragraph or mark the post as edited.
+			CarveKit.configure( { starterKit: { trailingNode: false } } ),
 			WpCarveCommands,
 			Placeholder.configure( { placeholder: 'Start writing Carve…' } ),
 		],
