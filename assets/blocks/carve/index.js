@@ -219,8 +219,12 @@
 				return undefined;
 			}
 			import( /* webpackIgnore: true */ cfg.visualEditor )
-					.then( ( mod ) =>
-						mod.initVisualEditor( hostRef.current, visualRevisionRef.current, ( carve ) => {
+					.then( ( mod ) => {
+						// StrictMode remounts reuse this host; a stale mount that inits late would wipe the live editor.
+						if ( ! active || ! sessionActiveRef.current ) {
+							return null;
+						}
+						return mod.initVisualEditor( hostRef.current, visualRevisionRef.current, ( carve ) => {
 							// Undo, collaborative editing, or a revision restore can replace
 							// the block source while the lazy visual editor is still open.
 							// Never overwrite that newer source with a serialization based on
@@ -232,9 +236,12 @@
 							visualRevisionRef.current = carve;
 							currentSourceRef.current = carve;
 							setAttributes( { carve } );
-						} )
-					)
+						} );
+					} )
 					.then( ( instance ) => {
+						if ( ! instance ) {
+							return;
+						}
 						if ( ! active || ! sessionActiveRef.current ) {
 							instance.destroy();
 							return;
