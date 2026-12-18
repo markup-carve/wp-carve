@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixes
+
+- The block's Visual tab loads every time. Before, the editor area could stay blank on the first switch until you went back to Write and tried again.
+
 ## [0.2.3] - 2026-12-15
 
 ### Fixes
