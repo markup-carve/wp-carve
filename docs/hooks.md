@@ -166,6 +166,22 @@ Length of the comment-preview rate-limit window, in seconds. Default
 add_filter('wpcarve_preview_rate_window', fn (int $seconds): int => 30);
 ```
 
+### `wpcarve_lint_rules`
+
+Filter the lint rule states `wp carve lint` and the block health panel use: an
+array of `rule-id => 'on' | 'off'` built from the `lint_rules` setting (see
+[Lint rules](settings.md#lint-rules)). `true`/`false` are accepted as
+`on`/`off`; ids the bundled engine does not know are dropped.
+
+```php
+add_filter('wpcarve_lint_rules', function (array $rules): array {
+    $rules['heading-marker-mixed'] = 'on';
+    $rules['bare-html-tag'] = 'off';
+
+    return $rules;
+});
+```
+
 ### `wpcarve_internal_hosts`
 
 Hosts that count as this site, so everything else is external. Used when

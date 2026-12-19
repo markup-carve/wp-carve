@@ -10,6 +10,7 @@ if (!defined('ABSPATH')) {
 
 use WpCarve\Diagrams;
 use WpCarve\Extensions;
+use WpCarve\LintRules;
 use WpCarve\Settings;
 
 /**
@@ -28,7 +29,7 @@ class SettingsPage
     /**
      * @var array<int, string>
      */
-    private const MULTILINE_KEYS = ['abbreviations'];
+    private const MULTILINE_KEYS = ['abbreviations', 'lint_rules'];
 
     public function register(): void
     {
@@ -94,12 +95,33 @@ class SettingsPage
                 // Preserve newlines for multi-line textareas (e.g. one
                 // abbreviation per line); sanitize_text_field would flatten them.
                 $out[$key] = sanitize_textarea_field((string)($input[$key] ?? $default));
+                if ($key === 'lint_rules') {
+                    $this->reportInvalidLintRules($out[$key]);
+                }
             } else {
                 $out[$key] = sanitize_text_field((string)($input[$key] ?? $default));
             }
         }
 
         return $out;
+    }
+
+    private function reportInvalidLintRules(string $text): void
+    {
+        $invalid = LintRules::parse($text)['invalid'];
+        if ($invalid === [] || !function_exists('add_settings_error')) {
+            return;
+        }
+        add_settings_error(
+            Settings::OPTION,
+            'wpcarve_lint_rules',
+            sprintf(
+                /* translators: %s: the lint rule lines that were ignored */
+                __('Ignored lint rule lines (unknown rule or a state other than on/off): %s', 'carve-markup'),
+                implode(', ', $invalid),
+            ),
+            'warning',
+        );
     }
 
     public function renderPage(): void
@@ -244,6 +266,8 @@ class SettingsPage
         $this->toggle($s, 'render_cache', __('Render cache', 'carve-markup'), __('Cache rendered HTML on save.', 'carve-markup'));
         $this->text($s, 'include_root', __('Include root', 'carve-markup'), __('Absolute server directory that {{ file.crv }} include directives may read from. Only posts last saved by a user who can post unfiltered HTML expand them. Empty disables includes.', 'carve-markup'));
         $this->gridEnd();
+        $this->group(__('Linting', 'carve-markup'));
+        $this->textarea($s, 'lint_rules', __('Lint rules', 'carve-markup'), __('One per line as rule-id: on or rule-id: off (e.g. heading-marker-mixed: on). Turns optional style checks on or default checks off for wp carve lint and the block health panel. Empty keeps the engine defaults.', 'carve-markup'));
         $this->group(__('Untrusted content budgets', 'carve-markup'));
         $this->grid();
         $this->number($s, 'untrusted_max_bytes', __('Maximum source bytes', 'carve-markup'), __('Maximum Carve source size for comments and shortcodes. Larger input is shown as escaped text.', 'carve-markup'));

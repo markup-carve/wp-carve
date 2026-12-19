@@ -91,6 +91,32 @@ With `diagram_export` enabled (off by default), hovering a rendered diagram on t
 | `frontmatter_meta` | `true` | Map `---` frontmatter to excerpt / SEO / meta. |
 | `render_cache` | `true` | Cache rendered HTML in post meta on save. |
 | `include_root` | `''` | Absolute directory that `{{ file.crv }}` include directives read from. Empty disables includes. |
+| `lint_rules` | `''` | Lint rule states, one `rule-id: on` or `rule-id: off` per line. See [Lint rules](#lint-rules). |
+
+## Lint rules
+
+`wp carve lint` and the block's health panel run the engine linter with its
+default rule states. Since Carve 0.2.3 the style checks are off by default:
+`block-opener-overindented`, `fence-closer-indented`,
+`figure-group-single-panel`, `heading-marker-mixed`,
+`list-item-block-overindented`, `plus-attach`, `slash-emphasis-across-lines`
+and `table-column-arity`. **Settings > Carve Markup > Advanced > Linting**
+turns them on, or turns a default check off, for the whole site:
+
+```text
+# Style checks this site wants
+heading-marker-mixed: on
+table-column-arity: on
+# Raw HTML is allowed here
+bare-html-tag: off
+```
+
+A bare `rule-id` means `on`, `#` starts a comment, and a later line for the
+same rule wins. Saving reports lines with an unknown rule or a state other than
+`on`/`off`, and the linter ignores them. The setting changes findings only,
+never the rendered HTML, so it does not invalidate the render cache. The
+`wpcarve_lint_rules` filter adjusts the states in code, and `wp carve lint
+--rules` replaces them for one run.
 
 ## Include directives
 

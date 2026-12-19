@@ -86,6 +86,11 @@ class Converter
     private ArrayObject $captionCodeAttrs;
 
     /**
+     * @var array<string, string>|null
+     */
+    private ?array $lintRules = null;
+
+    /**
      * @param array<string, mixed> $settings Resolved plugin settings.
      */
     public function __construct(private array $settings)
@@ -387,8 +392,23 @@ class Converter
     }
 
     /**
+     * A copy that lints with these rule states instead of the `lint_rules`
+     * setting; null restores the setting.
+     *
+     * @param array<string, string>|null $rules `rule-id => on|off`, already validated.
+     */
+    public function withLintRules(?array $rules): static
+    {
+        $copy = clone $this;
+        $copy->lintRules = $rules;
+
+        return $copy;
+    }
+
+    /**
      * Run the carve-php 0.2 linter over the authored source, with the
      * extensions this context renders with so their references resolve.
+     * Rule states come from withLintRules(), else the `lint_rules` setting.
      *
      * @return array<int, \WpCarve\LintFinding>
      */
@@ -399,7 +419,10 @@ class Converter
         }
 
         $options = $this->optionsFor($context);
-        $diagnostics = Carve::lint($carve, new Options(extensions: $options['extensions'] ?? []));
+        $diagnostics = Carve::lint($carve, new Options(
+            extensions: $options['extensions'] ?? [],
+            rules: LintRules::toEngine($this->lintRules ?? LintRules::configured()),
+        ));
         // Carve::lint() has no extension hook, so media-embed lints its own
         // directives against the instance the render registered.
         foreach ($options['extensions'] ?? [] as $extension) {

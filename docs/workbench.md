@@ -9,7 +9,8 @@ changes describe Carve constructs rather than approximating them as Markdown.
 The health panel combines the engine linter with host-level checks. Each result
 links to its source line. It currently reports Carve lint rules, parse failures,
 invalid CSL-JSON, and citation keys that cannot be resolved from either an
-in-document definition or the block bibliography.
+in-document definition or the block bibliography. The lint rule states follow
+the [`lint_rules` setting](settings.md#lint-rules).
 
 ## Navigator and commands
 

@@ -799,6 +799,32 @@ $carve_check(
 );
 wp_delete_post($carve_revision_post_id, true);
 
+// --- Lint rules: setting and `wp carve lint --rules` ----------------------------
+$carve_lint_id = wp_insert_post([
+    'post_title' => 'Carve lint rules',
+    'post_status' => 'draft',
+    'post_content' => "# One\n\n== Two\n",
+]);
+update_post_meta($carve_lint_id, '_wpcarve_enabled', '1');
+$carve_lint = static fn (string $extra = ''): string => (string)WP_CLI::runcommand(
+    'carve lint --post=' . $carve_lint_id . $extra,
+    ['return' => true, 'exit_error' => false],
+);
+$carve_check('style rule off by default in wp carve lint', !str_contains($carve_lint(), 'heading-marker-mixed'), $carve_lint());
+$carve_check(
+    'wp carve lint --rules turns a style rule on',
+    str_contains($carve_lint(' --rules=heading-marker-mixed:on'), 'heading-marker-mixed'),
+    $carve_lint(' --rules=heading-marker-mixed:on'),
+);
+\WpCarve\Settings::update(['lint_rules' => "heading-marker-mixed: on\n"]);
+$carve_check('lint_rules setting turns a style rule on', str_contains($carve_lint(), 'heading-marker-mixed'), $carve_lint());
+$carve_check(
+    'wp carve lint --rules replaces the setting',
+    !str_contains($carve_lint(' --rules=heading-marker-mixed:off'), 'heading-marker-mixed'),
+);
+\WpCarve\Settings::update(['lint_rules' => '']);
+wp_delete_post($carve_lint_id, true);
+
 // --- Summary ------------------------------------------------------------------
 fwrite(STDOUT, "\n");
 if ($carve_failures !== []) {

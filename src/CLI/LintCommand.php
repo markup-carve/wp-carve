@@ -13,19 +13,21 @@ use WP_CLI;
 use WP_Post;
 use WpCarve\Converter;
 use WpCarve\Diagrams;
+use WpCarve\LintRules;
 use WpCarve\Plugin;
 
 /**
  * WP-CLI: lint Carve content for render health and visual-editor round-trip caveats.
  *
- *   wp carve lint [--post_type=<type>] [--post=<id>]
+ *   wp carve lint [--post_type=<type>] [--post=<id>] [--rules=<list>]
  *
  * For every Carve-enabled post (the "Render as Carve" toggle or a carve/markup
  * block) it renders the source and reports:
  *
  *   - error the source threw or rendered empty (broken Carve),
- *   - warn carve-php's document linter (every engine rule) flagged the
- *              source; each finding is listed below the post line,
+ *   - warn carve-php's document linter flagged the source; each finding
+ *              is listed below the post line. Rule states come from the
+ *              `lint_rules` setting; `--rules=id:on,id:off` replaces them,
  *   - notes features the Visual editor simplifies vs the front end - a table
  *              of contents, heading permalinks, diagrams or abbreviations are
  *              generated on render and are intentionally omitted from the visual
@@ -42,6 +44,7 @@ class LintCommand
     public function __invoke(array $args, array $assoc): void
     {
         $converter = Converter::fromSettings();
+        $rules = isset($assoc['rules']) ? self::rulesOption($assoc['rules']) : null;
 
         $ids = isset($assoc['post'])
             ? [(int)$assoc['post']]
@@ -73,7 +76,7 @@ class LintCommand
 
             $status = 'ok';
             $notes = [];
-            ['findings' => $findings, 'failures' => $failures] = self::engineFindings($converter, $sources);
+            ['findings' => $findings, 'failures' => $failures] = self::engineFindings($converter, $sources, $rules);
             if ($failures !== []) {
                 $status = 'error';
             }
@@ -144,6 +147,24 @@ class LintCommand
     }
 
     /**
+     * Read `--rules=id:on,id:off` (a bare id means on). An unknown rule or
+     * state stops the command instead of linting with a silently dropped rule.
+     *
+     * @param string $value
+     *
+     * @return array<string, string>
+     */
+    public static function rulesOption(string $value): array
+    {
+        ['rules' => $rules, 'invalid' => $invalid] = LintRules::parse(str_replace(',', "\n", $value));
+        if ($invalid !== []) {
+            WP_CLI::error('Unknown lint rule or state (use rule-id:on or rule-id:off): ' . implode(', ', $invalid));
+        }
+
+        return $rules;
+    }
+
+    /**
      * Run carve-php's document linter over each source and format every
      * finding as `line:column rule message`, prefixed with the source's
      * position when a post holds more than one. A linter that throws is a
@@ -151,14 +172,18 @@ class LintCommand
      *
      * @param \WpCarve\Converter $converter
      * @param array<int, string> $sources
+     * @param array<string, string>|null $rules Rule states; null uses the `lint_rules` setting.
      *
      * @return array{findings: array<int, string>, failures: array<int, string>}
      */
-    public static function engineFindings(Converter $converter, array $sources): array
+    public static function engineFindings(Converter $converter, array $sources, ?array $rules = null): array
     {
         $findings = [];
         $failures = [];
         $label = count($sources) > 1;
+        if ($rules !== null) {
+            $converter = $converter->withLintRules($rules);
+        }
         foreach (array_values($sources) as $i => $source) {
             try {
                 $warnings = $converter->lint($source);
