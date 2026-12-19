@@ -50,12 +50,21 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      # Use the published spec that corresponds to the locked engine release.
+      # Use the published spec release of the locked carve-php version, so an
+      # engine sync cannot pass against an older release's examples.
+      - name: Resolve the spec release of the locked carve-php
+        id: spec
+        run: |
+          set -euo pipefail
+          ref="$(jq -r '.packages[] | select(.name == "markup-carve/carve-php") | .version | ltrimstr("v")' composer.lock)"
+          [[ "${ref}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::carve-php in composer.lock is not a release: ${ref}"; exit 1; }
+          echo "ref=${ref}" >> "${GITHUB_OUTPUT}"
+
       - name: Check out the 0.2 conformance examples
         uses: actions/checkout@v6
         with:
           repository: markup-carve/carve
-          ref: 0.2.3 # published Carve spec release
+          ref: ${{ steps.spec.outputs.ref }}
           path: carve-spec
 
       - name: Setup PHP

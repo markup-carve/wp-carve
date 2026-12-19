@@ -45,17 +45,21 @@ jobs:
       - name: Resolve the newest published engines and rebuild shipped browser bundles
         run: |
           set -euo pipefail
-          packagist_latest() {
+          semver='^[0-9]+\.[0-9]+\.[0-9]+$'
+          packagist_versions() {
             curl -fsS "https://repo.packagist.org/p2/$1.json" \
-              | jq -r --arg p "$1" '[.packages[$p][].version | ltrimstr("v") | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | first'
+              | jq -r --arg p "$1" '.packages[$p][].version | ltrimstr("v")' | grep -E "${semver}" | sort -V
           }
-          php_ver="$(packagist_latest markup-carve/carve-php)"
-          media_ver="$(packagist_latest markup-carve/carve-php-media-embed)"
           # Ask the registry directly and install with an empty cache: a
           # restored ~/.npm can hold a packument without the newest release.
-          npm_latest() { curl -fsS "https://registry.npmjs.org/${1/\//%2f}/latest" | jq -r .version; }
-          grammar_ver="$(npm_latest @markup-carve/carve-grammars)"
-          js_ver="$(npm_latest @markup-carve/carve)"
+          npm_versions() {
+            curl -fsS "https://registry.npmjs.org/${1/\//%2f}" | jq -r '.versions | keys[]' | grep -E "${semver}" | sort -V
+          }
+          php_ver="$(packagist_versions markup-carve/carve-php | tail -n1)"
+          media_ver="$(packagist_versions markup-carve/carve-php-media-embed | tail -n1)"
+          js_ver="$(curl -fsS https://registry.npmjs.org/@markup-carve%2fcarve/latest | jq -r .version)"
+          # Both builds pin one grammars version: the newest on both registries.
+          grammar_ver="$(comm -12 <(packagist_versions markup-carve/carve-grammars | sort) <(npm_versions @markup-carve/carve-grammars | sort) | sort -V | tail -n1)"
           for v in "${php_ver}" "${media_ver}" "${grammar_ver}" "${js_ver}"; do
             [[ "${v}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::unexpected version '${v}'"; exit 1; }
           done
