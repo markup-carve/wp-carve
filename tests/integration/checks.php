@@ -799,6 +799,37 @@ $carve_check(
 );
 wp_delete_post($carve_revision_post_id, true);
 
+// --- Lint rules: setting and `wp carve lint --rules` ----------------------------
+$carve_lint_saved = \WpCarve\Settings::get('lint_rules');
+\WpCarve\Settings::update(['lint_rules' => '']);
+$carve_lint_id = wp_insert_post([
+    'post_title' => 'Carve lint rules',
+    'post_status' => 'draft',
+    'post_content' => "# One\n\n== Two\n",
+]);
+update_post_meta($carve_lint_id, '_wpcarve_enabled', '1');
+// Each run must succeed, so a failed command cannot pass as "no finding".
+$carve_lint = static function (string $extra = '') use ($carve_lint_id): ?string {
+    $run = WP_CLI::runcommand(
+        'carve lint --post=' . $carve_lint_id . $extra,
+        ['return' => 'all', 'exit_error' => false],
+    );
+
+    return $run->return_code === 0 ? (string)$run->stdout : null;
+};
+$carve_lint_off = $carve_lint();
+$carve_check('style rule off by default in wp carve lint', $carve_lint_off !== null && !str_contains($carve_lint_off, 'heading-marker-mixed'), (string)$carve_lint_off);
+$carve_lint_on = $carve_lint(' --rules=heading-marker-mixed:on');
+$carve_check('wp carve lint --rules turns a style rule on', $carve_lint_on !== null && str_contains($carve_lint_on, 'heading-marker-mixed'), (string)$carve_lint_on);
+\WpCarve\Settings::update(['lint_rules' => "heading-marker-mixed: on\n"]);
+$carve_lint_setting = $carve_lint();
+$carve_check('lint_rules setting turns a style rule on', $carve_lint_setting !== null && str_contains($carve_lint_setting, 'heading-marker-mixed'), (string)$carve_lint_setting);
+$carve_lint_replaced = $carve_lint(' --rules=heading-marker-mixed:off');
+$carve_check('wp carve lint --rules replaces the setting', $carve_lint_replaced !== null && !str_contains($carve_lint_replaced, 'heading-marker-mixed'), (string)$carve_lint_replaced);
+$carve_check('wp carve lint refuses an empty --rules', $carve_lint(' --rules=') === null);
+\WpCarve\Settings::update(['lint_rules' => (string)$carve_lint_saved]);
+wp_delete_post($carve_lint_id, true);
+
 // --- Summary ------------------------------------------------------------------
 fwrite(STDOUT, "\n");
 if ($carve_failures !== []) {

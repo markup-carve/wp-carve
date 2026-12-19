@@ -76,6 +76,9 @@ class Settings
             'attribution_enabled' => false,
             'attribution_plugin_link' => true,
             'source_access' => 'none',
+            // Lint rule states, one `rule-id: on|off` per line. Empty keeps
+            // the engine defaults.
+            'lint_rules' => '',
         ];
 
         // Diagram renderer toggles (default off), derived from the registry so
@@ -143,6 +146,7 @@ class Settings
         'attribution_enabled',
         'attribution_plugin_link',
         'source_access',
+        'lint_rules',
     ];
 
     /**

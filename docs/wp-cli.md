@@ -128,7 +128,14 @@ wp carve lint
 # Lint one post, or one post type:
 wp carve lint --post=123
 wp carve lint --post_type=page
+
+# Turn a style check on and a default check off for this run:
+wp carve lint --rules=heading-marker-mixed:on,bare-html-tag:off
 ```
+
+`--rules` takes a comma-separated list of `rule-id:on` or `rule-id:off` (a bare
+id means `on`) and replaces the [`lint_rules` setting](settings.md#lint-rules)
+for the run. An unknown rule or state stops the command.
 
 Each line is `OK` / `WARN` / `ERROR` with the post ID, title, and any caveats.
 Linter findings follow on their own lines as `line:column rule message`,
@@ -145,7 +152,7 @@ WARN   #9  Release notes  [visual editor simplifies: -]
 | Column | Meaning |
 | --- | --- |
 | `ERROR` | The source threw during render, or rendered empty (broken Carve). |
-| `WARN` | carve-php's document linter reported at least one finding. It runs every engine rule, with the extensions the front end renders with, and line numbers refer to the stored source. With media embeds on, it also reports `media-embed-unresolved` and `media-embed-provider-not-allowed` for a `:youtube[...]` or `:media[...]` directive that renders no embed. |
+| `WARN` | carve-php's document linter reported at least one finding. It runs the engine's default rules plus the states from the `lint_rules` setting or `--rules`, with the extensions the front end renders with, and line numbers refer to the stored source. With media embeds on, it also reports `media-embed-unresolved` and `media-embed-provider-not-allowed` for a `:youtube[...]` or `:media[...]` directive that renders no embed. |
 | visual editor simplifies | Generated markup present on the front end but intentionally omitted from the visual-editor seed - a table of contents, heading permalinks, diagrams, or abbreviations. These are render-time output, not part of the source, so the Visual editor shows the plain source instead (it never freezes into the post). Not a problem - just so you know what differs. |
 
 A finding can be silenced in the source with a Carve lint comment:
