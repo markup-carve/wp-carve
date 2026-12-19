@@ -7,9 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-19
+
 ### Fixes
 
-- The block's Visual tab loads every time. Before, the editor area could stay blank on the first switch until you went back to Write and tried again.
+- The block's Visual tab loads every time. Before, the editor area could stay blank on the first switch until you went back to Write and tried again (#283).
 
 ## [0.2.3] - 2026-12-15
 
@@ -614,7 +616,8 @@ Initial release.
 - Render caching at save time and a REST endpoint for headless WordPress.
 - WP-CLI migration command.
 
-[Unreleased]: https://github.com/markup-carve/wp-carve/compare/0.2.3...HEAD
+[Unreleased]: https://github.com/markup-carve/wp-carve/compare/0.2.4...HEAD
+[0.2.4]: https://github.com/markup-carve/wp-carve/compare/0.2.3...0.2.4
 [0.2.3]: https://github.com/markup-carve/wp-carve/compare/0.2.2...0.2.3
 [0.2.2]: https://github.com/markup-carve/wp-carve/compare/0.2.1...0.2.2
 [0.2.1]: https://github.com/markup-carve/wp-carve/compare/0.2.0...0.2.1
