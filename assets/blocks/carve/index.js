@@ -311,7 +311,10 @@
 		}
 		function selectedVisualText( ed ) {
 			const { from, to } = ed.state.selection;
-			return ed.state.doc.textBetween( from, to, '\n' );
+			// Comments, raw blocks and frontmatter are block leaves whose leafText is
+			// their hidden source; it must never become visible content.
+			const leafText = ( leaf ) => ( ! leaf.isBlock && leaf.type.spec.leafText ? leaf.type.spec.leafText( leaf ) : '' );
+			return ed.state.doc.textBetween( from, to, '\n', leafText );
 		}
 		function insertInlineNote() {
 			const ed = ctlRef.current && ctlRef.current.editor;
