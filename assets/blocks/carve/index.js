@@ -310,10 +310,11 @@
 			};
 		}
 		function selectedVisualText( ed ) {
-			const { from, to, node } = ed.state.selection;
-			// A whole-node selection (a focused comment, raw block or frontmatter
-			// field) is not selected prose; its text must not leak into the page.
-			return node ? '' : ed.state.doc.textBetween( from, to, '\n' );
+			const { from, to } = ed.state.selection;
+			// Comments, raw blocks and frontmatter are block leaves whose leafText is
+			// their hidden source; it must never become visible content.
+			const leafText = ( leaf ) => ( ! leaf.isBlock && leaf.type.spec.leafText ? leaf.type.spec.leafText( leaf ) : '' );
+			return ed.state.doc.textBetween( from, to, '\n', leafText );
 		}
 		function insertInlineNote() {
 			const ed = ctlRef.current && ctlRef.current.editor;
