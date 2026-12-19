@@ -12,8 +12,8 @@
     "require": {
         "php": ">=8.2",
         "league/commonmark": "^2.10.10",
-        "markup-carve/carve-grammars": "0.2.5",
-        "markup-carve/carve-php": "0.2.2",
+        "markup-carve/carve-grammars": "0.2.8",
+        "markup-carve/carve-php": "0.2.3",
         "markup-carve/carve-php-media-embed": "0.2.1",
         "php-collective/djot": "^0.1.36",
         "torchlight/engine": "^1.0"
