@@ -50,23 +50,6 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      # Use the published spec release of the locked carve-php version, so an
-      # engine sync cannot pass against an older release's examples.
-      - name: Resolve the spec release of the locked carve-php
-        id: spec
-        run: |
-          set -euo pipefail
-          ref="$(jq -r '.packages[] | select(.name == "markup-carve/carve-php") | .version | ltrimstr("v")' composer.lock)"
-          [[ "${ref}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::carve-php in composer.lock is not a release: ${ref}"; exit 1; }
-          echo "ref=${ref}" >> "${GITHUB_OUTPUT}"
-
-      - name: Check out the 0.2 conformance examples
-        uses: actions/checkout@v6
-        with:
-          repository: markup-carve/carve
-          ref: ${{ steps.spec.outputs.ref }}
-          path: carve-spec
-
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
@@ -75,6 +58,23 @@ jobs:
 
       - name: Install runtime dependencies
         run: composer install --no-dev --prefer-dist --no-progress
+
+      # The spec commit the locked carve-php was built against, so an engine
+      # sync is checked against its own examples, not an older release's.
+      - name: Resolve the spec commit of the locked carve-php
+        id: spec
+        run: |
+          set -euo pipefail
+          commit="$(php -r 'require "vendor/autoload.php"; echo MarkupCarve\Carve\Carve::SPEC_COMMIT;')"
+          [[ "${commit}" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::carve-php reports no spec commit: ${commit}"; exit 1; }
+          echo "commit=${commit}" >> "${GITHUB_OUTPUT}"
+
+      - name: Check out the 0.2 conformance examples
+        uses: actions/checkout@v6
+        with:
+          repository: markup-carve/carve
+          ref: ${{ steps.spec.outputs.commit }}
+          path: carve-spec
 
       - name: Render every conformance example through the shipped engine
         run: |
