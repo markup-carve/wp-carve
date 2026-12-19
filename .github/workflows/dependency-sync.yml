@@ -39,22 +39,29 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Resolve current engines and rebuild shipped browser bundles
+      # Follow published releases only. Building from the engines' main
+      # branches shipped unreleased behavior (an unpublished Tiptap JSON shape)
+      # into a sync PR that then had to be held.
+      - name: Resolve the newest published engines and rebuild shipped browser bundles
         run: |
           set -euo pipefail
-          js_rev="$(git ls-remote https://github.com/markup-carve/carve-js.git refs/heads/main | cut -f1)"
-          grammar_rev="$(git ls-remote https://github.com/markup-carve/carve-grammars.git refs/heads/main | cut -f1)"
-          media_rev="$(git ls-remote https://github.com/markup-carve/carve-php-media-embed.git refs/heads/main | cut -f1)"
-          test -n "${js_rev}" && test -n "${grammar_rev}" && test -n "${media_rev}"
-          composer require "markup-carve/carve-grammars:dev-main#${grammar_rev}" "markup-carve/carve-php-media-embed:dev-main#${media_rev}" --no-update --no-interaction --no-scripts --no-plugins
-          # Keep the reviewed dev-main commit in composer.lock until a tagged
-          # carve-php release replaces it. Moving it needs a new corpus check.
-          php_before="$(php -r '$l=json_decode(file_get_contents("composer.lock"), true); foreach ($l["packages"] as $p) if ($p["name"] === "markup-carve/carve-php") { echo $p["source"]["reference"] ?? ""; break; }')"
-          composer update markup-carve/carve-grammars markup-carve/carve-php-media-embed --with-dependencies --no-progress --no-scripts --no-plugins
-          php_after="$(php -r '$l=json_decode(file_get_contents("composer.lock"), true); foreach ($l["packages"] as $p) if ($p["name"] === "markup-carve/carve-php") { echo $p["source"]["reference"] ?? ""; break; }')"
-          test -n "${php_before}" && test "${php_before}" = "${php_after}" \
-            || { echo '::error::dependency sync moved the reviewed carve-php commit'; exit 1; }
-          npm install --ignore-scripts "@markup-carve/carve@github:markup-carve/carve-js#${js_rev}" "@markup-carve/carve-grammars@github:markup-carve/carve-grammars#${grammar_rev}"
+          packagist_latest() {
+            curl -fsS "https://repo.packagist.org/p2/$1.json" \
+              | jq -r --arg p "$1" '[.packages[$p][].version | ltrimstr("v") | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | first'
+          }
+          php_ver="$(packagist_latest markup-carve/carve-php)"
+          media_ver="$(packagist_latest markup-carve/carve-php-media-embed)"
+          # Ask the registry directly and install with an empty cache: a
+          # restored ~/.npm can hold a packument without the newest release.
+          npm_latest() { curl -fsS "https://registry.npmjs.org/${1/\//%2f}/latest" | jq -r .version; }
+          grammar_ver="$(npm_latest @markup-carve/carve-grammars)"
+          js_ver="$(npm_latest @markup-carve/carve)"
+          for v in "${php_ver}" "${media_ver}" "${grammar_ver}" "${js_ver}"; do
+            [[ "${v}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::unexpected version '${v}'"; exit 1; }
+          done
+          composer require "markup-carve/carve-php:${php_ver}" "markup-carve/carve-grammars:${grammar_ver}" "markup-carve/carve-php-media-embed:${media_ver}" --no-update --no-interaction --no-scripts --no-plugins
+          composer update markup-carve/carve-php markup-carve/carve-grammars markup-carve/carve-php-media-embed --with-dependencies --no-progress --no-scripts --no-plugins
+          npm install --ignore-scripts --cache "$(mktemp -d)" --save-exact "@markup-carve/carve@${js_ver}" "@markup-carve/carve-grammars@${grammar_ver}"
           npm run build
 
       - name: Open or refresh the synchronization pull request
