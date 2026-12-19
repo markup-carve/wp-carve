@@ -112,6 +112,12 @@ class SettingsPage
         if ($invalid === [] || !function_exists('add_settings_error')) {
             return;
         }
+        // The first save runs the sanitizer twice (update_option, then add_option).
+        foreach (get_settings_errors(Settings::OPTION) as $error) {
+            if ($error['code'] === 'wpcarve_lint_rules') {
+                return;
+            }
+        }
         add_settings_error(
             Settings::OPTION,
             'wpcarve_lint_rules',

@@ -167,6 +167,10 @@ class LintCommand
         if ($invalid !== []) {
             WP_CLI::error('Unknown lint rule or state (use rule-id:on or rule-id:off): ' . implode(', ', $invalid));
         }
+        // An empty list would silently drop the site's configured rules.
+        if ($rules === []) {
+            WP_CLI::error('--rules lists no rule, e.g. --rules=heading-marker-mixed:on');
+        }
 
         return $rules;
     }
