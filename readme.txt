@@ -48,6 +48,7 @@ Installing from source (GitHub) instead? Run `composer install --no-dev`, option
 
 = 0.2.4 =
 * Fixed: the block's Visual tab loads every time instead of sometimes staying blank on the first switch.
+* Fixed: `wp carve lint` no longer reports "lint threw" for every post.
 * Posts, comments, and previews use Carve 0.2.3. Syntax highlighting uses Carve grammars 0.2.8. Style lint checks are off by default.
 * New Lint rules setting and `wp carve lint --rules` turn lint checks on or off.
 
