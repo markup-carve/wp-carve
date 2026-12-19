@@ -4,7 +4,7 @@ Tags: carve, markup, markdown, djot, editor
 Requires at least: 6.3
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.2.3
+Stable tag: 0.2.4
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -45,6 +45,9 @@ Installing from source (GitHub) instead? Run `composer install --no-dev`, option
 4. The Carve Markup settings screen.
 
 == Changelog ==
+
+= 0.2.4 =
+* Fixed: the block's Visual tab loads every time instead of sometimes staying blank on the first switch.
 
 = 0.2.3 =
 * The visual editor supports inline and captioned images from the media picker. Selecting text leaves the post unchanged.
