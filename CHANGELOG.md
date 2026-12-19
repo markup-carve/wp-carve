@@ -12,12 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixes
 
 - The block's Visual tab loads every time. Before, the editor area could stay blank on the first switch until you went back to Write and tried again (#283).
-- The visual editor keeps figures, tables and pasted content intact in more edits, from the carve-grammars 0.2.6 to 0.2.8 editor kit fixes (#285).
+- The Visual toolbar (Inline math, Link, Image) no longer copies hidden comment, raw-block or frontmatter text into the post (#282).
+- The visual editor keeps figures, tables and pasted content intact in more edits, from the carve-grammars 0.2.6 to 0.2.9 editor kit fixes (#282, #285).
 - `wp carve lint` works in the plugin from WordPress.org and the release zip. In 0.2.3 it reported `lint threw` for every post there, because the build for older PHP versions broke the linter's lookup keys (#288).
 
 ### Improvements
 
-- Posts, comments and previews use carve-php 0.2.3 and carve-js 0.2.3, and syntax highlighting uses Carve grammars 0.2.8. Fence and div openers accept a trailing attribute block. The eight style lint checks, such as `heading-marker-mixed` and `table-column-arity`, are now off by default, so `wp carve lint` and the block health panel report fewer findings (#285).
+- Posts, comments and previews use carve-php 0.2.3 and carve-js 0.2.3, and syntax highlighting uses Carve grammars 0.2.9. Fence and div openers accept a trailing attribute block. The eight style lint checks, such as `heading-marker-mixed` and `table-column-arity`, are now off by default, so `wp carve lint` and the block health panel report fewer findings (#285).
 - New `lint_rules` setting (Settings > Carve Markup > Advanced > Linting) turns lint checks on or off for `wp carve lint` and the block health panel, one `rule-id: on|off` per line. `wp carve lint --rules=id:on,id:off` overrides it for one run, and the `wpcarve_lint_rules` filter adjusts it in code (#286).
 
 ## [0.2.3] - 2026-12-15
