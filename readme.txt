@@ -4,7 +4,7 @@ Tags: carve, markup, markdown, djot, editor
 Requires at least: 6.3
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.2.3
+Stable tag: 0.2.4
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -45,6 +45,12 @@ Installing from source (GitHub) instead? Run `composer install --no-dev`, option
 4. The Carve Markup settings screen.
 
 == Changelog ==
+
+= 0.2.4 =
+* Fixed: the block's Visual tab loads every time instead of sometimes staying blank on the first switch.
+* Fixed: `wp carve lint` no longer reports "lint threw" for every post.
+* Posts, comments, and previews use Carve 0.2.3. Syntax highlighting uses Carve grammars 0.2.9. Style lint checks are off by default.
+* New Lint rules setting and `wp carve lint --rules` turn lint checks on or off.
 
 = 0.2.3 =
 * The visual editor supports inline and captioned images from the media picker. Selecting text leaves the post unchanged.
