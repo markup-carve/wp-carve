@@ -276,6 +276,11 @@ jobs:
       - name: The downgraded tree parses on the PHP versions it promises
         run: bash scripts/lint-dist-floor.sh
 
+      # Parsing cannot see a downgrade that changes behavior, so render and
+      # lint through the downgraded tree too.
+      - name: The downgraded tree renders and lints
+        run: php scripts/smoke-dist.php
+
   plugin-check:
     name: Plugin Check
     runs-on: ubuntu-latest
