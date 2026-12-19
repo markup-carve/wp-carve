@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The block's Visual tab loads every time. Before, the editor area could stay blank on the first switch until you went back to Write and tried again (#283).
 - The visual editor keeps figures, tables and pasted content intact in more edits, from the carve-grammars 0.2.6 to 0.2.8 editor kit fixes (#285).
+- `wp carve lint` works in the plugin from WordPress.org and the release zip. In 0.2.3 it reported `lint threw` for every post there, because the build for older PHP versions broke the linter's lookup keys (#288).
 
 ### Improvements
 
