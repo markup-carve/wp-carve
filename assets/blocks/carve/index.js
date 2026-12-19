@@ -310,8 +310,10 @@
 			};
 		}
 		function selectedVisualText( ed ) {
-			const { from, to } = ed.state.selection;
-			return ed.state.doc.textBetween( from, to, '\n' );
+			const { from, to, node } = ed.state.selection;
+			// A whole-node selection (a focused comment, raw block or frontmatter
+			// field) is not selected prose; its text must not leak into the page.
+			return node ? '' : ed.state.doc.textBetween( from, to, '\n' );
 		}
 		function insertInlineNote() {
 			const ed = ctlRef.current && ctlRef.current.editor;
