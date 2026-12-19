@@ -625,6 +625,8 @@ class Plugin
             'livePreview' => (bool)Settings::get('live_preview'),
             'preview' => self::previewSettings(),
             'pasteIngest' => (bool)Settings::get('paste_ingest'),
+            // An object even when empty, so carve-js reads it as a rules map.
+            'lintRules' => (object)LintRules::configured(),
             // Tiptap visual editor: the locally-bundled ES module (esbuild;
             // no CDN). Empty string hides the Visual tab. Lazy-loaded via
             // dynamic import() from the block only when Visual mode is used.

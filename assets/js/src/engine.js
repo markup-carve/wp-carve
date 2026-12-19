@@ -63,9 +63,11 @@ function position(source, byte) {
   return { line: lines.length, column: lines[lines.length - 1].length + 1 }
 }
 
-export function lintCarve(source) {
+// `rules` is the site's `lint_rules` setting as `{ id: 'on' | 'off' }`.
+export function lintCarve(source, rules) {
   source = String(source ?? '')
-  const findings = lint(source).filter((d) => {
+  const options = rules && typeof rules === 'object' && Object.keys(rules).length ? { rules } : undefined
+  const findings = lint(source, options).filter((d) => {
     if (d.code !== 'html-comment-renders-as-text' || !d.range) return true
     const start = stringOffsetOfByte(source, d.range.startOffset)
     const lineStart = source.lastIndexOf('\n', start - 1) + 1
@@ -106,7 +108,7 @@ export function toAstJson(tree) {
 }
 
 window.wpCarveEngine = {
-  lintCarve,
+  lintCarve: (source, rules = window.wpCarve?.lintRules) => lintCarve(source, rules),
   parse: (source) => parse(String(source ?? '')),
   toAstJson,
   analyzeDocument(source, bibliography = '') {

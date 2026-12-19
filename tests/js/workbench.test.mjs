@@ -69,3 +69,13 @@ test('reports a 0.2 :cite[] key missing from the bibliography', () => {
 	const missing = result.diagnostics.filter((d) => d.rule === 'unresolved-citation')
 	assert.deepEqual(missing.map((d) => [d.line, d.message]), [[3, 'Citation “gone” has no in-document or CSL-JSON entry.']])
 })
+
+test('lint rules from the lint_rules setting turn a style check on and a default check off', () => {
+	const source = '# One\n\n== Two\n'
+	assert.ok(!lintCarve(source).some((d) => d.rule === 'heading-marker-mixed'))
+	assert.ok(lintCarve(source, { 'heading-marker-mixed': 'on' }).some((d) => d.rule === 'heading-marker-mixed'))
+	assert.deepEqual(lintCarve(source, {}), lintCarve(source))
+	const html = 'Text <b>x</b> here.\n'
+	assert.ok(lintCarve(html).some((d) => d.rule === 'bare-html-tag'))
+	assert.ok(!lintCarve(html, { 'bare-html-tag': 'off' }).some((d) => d.rule === 'bare-html-tag'))
+})
