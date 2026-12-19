@@ -39,12 +39,19 @@ class LintCommand
 {
     /**
      * @param array<int, string> $args
-     * @param array<string, string> $assoc
+     * @param array<string, string|bool> $assoc
      */
     public function __invoke(array $args, array $assoc): void
     {
         $converter = Converter::fromSettings();
-        $rules = isset($assoc['rules']) ? self::rulesOption($assoc['rules']) : null;
+        $rules = null;
+        if (array_key_exists('rules', $assoc)) {
+            // A bare `--rules` arrives as true, `--no-rules` as false.
+            if (!is_string($assoc['rules'])) {
+                WP_CLI::error('--rules needs a value, e.g. --rules=heading-marker-mixed:on');
+            }
+            $rules = self::rulesOption($assoc['rules']);
+        }
 
         $ids = isset($assoc['post'])
             ? [(int)$assoc['post']]

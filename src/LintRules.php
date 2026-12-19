@@ -23,6 +23,19 @@ final class LintRules
     public const FILTER = 'wpcarve_lint_rules';
 
     /**
+     * Rule ids the engine accepts but a state alone cannot run here: the
+     * platform checks also need the `platforms` option, the others are void.
+     *
+     * @var array<int, string>
+     */
+    private const UNSUPPORTED = [
+        'platform-issue-reference',
+        'platform-mention-token',
+        'references-placement-in-container',
+        'table-row-without-closing-pipe',
+    ];
+
+    /**
      * Read `rule-id: on|off` lines. A bare id means on; blank lines and lines
      * starting with `#` are skipped. A later line for the same rule wins.
      *
@@ -34,7 +47,8 @@ final class LintRules
     {
         $rules = [];
         $invalid = [];
-        foreach (preg_split('/\R/', $text) ?: [] as $line) {
+        // Not \R: without UTF-8 mode it splits on the 0x85 byte inside characters.
+        foreach (preg_split('/\r\n|\r|\n/', $text) ?: [] as $line) {
             $line = trim($line);
             if ($line === '' || str_starts_with($line, '#')) {
                 continue;
@@ -42,7 +56,7 @@ final class LintRules
             $parts = preg_split('/\s*[:=\s]\s*/', $line, 2) ?: [$line];
             $id = $parts[0];
             $state = strtolower(trim($parts[1] ?? 'on'));
-            if (LintRule::tryFrom($id) === null || !in_array($state, ['on', 'off'], true)) {
+            if (!self::supported($id) || !in_array($state, ['on', 'off'], true)) {
                 $invalid[] = $line;
 
                 continue;
@@ -76,7 +90,7 @@ final class LintRules
     {
         $out = [];
         foreach ($rules as $id => $state) {
-            if (!is_string($id) || LintRule::tryFrom($id) === null) {
+            if (!is_string($id) || !self::supported($id)) {
                 continue;
             }
             $state = is_bool($state) ? ($state ? 'on' : 'off') : $state;
@@ -86,6 +100,11 @@ final class LintRules
         }
 
         return $out;
+    }
+
+    private static function supported(string $id): bool
+    {
+        return LintRule::tryFrom($id) !== null && !in_array($id, self::UNSUPPORTED, true);
     }
 
     /**

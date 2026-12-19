@@ -113,7 +113,8 @@ bare-html-tag: off
 
 A bare `rule-id` means `on`, `#` starts a comment, and a later line for the
 same rule wins. Saving reports lines with an unknown rule or a state other than
-`on`/`off`, and the linter ignores them. The setting changes findings only,
+`on`/`off`, and the linter ignores them. The `platform-` rules are not
+available here: they also need the engine's `platforms` option. The setting changes findings only,
 never the rendered HTML, so it does not invalidate the render cache. The
 `wpcarve_lint_rules` filter adjusts the states in code, and `wp carve lint
 --rules` replaces them for one run.

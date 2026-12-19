@@ -40,6 +40,9 @@ class LintRulesTest extends TestCase
             'namespaced id' => ['a11y/image-alt: off', ['a11y/image-alt' => 'off'], []],
             'unknown rule' => ['no-such-rule: on', [], ['no-such-rule: on']],
             'bad state' => ['plus-attach: maybe', [], ['plus-attach: maybe']],
+            'non-ascii comment stays a comment' => ["# ✅ heading-marker-mixed: on", [], []],
+            'platform rule needs platforms' => ['platform-issue-reference: on', [], ['platform-issue-reference: on']],
+            'void rule' => ['table-row-without-closing-pipe: on', [], ['table-row-without-closing-pipe: on']],
             'windows newlines' => ["plus-attach: on\r\nbare-html-tag: off", ['plus-attach' => 'on', 'bare-html-tag' => 'off'], []],
         ];
     }
