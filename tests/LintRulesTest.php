@@ -78,6 +78,13 @@ class LintRulesTest extends TestCase
         $this->assertNotContains('bare-html-tag', $this->rules((new Converter([]))->lint($source)));
     }
 
+    public function testConverterSettingsCarryLintRules(): void
+    {
+        $converter = new Converter(['lint_rules' => 'heading-marker-mixed: on']);
+
+        $this->assertContains('heading-marker-mixed', $this->rules($converter->lint(self::MIXED_HEADINGS)));
+    }
+
     public function testFilterAdjustsRulesAndDropsUnknownIds(): void
     {
         add_filter(LintRules::FILTER, static fn (array $rules): array => $rules + ['heading-marker-mixed' => true, 'no-such-rule' => 'on']);

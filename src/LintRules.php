@@ -71,11 +71,13 @@ final class LintRules
      * The configured rule states after the `wpcarve_lint_rules` filter. Entries
      * the engine does not know are dropped, so a filter cannot break linting.
      *
+     * @param string|null $text `lint_rules` setting text; null reads the stored setting.
+     *
      * @return array<string, string>
      */
-    public static function configured(): array
+    public static function configured(?string $text = null): array
     {
-        $rules = self::parse((string)Settings::get('lint_rules'))['rules'];
+        $rules = self::parse($text ?? (string)Settings::get('lint_rules'))['rules'];
         $filtered = apply_filters(self::FILTER, $rules);
 
         return self::valid(is_array($filtered) ? $filtered : $rules);

@@ -408,7 +408,8 @@ class Converter
     /**
      * Run the carve-php 0.2 linter over the authored source, with the
      * extensions this context renders with so their references resolve.
-     * Rule states come from withLintRules(), else the `lint_rules` setting.
+     * Rule states come from withLintRules(), else this converter's `lint_rules`
+     * setting, else the stored one.
      *
      * @return array<int, \WpCarve\LintFinding>
      */
@@ -421,7 +422,9 @@ class Converter
         $options = $this->optionsFor($context);
         $diagnostics = Carve::lint($carve, new Options(
             extensions: $options['extensions'] ?? [],
-            rules: LintRules::toEngine($this->lintRules ?? LintRules::configured()),
+            rules: LintRules::toEngine($this->lintRules ?? LintRules::configured(
+                isset($this->settings['lint_rules']) ? (string)$this->settings['lint_rules'] : null,
+            )),
         ));
         // Carve::lint() has no extension hook, so media-embed lints its own
         // directives against the instance the render registered.
