@@ -89,12 +89,12 @@ class EditorToolbarTest extends TestCase
      */
     private function templates(): array
     {
-        wpcarve_test_set_post(973, ['post_content' => 'text']);
-        update_post_meta(973, '_wpcarve_enabled', 1);
-        $_GET['post'] = '973';
+        wpcarve_test_set_post(981, ['post_content' => 'text']);
+        update_post_meta(981, '_wpcarve_enabled', 1);
+        $_GET['post'] = '981';
         ob_start();
         try {
-            (new PostEditor(new Converter([])))->documentHeader(get_post(973));
+            (new PostEditor(new Converter([])))->documentHeader(get_post(981));
         } finally {
             $html = (string)ob_get_clean();
         }
