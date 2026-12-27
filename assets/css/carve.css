@@ -1695,6 +1695,7 @@ body[data-wpcarve-document-mode="split"] .wpcarve-scroll-sync {
 
 /* ---- Code groups (tabbed code blocks, CSS-only via radio inputs) ---- */
 .wpcarve .code-group {
+	position: relative;
 	display: flex;
 	flex-wrap: wrap;
 	margin: 1em 0;
@@ -1703,8 +1704,18 @@ body[data-wpcarve-document-mode="split"] .wpcarve-scroll-sync {
 	overflow: hidden;
 }
 
-.wpcarve .code-group-radio {
-	display: none;
+/* Hidden from view only: the arrow keys switch the panels. */
+.wpcarve .code-group-radio,
+.wpcarve .tabs > input {
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.wpcarve .code-group-radio:focus-visible + .code-group-label,
+.wpcarve .tabs > input:focus-visible + label {
+	outline: 2px solid #0969da;
+	outline-offset: -2px;
 }
 
 .wpcarve .code-group-label {
@@ -1750,63 +1761,74 @@ body[data-wpcarve-document-mode="split"] .wpcarve-scroll-sync {
 	display: block;
 }
 
-/* Dark mode for code-group tabs: dark OS preference applies unless the site
+/* Dark mode for code groups and content tabs: dark OS preference applies unless the site
    toggle forces light, and the toggle forces dark over the OS in both
    directions. The active-tab accent (--fd8c73) is theme-neutral and kept. */
 @media (prefers-color-scheme: dark) {
-	:root:not([data-theme="light"]) .wpcarve .code-group {
+	:root:not([data-theme="light"]) .wpcarve .code-group,
+	:root:not([data-theme="light"]) .wpcarve .tabs {
 		border-color: #30363d;
 	}
 
-	:root:not([data-theme="light"]) .wpcarve .code-group-label {
+	:root:not([data-theme="light"]) .wpcarve .code-group-label,
+	:root:not([data-theme="light"]) .wpcarve .tabs > label {
 		color: #8b949e;
 		background: #161b22;
 	}
 
-	:root:not([data-theme="light"]) .wpcarve .code-group-label:hover {
+	:root:not([data-theme="light"]) .wpcarve .code-group-label:hover,
+	:root:not([data-theme="light"]) .wpcarve .tabs > label:hover {
 		color: #c9d1d9;
 		background: #30363d;
 	}
 
-	:root:not([data-theme="light"]) .wpcarve .code-group-radio:checked + .code-group-label {
+	:root:not([data-theme="light"]) .wpcarve .code-group-radio:checked + .code-group-label,
+	:root:not([data-theme="light"]) .wpcarve .tabs > input:checked + label {
 		color: #c9d1d9;
 		background: #0d1117;
 		border-bottom-color: #fd8c73;
 	}
 
-	:root:not([data-theme="light"]) .wpcarve .code-group-panel pre:not(.mermaid) {
+	:root:not([data-theme="light"]) .wpcarve .code-group-panel pre:not(.mermaid),
+	:root:not([data-theme="light"]) .wpcarve .tabs > .tab-panel {
 		border-top-color: #30363d;
 	}
 }
 
 /* Site toggle forces dark regardless of the OS preference. */
-:root[data-theme="dark"] .wpcarve .code-group {
+:root[data-theme="dark"] .wpcarve .code-group,
+:root[data-theme="dark"] .wpcarve .tabs {
 	border-color: #30363d;
 }
 
-:root[data-theme="dark"] .wpcarve .code-group-label {
+:root[data-theme="dark"] .wpcarve .code-group-label,
+:root[data-theme="dark"] .wpcarve .tabs > label {
 	color: #8b949e;
 	background: #161b22;
 }
 
-:root[data-theme="dark"] .wpcarve .code-group-label:hover {
+:root[data-theme="dark"] .wpcarve .code-group-label:hover,
+:root[data-theme="dark"] .wpcarve .tabs > label:hover {
 	color: #c9d1d9;
 	background: #30363d;
 }
 
-:root[data-theme="dark"] .wpcarve .code-group-radio:checked + .code-group-label {
+:root[data-theme="dark"] .wpcarve .code-group-radio:checked + .code-group-label,
+:root[data-theme="dark"] .wpcarve .tabs > input:checked + label {
 	color: #c9d1d9;
 	background: #0d1117;
 	border-bottom-color: #fd8c73;
 }
 
-:root[data-theme="dark"] .wpcarve .code-group-panel pre:not(.mermaid) {
+:root[data-theme="dark"] .wpcarve .code-group-panel pre:not(.mermaid),
+:root[data-theme="dark"] .wpcarve .tabs > .tab-panel {
 	border-top-color: #30363d;
 }
 
 /* Content tabs (::: tabs). Pure-CSS radio switching, same mechanism as code
    groups: one shared-name radio per tab toggles the matching panel. */
 .wpcarve .tabs {
+	position: relative;
 	display: flex;
 	flex-wrap: wrap;
 	margin: 1em 0;
@@ -1815,11 +1837,7 @@ body[data-wpcarve-document-mode="split"] .wpcarve-scroll-sync {
 	overflow: hidden;
 }
 
-.wpcarve .tabs-radio {
-	display: none;
-}
-
-.wpcarve .tabs-label {
+.wpcarve .tabs > label {
 	padding: 0.5em 1em;
 	font-size: 0.9em;
 	font-weight: 500;
@@ -1830,19 +1848,18 @@ body[data-wpcarve-document-mode="split"] .wpcarve-scroll-sync {
 	transition: color 0.15s, border-color 0.15s, background-color 0.15s;
 }
 
-.wpcarve .tabs-label:hover {
+.wpcarve .tabs > label:hover {
 	color: #24292f;
 	background: #eef1f4;
 }
 
-.wpcarve .tabs-radio:checked + .tabs-label {
+.wpcarve .tabs > input:checked + label {
 	color: #24292f;
 	background: #fff;
 	border-bottom-color: #fd8c73;
 }
 
-.wpcarve .tabs-panel {
-	display: none;
+.wpcarve .tabs > .tab-panel {
 	order: 1;
 	width: 100%;
 	padding: 1em;
@@ -1850,43 +1867,48 @@ body[data-wpcarve-document-mode="split"] .wpcarve-scroll-sync {
 	border-top: 1px solid #d0d7de;
 }
 
-.wpcarve .tabs-panel > :first-child {
+.wpcarve .tabs > .tab-panel > :first-child {
 	margin-top: 0;
 }
 
-.wpcarve .tabs-panel > :last-child {
+.wpcarve .tabs > .tab-panel > :last-child {
 	margin-bottom: 0;
 }
 
-/* One rule per tab index maps the checked radio to its panel. Covers up to 20
-   tabs; a tab set larger than that is not a realistic authoring case. */
-.wpcarve .tabs-radio:nth-of-type(1):checked ~ .tabs-panel:nth-of-type(1),
-.wpcarve .tabs-radio:nth-of-type(2):checked ~ .tabs-panel:nth-of-type(2),
-.wpcarve .tabs-radio:nth-of-type(3):checked ~ .tabs-panel:nth-of-type(3),
-.wpcarve .tabs-radio:nth-of-type(4):checked ~ .tabs-panel:nth-of-type(4),
-.wpcarve .tabs-radio:nth-of-type(5):checked ~ .tabs-panel:nth-of-type(5),
-.wpcarve .tabs-radio:nth-of-type(6):checked ~ .tabs-panel:nth-of-type(6),
-.wpcarve .tabs-radio:nth-of-type(7):checked ~ .tabs-panel:nth-of-type(7),
-.wpcarve .tabs-radio:nth-of-type(8):checked ~ .tabs-panel:nth-of-type(8),
-.wpcarve .tabs-radio:nth-of-type(9):checked ~ .tabs-panel:nth-of-type(9),
-.wpcarve .tabs-radio:nth-of-type(10):checked ~ .tabs-panel:nth-of-type(10),
-.wpcarve .tabs-radio:nth-of-type(11):checked ~ .tabs-panel:nth-of-type(11),
-.wpcarve .tabs-radio:nth-of-type(12):checked ~ .tabs-panel:nth-of-type(12),
-.wpcarve .tabs-radio:nth-of-type(13):checked ~ .tabs-panel:nth-of-type(13),
-.wpcarve .tabs-radio:nth-of-type(14):checked ~ .tabs-panel:nth-of-type(14),
-.wpcarve .tabs-radio:nth-of-type(15):checked ~ .tabs-panel:nth-of-type(15),
-.wpcarve .tabs-radio:nth-of-type(16):checked ~ .tabs-panel:nth-of-type(16),
-.wpcarve .tabs-radio:nth-of-type(17):checked ~ .tabs-panel:nth-of-type(17),
-.wpcarve .tabs-radio:nth-of-type(18):checked ~ .tabs-panel:nth-of-type(18),
-.wpcarve .tabs-radio:nth-of-type(19):checked ~ .tabs-panel:nth-of-type(19),
-.wpcarve .tabs-radio:nth-of-type(20):checked ~ .tabs-panel:nth-of-type(20) {
+/* One rule per tab index maps the checked radio to its panel, for up to 20
+   tabs. All panels stay visible in a larger set, and in one without a checked
+   radio: separately rendered blocks on a page can share a radio name. */
+.wpcarve .tabs:has(> input:checked):not(:has(> input:nth-of-type(21))) > .tab-panel {
+	display: none;
+}
+
+.wpcarve .tabs > input:nth-of-type(1):checked ~ .tab-panel:nth-of-type(1),
+.wpcarve .tabs > input:nth-of-type(2):checked ~ .tab-panel:nth-of-type(2),
+.wpcarve .tabs > input:nth-of-type(3):checked ~ .tab-panel:nth-of-type(3),
+.wpcarve .tabs > input:nth-of-type(4):checked ~ .tab-panel:nth-of-type(4),
+.wpcarve .tabs > input:nth-of-type(5):checked ~ .tab-panel:nth-of-type(5),
+.wpcarve .tabs > input:nth-of-type(6):checked ~ .tab-panel:nth-of-type(6),
+.wpcarve .tabs > input:nth-of-type(7):checked ~ .tab-panel:nth-of-type(7),
+.wpcarve .tabs > input:nth-of-type(8):checked ~ .tab-panel:nth-of-type(8),
+.wpcarve .tabs > input:nth-of-type(9):checked ~ .tab-panel:nth-of-type(9),
+.wpcarve .tabs > input:nth-of-type(10):checked ~ .tab-panel:nth-of-type(10),
+.wpcarve .tabs > input:nth-of-type(11):checked ~ .tab-panel:nth-of-type(11),
+.wpcarve .tabs > input:nth-of-type(12):checked ~ .tab-panel:nth-of-type(12),
+.wpcarve .tabs > input:nth-of-type(13):checked ~ .tab-panel:nth-of-type(13),
+.wpcarve .tabs > input:nth-of-type(14):checked ~ .tab-panel:nth-of-type(14),
+.wpcarve .tabs > input:nth-of-type(15):checked ~ .tab-panel:nth-of-type(15),
+.wpcarve .tabs > input:nth-of-type(16):checked ~ .tab-panel:nth-of-type(16),
+.wpcarve .tabs > input:nth-of-type(17):checked ~ .tab-panel:nth-of-type(17),
+.wpcarve .tabs > input:nth-of-type(18):checked ~ .tab-panel:nth-of-type(18),
+.wpcarve .tabs > input:nth-of-type(19):checked ~ .tab-panel:nth-of-type(19),
+.wpcarve .tabs > input:nth-of-type(20):checked ~ .tab-panel:nth-of-type(20) {
 	display: block;
 }
 
 /* Visual-editor tab set. carve-grammars' CarveTabSet NodeView renders a tab
    bar (buttons, one per tab) over the editable panels, tracking the active tab
    in a `data-active` index. This is editor-only: the published front end uses
-   the pure-CSS `.tabs`/`.tabs-radio` structure above. Covers up to 12 tabs. */
+   the pure-CSS `.tabs` structure above. Covers up to 12 tabs. */
 .carve-tabset {
 	margin: 1em 0;
 	border: 1px solid #d0d7de;
