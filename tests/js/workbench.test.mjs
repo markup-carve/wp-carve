@@ -38,6 +38,7 @@ test('citation keys follow the renderer', () => {
 	for (const typed of ['„q“', '«\u00a0q\u00a0»', '「q」']) {
 		assert.deepEqual(unresolved(`:cite[${typed}]\n\n::: references\n:: "q"\n:  Q\n:::\n`), [], typed)
 	}
+	assert.deepEqual(unresolved(':cite[Smith(2020)]\n'), ['Smith(2020)'])
 	assert.deepEqual(unresolved(':cite[a--b]\n'), ['a–b'])
 	assert.deepEqual(unresolved(':cite[a]\n\n::: references\n:: a #b @c\n:  A\n:::\n'), ['a'])
 	for (const silent of ['^[#tag]', ':index[#tag]', '{% note %}', '%% note']) {

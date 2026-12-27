@@ -108,7 +108,7 @@ export function analyzeDocument( source, engine, bibliographyJson = '' ) {
 	const { cited, defined } = citationsFromAst( ast );
 	bibliography.forEach( ( entry ) => defined.add( entry.id ) );
 	// The renderer writes quotes in the site's style, unknown here: no warning for such keys.
-	const quoted = /["'\p{Pi}\p{Pf}\p{Ps}]/u;
+	const quoted = /\p{Quotation_Mark}/u;
 	cited.forEach( ( line, key ) => {
 		if ( defined.has( key ) || quoted.test( key ) ) return;
 		diagnostics.push( {
