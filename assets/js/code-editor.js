@@ -478,7 +478,7 @@
 	function insertCitation() {
 		const range = selectionRange();
 		const key = sourceValue().slice( range.start, range.end ).replace( /^@/, '' ) || 'key';
-		insertText( '[@' + key + ']', 2, 2 + key.length );
+		insertText( ':cite[' + key + ']', 6, 6 + key.length );
 	}
 
 	if ( toolbar ) {

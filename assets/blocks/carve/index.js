@@ -916,7 +916,7 @@
 
 		function insertCitation() {
 			const { value, start, end } = sel();
-			insertSelected( '[@', ']', 'key', value.slice( start, end ).replace( /^@/, '' ) );
+			insertSelected( ':cite[', ']', 'key', value.slice( start, end ).replace( /^@/, '' ) );
 		}
 
 		// Source mode: core's media modal, with the URL dialog as the fallback
@@ -1580,7 +1580,7 @@
 							'[text](url)   ![alt](url)',
 							'::: note … :::  (admonition/container)',
 							':youtube[ID]  :media[url]',
-							'^[footnote]   $`math`   [@cite]',
+							'^[footnote]   $`math`   :cite[key]',
 							':: term   :  definition',
 						].map( ( line, i ) => el( 'li', { key: i }, el( 'code', null, line ) ) )
 					)

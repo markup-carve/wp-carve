@@ -42,6 +42,14 @@ Research supports this claim :cite[knuth84].
 [{"id":"knuth84","title":"Literate Programming","author":[{"family":"Knuth","given":"Donald"}],"issued":{"date-parts":[[1984]]}}]
 ```
 
-In-document `[@key]: Definition` entries take precedence over CSL entries with
-the same key.
+Cite several entries with `:cite[knuth84; lamport94]`. An entry can also be
+defined in the document, inside the references block. It takes precedence over a
+CSL entry with the same key:
+
+```carve
+::: references
+:: knuth84
+:  Knuth, Literate Programming
+:::
+```
 

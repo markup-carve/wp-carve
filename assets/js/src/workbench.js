@@ -25,20 +25,24 @@ export function outlineFromAst( ast ) {
 	return items;
 }
 
-function citationKeys( source ) {
-	const keys = [];
-	// `:cite[key]` is the 0.2 spelling (U-411); `[@key]` the 0.1 one.
-	const patterns = [ /:cite\[\s*([A-Za-z0-9_][\w:.#$%&+?<>~\/-]*)[^\]\n]*\]/g, /\[(?:[^\]\n]*?)(?:-?@)([A-Za-z0-9_][\w:.#$%&+?<>~\/-]*)[^\]\n]*\](?!:)/g ];
-	for ( const pattern of patterns ) {
-		for ( const match of source.matchAll( pattern ) ) {
-			if ( ! keys.includes( match[ 1 ] ) ) keys.push( match[ 1 ] );
+// As the citations extension reads them: `:cite[a; b]`, and the terms of the
+// definition lists in `::: references`.
+function citationsFromAst( ast ) {
+	const cited = new Map();
+	const defined = new Set();
+	walk( ast, ( node ) => {
+		if ( node.type === 'inline_extension' && node.name === 'cite' ) {
+			textOf( node ).split( ';' ).map( ( key ) => key.trim() ).filter( Boolean ).forEach( ( key ) => {
+				if ( ! cited.has( key ) ) cited.set( key, node.pos?.startLine || 1 );
+			} );
+		} else if ( node.type === 'directive' && node.kind === 'references' ) {
+			( node.children ?? [] ).filter( ( child ) => child.type === 'definition_list' )
+				.flatMap( ( list ) => list.children ?? [] )
+				.filter( ( item ) => item.type === 'definition_term' )
+				.forEach( ( term ) => defined.add( textOf( term ).trim() ) );
 		}
-	}
-	return keys;
-}
-
-function definitionKeys( source ) {
-	return [ ...source.matchAll( /^\[@([A-Za-z0-9_][\w:.#$%&+?<>~\/-]*)\]:/gm ) ].map( ( m ) => m[ 1 ] );
+	} );
+	return { cited, defined };
 }
 
 export function bibliographyEntries( json ) {
@@ -71,15 +75,19 @@ export function analyzeDocument( source, engine, bibliographyJson = '' ) {
 	} catch ( error ) {
 		diagnostics.push( { line: 1, column: 1, rule: 'bibliography-json', message: error.message, severity: 'error' } );
 	}
-	const known = new Set( [ ...definitionKeys( source ), ...bibliography.map( ( entry ) => entry.id ) ] );
-	citationKeys( source ).filter( ( key ) => ! known.has( key ) ).forEach( ( key ) => diagnostics.push( {
-		line: source.slice( 0, Math.max( 0, source.indexOf( key ) ) ).split( '\n' ).length,
-		column: 1,
-		rule: 'unresolved-citation',
-		message: 'Citation “' + key + '” has no in-document or CSL-JSON entry.',
-		severity: 'warning',
-	} ) );
-	return { ast, outline: ast ? outlineFromAst( ast ) : [], diagnostics, citations: citationKeys( source ), bibliography };
+	const { cited, defined } = citationsFromAst( ast );
+	bibliography.forEach( ( entry ) => defined.add( entry.id ) );
+	cited.forEach( ( line, key ) => {
+		if ( defined.has( key ) ) return;
+		diagnostics.push( {
+			line,
+			column: 1,
+			rule: 'unresolved-citation',
+			message: 'Citation “' + key + '” has no in-document or CSL-JSON entry.',
+			severity: 'warning',
+		} );
+	} );
+	return { ast, outline: ast ? outlineFromAst( ast ) : [], diagnostics, citations: [ ...cited.keys() ], bibliography };
 }
 
 function nodeText( node ) {

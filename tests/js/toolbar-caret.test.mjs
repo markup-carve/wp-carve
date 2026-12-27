@@ -231,8 +231,8 @@ for (const [flavour, options] of flavours) {
   test(`${flavour}: a citation selects the key`, () => {
     const editor = sourceEditor(DOC, BOLD, BOLD + 4, options);
     editor.more('citation');
-    assert.equal(editor.source(), DOC.slice(0, BOLD) + '[@bold]' + DOC.slice(BOLD + 4));
-    assert.deepEqual(editor.caret(), [BOLD + 2, BOLD + 6]);
+    assert.equal(editor.source(), DOC.slice(0, BOLD) + ':cite[bold]' + DOC.slice(BOLD + 4));
+    assert.deepEqual(editor.caret(), [BOLD + 6, BOLD + 10]);
   });
 
   test(`${flavour}: a divider leaves a collapsed caret after the template`, () => {

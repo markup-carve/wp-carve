@@ -16,10 +16,17 @@ test('builds an outline with source locations', () => {
 })
 
 test('reports citations missing from both document and CSL bibliography', () => {
-	const result = analyzeDocument('See [@known] and [@missing].', engine, '[{"id":"known","title":"A"}]')
+	const result = analyzeDocument('See :cite[known; missing].', engine, '[{"id":"known","title":"A"}]')
 	assert.deepEqual(result.diagnostics.filter((d) => d.rule === 'unresolved-citation').map((d) => d.message), [
 		'Citation “missing” has no in-document or CSL-JSON entry.',
 	])
+})
+
+test('resolves citations defined in the references block and ignores code samples', () => {
+	const source = 'See :cite[paper; other].\n\n```\n:cite[x]\n```\n\nHello [@name].\n\n::: references\n:: paper\n:  Paper\n:: other\n:  Other\n:::\n'
+	const result = analyzeDocument(source, engine)
+	assert.deepEqual(result.citations, ['paper', 'other'])
+	assert.deepEqual(result.diagnostics.filter((d) => d.rule === 'unresolved-citation'), [])
 })
 
 test('validates CSL entry ids and detects duplicates', () => {
@@ -51,6 +58,11 @@ test('maps 0.2 lint diagnostics to lines and columns', () => {
 	assert.equal(duplicate.line, 6)
 	// The range covers the id itself, after `{`.
 	assert.equal(duplicate.column, 2)
+})
+
+test('columns count characters after non-ASCII text on earlier lines', () => {
+	const findings = lintCarve('🌳 Größe\n\n🌳 <b>x</b>\n').filter((d) => d.rule === 'bare-html-tag')
+	assert.deepEqual(findings.map((d) => [d.line, d.column])[0], [3, 4])
 })
 
 test('nextpage gets a hint outside a code fence', () => {
