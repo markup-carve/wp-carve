@@ -304,7 +304,8 @@ class Plugin
         // Persist the raw Carve so re-rendering is lossless. The stored
         // comment_content stays as the rendered/escaped text WordPress expects.
         if (isset($commentdata['comment_content'])) {
-            $commentdata['comment_meta']['_wpcarve_raw'] = wp_unslash((string)$commentdata['comment_content']);
+            // Stays slashed: WordPress unslashes the meta when it stores it.
+            $commentdata['comment_meta']['_wpcarve_raw'] = (string)$commentdata['comment_content'];
         }
 
         return $commentdata;
