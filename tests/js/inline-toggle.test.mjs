@@ -147,11 +147,11 @@ for (const construct of CONSTRUCTS) {
   });
 
   test(`the caret alone inserts a wrapped ${construct.name} placeholder`, () => {
-    const editor = blockEditor('ab', 1, 1);
+    const editor = blockEditor('a  b', 2, 2);
     const { source, start, end } = act(editor, construct).state();
     assert.equal(source.slice(0, 1) + source.slice(source.length - 1), 'ab');
     assert.equal(source.slice(start, end).length > 0, true);
-    assert.equal(source.slice(1, start), construct.marked.slice(0, open));
+    assert.equal(source.slice(2, start), construct.marked.slice(0, open));
   });
 
   test(`the caret inside ${construct.name} removes the mark`, () => {
@@ -162,14 +162,14 @@ for (const construct of CONSTRUCTS) {
     assert.deepEqual({ start, end }, { start: 4, end: 4 });
   });
 
-  test(`a caret between two ${construct.name} spans leaves both alone`, { skip: close < 2 }, () => {
+  test(`a caret between two ${construct.name} spans leaves both alone`, () => {
     const source = construct.marked + ' plain ' + construct.marked;
     const caret = construct.marked.length + 3;
     const result = act(blockEditor(source, caret, caret), construct).state().source;
     assert.equal(result.startsWith(construct.marked) && result.endsWith(construct.marked), true);
   });
 
-  test(`a selection over two ${construct.name} spans keeps their delimiters paired`, { skip: close < 2 }, () => {
+  test(`a selection over two ${construct.name} spans keeps their delimiters paired`, () => {
     const source = construct.marked + ' and ' + construct.marked;
     const editor = blockEditor(source, 0, source.length);
     assert.equal(act(editor, construct).state().source.includes(source), true);
@@ -180,7 +180,9 @@ for (const construct of CONSTRUCTS) {
     const open = construct.marked.slice(0, 2);
     const inner = open + 'outer ' + construct.marked + ' and ' + construct.marked;
     const source = inner + ' end' + construct.marked.slice(-2);
-    assert.equal(act(blockEditor(source, 0, inner.length), construct).state().source.includes(inner), true);
+    const editor = blockEditor(source, 0, inner.length);
+    act(editor, construct);
+    assert.equal(act(editor, construct).state().source, source);
   });
 
   // Only the single-character delimiters double into literal text. A doubled

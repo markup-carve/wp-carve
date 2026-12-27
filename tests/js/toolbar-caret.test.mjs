@@ -142,10 +142,12 @@ for (const [flavour, options] of flavours) {
     });
 
     test(`${flavour}: ${title} on a caret in plain text puts the caret between the delimiters`, () => {
+      // Inside a word only the braced form of `*` and `/` is a mark.
+      const [left, right] = open === '*' || open === '/' ? ['{' + open, close + '}'] : [open, close];
       const editor = sourceEditor(DOC, BOLD + 2, BOLD + 2, options);
       editor.click(title);
-      assert.equal(editor.source(), DOC.slice(0, BOLD + 2) + open + close + DOC.slice(BOLD + 2));
-      assert.deepEqual(editor.caret(), [BOLD + 2 + open.length, BOLD + 2 + open.length]);
+      assert.equal(editor.source(), DOC.slice(0, BOLD + 2) + left + right + DOC.slice(BOLD + 2));
+      assert.deepEqual(editor.caret(), [BOLD + 2 + left.length, BOLD + 2 + left.length]);
     });
 
     test(`${flavour}: ${title} on a caret inside the mark removes it and keeps the caret in the word`, () => {
@@ -170,8 +172,14 @@ for (const [flavour, options] of flavours) {
   test(`${flavour}: a mark on the last line of a multi-line document lands by document offset`, () => {
     const editor = sourceEditor('one\ntwo\nthree\nfour five six', 22, 22, options);
     editor.click('Strong');
-    assert.equal(editor.source(), 'one\ntwo\nthree\nfour fiv**e six');
-    assert.deepEqual(editor.caret(), [23, 23]);
+    assert.equal(editor.source(), 'one\ntwo\nthree\nfour fiv{**}e six');
+    assert.deepEqual(editor.caret(), [24, 24]);
+  });
+
+  test(`${flavour}: Heading 2 replaces an equals heading marker`, () => {
+    const editor = sourceEditor('=== Title', 6, 6, options);
+    editor.click('Heading 2');
+    assert.equal(editor.source(), '## Title');
   });
 
   test(`${flavour}: Heading 2 shifts the selection by the prefix instead of dropping it`, () => {
