@@ -834,6 +834,11 @@ CARVE;
             $this->assertSame('', $converter->toHtml($source));
             $this->assertSame('', $converter->toText($source));
         }
+
+        // Exactly at the profile's length limit: the definitions must not count.
+        $atLimit = "---\nexcerpt: " . str_repeat('x', 9986) . "\n";
+        $this->assertSame(10000, strlen($atLimit));
+        $this->assertSame('', $converter->toHtml($atLimit, 'post', 'minimal'));
     }
 
     /**
