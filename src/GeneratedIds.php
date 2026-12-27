@@ -59,16 +59,22 @@ final class GeneratedIds
         $html = (string)preg_replace('/(<input\b[^<>]* name=")' . $this->token . '/', '${1}' . $this->prefix, $html);
 
         preg_match_all('/ id="' . $this->token . '([^"]*)"/', $html, $ids);
-        $generated = array_diff_key(array_flip(array_map(self::decode(...), $ids[1])), $this->kept);
+        $rendered = array_flip(array_map(self::decode(...), $ids[1]));
+        $generated = array_diff_key($rendered, $this->kept);
         $mapped = fn (string $value, string $id): string => (isset($generated[$id]) ? $this->prefix : '') . $value;
+
+        // A browser looks for the fragment in its URL spelling first, then percent-decoded.
+        $target = static fn (string $fragment): string => isset($rendered[$fragment]) && preg_match('/[^!-~]|["<>`]/', $fragment) === 0
+            ? $fragment
+            : rawurldecode($fragment);
 
         $html = (string)preg_replace_callback(
             '/ ([a-zA-Z-]+)="(\s*#?)' . $this->token . '([^"]*)"/',
-            function (array $m) use ($mapped): string {
+            function (array $m) use ($mapped, $target): string {
                 $value = match (strtolower($m[1])) {
                     'name' => $m[3],
                     'id' => $mapped($m[3], self::decode($m[3])),
-                    'href' => $mapped($m[3], rawurldecode(self::decode($m[3]))),
+                    'href' => $mapped($m[3], $target(self::decode($m[3]))),
                     // Other references are lists of ids, each with the token.
                     default => implode('', array_map(
                         static fn (string $id): string => $mapped($id, self::decode(rtrim($id))),

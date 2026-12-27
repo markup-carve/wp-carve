@@ -199,10 +199,27 @@ class PartIdsTest extends TestCase
         $this->assertStringContainsString('<a href="#tabs-1">jump</a>', $html);
         $this->assertStringContainsString('<input type="radio" name="P-tabs-1" id="P-tabs-1-0"', $html);
 
-        $html = (new Converter(Settings::defaults()))->toHtml('[a]{id="%66n1"} [jump](#%2566n1) [note](#%66n1)^[N]', idPrefix: 'P-');
+        $html = (new Converter(Settings::defaults()))->toHtml('[a]{id="%66n1"} [jump](#%2566n1) [own](#%66n1)^[N]', idPrefix: 'P-');
         $this->assertStringContainsString(' id="%66n1"', $html);
         $this->assertStringContainsString('<a href="#%2566n1">jump</a>', $html);
+        $this->assertStringContainsString('<a href="#%66n1">own</a>', $html);
+
+        $html = (new Converter(Settings::defaults()))->toHtml('[note](#%66n1)^[N]', idPrefix: 'P-');
         $this->assertStringContainsString('<a href="#P-%66n1">note</a>', $html);
+
+        $html = (new Converter(Settings::defaults()))->toHtml("[note](#%66n1)^[N]\n\n[^unused]: [a]{id=\"%66n1\"}", idPrefix: 'P-');
+        $this->assertStringContainsString('<a href="#P-%66n1">note</a>', $html);
+
+        $source = "See :cite[éb] [a]{id=\"ref-é%62\"} [link](#ref-é%62).\n\n::: references\n:: éb\n:  A paper.\n:::\n";
+        $html = (new Converter(Settings::defaults()))->toHtml($source, bibliography: [], idPrefix: 'P-');
+        $this->assertStringContainsString('<li id="P-ref-éb">', $html);
+        $this->assertStringContainsString('<a href="#P-ref-é%62">link</a>', $html);
+
+        $source = "See :cite[foo%20bar].\n\n::: references\n:: foo%20bar\n:  A paper.\n:::\n";
+        $html = (new Converter(Settings::defaults()))->toHtml($source, bibliography: [], idPrefix: 'P-');
+        $this->assertStringContainsString('<a id="P-cite-foo%20bar-1" href="#P-ref-foo%20bar"', $html);
+        $this->assertStringContainsString('<li id="P-ref-foo%20bar">', $html);
+        $this->assertStringContainsString('<a href="#P-cite-foo%20bar-1"', $html);
     }
 
     public function testCitationsArePrefixed(): void
