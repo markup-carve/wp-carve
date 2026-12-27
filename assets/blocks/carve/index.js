@@ -1063,22 +1063,23 @@
 			if ( start === end ) {
 				return;
 			}
-			let seg = value.slice( start, end );
+			const { strip, isHeading } = window.wpCarveInlineToggle;
 			const before = value.slice( value.lastIndexOf( '\n', start - 1 ) + 1, start );
 			const midLine = ! /^(?:\s*(?:>\s|[-*]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+))*\s*$/.test( start ? before : '' );
-			// Line markers first: text freed from a mark may look like one.
-			seg = seg
-				.split( '\n' )
-				.map( ( l, index ) =>
-					index === 0 && midLine ? l : l
-						.replace( /^\s*(?:#{1,6}|={1,6}(?= ))\s+/, '' )
-						.replace( /^\s*>\s?/, '' )
-						.replace( /^\s*[-*+]\s+(\[[ xX]\]\s+)?/, '' )
-						.replace( /^\s*\d+\.\s+/, '' )
-				)
-				.join( '\n' );
-			const plain = value.slice( 0, start ) + seg + value.slice( end );
-			seg = window.wpCarveInlineToggle.strip( plain, start, start + seg.length );
+			const markers = [];
+			let from = start;
+			value.slice( start, end ).split( '\n' ).forEach( ( line, index ) => {
+				const equals = /^\s*(?==)/.exec( line );
+				const heading = ! equals || isHeading( value, from + equals[ 0 ].length ) ? /^\s*(?:#{1,6}|={1,6}(?= ))\s+/ : /^(?!)/;
+				const body = index === 0 && midLine ? line : line
+					.replace( heading, '' )
+					.replace( /^\s*>\s?/, '' )
+					.replace( /^\s*[-*+]\s+(\[[ xX]\]\s+)?/, '' )
+					.replace( /^\s*\d+\.\s+/, '' );
+				markers.push( [ from, from + line.length - body.length ] );
+				from += line.length + 1;
+			} );
+			const seg = strip( value, start, end, markers );
 			const next = value.slice( 0, start ) + seg + value.slice( end );
 			setVal( next, start, start + seg.length );
 		}

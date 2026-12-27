@@ -251,6 +251,17 @@ test('clear formatting takes a heading marker only at the start of a line', () =
   nodes(editor.render(), 'ToolbarButton').find(node => node.props.title === 'Clear formatting').props.onClick();
   assert.equal(editor.attributes.carve, 'x = 5');
 
+  for (const [source, expected] of [
+    ['x\n= *5*', 'x\n= 5'],
+    ['```\n= 5\n```', '```\n= 5\n```'],
+    ['- *a\n- b*', '*a\nb*'],
+    ['= *One*\n\n- /two/', 'One\n\ntwo'],
+  ]) {
+    const editor = blockEditor(source, 0, source.length);
+    nodes(editor.render(), 'ToolbarButton').find(node => node.props.title === 'Clear formatting').props.onClick();
+    assert.equal(editor.attributes.carve, expected);
+  }
+
   const label = blockEditor('- [a] = *5*', 6, 11);
   nodes(label.render(), 'ToolbarButton').find(node => node.props.title === 'Clear formatting').props.onClick();
   assert.equal(label.attributes.carve, '- [a] = 5');

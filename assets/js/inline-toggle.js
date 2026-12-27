@@ -2,8 +2,8 @@
    source editor, the classic source editor and the comment toolbar.
 
    The editors load the Carve engine, so the marks come from its tree. Without
-   it (the public comment form, or live preview switched off) a plain match on
-   the line finds the marks that hold no other one of their kind.
+   it (the public comment form, or live preview switched off) a plain match
+   within the paragraph finds the marks that hold no other one of their kind.
 
    A click removes one whole mark or adds one. A wrap that would not read back
    as a mark, or would break another construct, is not written. */
@@ -80,7 +80,11 @@
 
 	// All marks, inner ones before the ones around them, and the place of
 	// everything else that a wrap must not break.
+	let last = null;
 	function read( value ) {
+		if ( last?.value === value && last.engine === window.wpCarveEngine ) {
+			return last;
+		}
 		const marks = [];
 		const parts = [];
 		const engine = window.wpCarveEngine;
@@ -113,19 +117,27 @@
 			} ) );
 		}
 
-		return { marks: marks, parts: parts };
+		last = { value: value, engine: engine, marks: marks, parts: parts };
+
+		return last;
 	}
+
+	// A line break inside a paragraph: no blank line and no block marker follows.
+	const SOFT = '\\n(?![ \\t]*(?:\\n|$|[>|]|:::?|```|#{1,6} |={1,6} |[-*+] |\\w+[.)] ))';
 
 	function lineMarks( value, mark ) {
 		const c = mark === '^' ? '\\^' : mark;
-		const text = `(?:\\\\.|\`[^\`\\n]*\`|(?!\\{[${ c }]|[${ c }]\\})[^\\\\\`\\n])+`;
+		const text = `(?:\\\\.|\`[^\`\\n]*\`|(?!\\{[${ c }]|[${ c }]\\})[^\\\\\`\\n]|${ SOFT })+`;
 		const braced = `(?<!\\\\)(?<open>\\{[${ c }])${ text }[${ c }]\\}`;
-		const bare = `(?<![\\p{L}\\p{N}\\\\{${ c }])(?<bare>[${ c }])(?!\\{[${ c }])[^\\s${ c }](?:[^\\n${ c }]*[^\\s\\\\{${ c }])?[${ c }](?![\\p{L}\\p{N}}${ c }])`;
+		const bare = `(?<![\\p{L}\\p{N}\\\\{${ c }])(?<bare>[${ c }])(?!\\{[${ c }])[^\\s${ c }](?:(?:[^\\n${ c }]|${ SOFT })*[^\\s\\\\{${ c }])?[${ c }](?![\\p{L}\\p{N}}${ c }])`;
 		const pattern = mark === '`'
 			? /(?<open>(?<!`)`+(?!`))[^\n]*?[^`\n]\k<open>(?!`)/g
 			: new RegExp( mark === '*' || mark === '/' ? braced + '|' + bare : braced, 'gu' );
 
-		return [ ...value.matchAll( pattern ) ].map( ( { 0: match, index, groups } ) => {
+		const heading = ( match, index ) => match.includes( '\n' )
+			&& /^[ \t>]*(?:#{1,6}|={1,6}) /.test( value.slice( value.lastIndexOf( '\n', index - 1 ) + 1, index ) + 'x' );
+
+		return [ ...value.matchAll( pattern ) ].filter( ( { 0: match, index } ) => ! heading( match, index ) ).map( ( { 0: match, index, groups } ) => {
 			const length = ( groups.open || groups.bare ).length;
 
 			return { mark: mark, openStart: index, openEnd: index + length, closeStart: index + match.length - length, closeEnd: index + match.length };
@@ -195,6 +207,21 @@
 
 	function toggle( value, start, end, before, after, placeholder ) {
 		const mark = before[ before.length - 1 ];
+		if ( start !== end ) {
+			// The space around a paragraph is not part of it.
+			const selected = value.slice( start, end );
+			const lead = /^\s*/.exec( selected )[ 0 ];
+			const trail = /\s*$/.exec( selected )[ 0 ];
+			if ( lead.length === selected.length ) {
+				return { value: value, start: start, end: end };
+			}
+			if ( lead.includes( '\n' ) || start === 0 || value[ start - 1 ] === '\n' ) {
+				start += lead.length;
+			}
+			if ( trail.includes( '\n' ) || end === value.length || value[ end ] === '\n' ) {
+				end -= trail.length;
+			}
+		}
 		const source = read( value );
 		const found = source.marks.filter( ( span ) => span.mark === mark );
 		if ( start === end ) {
@@ -224,6 +251,7 @@
 			start !== end && mark === '*' && ! content.includes( mark )
 			&& value[ start - 1 ] === mark && value[ end ] === mark
 			&& value[ start - 2 ] !== mark && value[ end + 1 ] !== mark
+			&& ! found.some( ( span ) => span.closeStart === start - 1 || span.openStart === end )
 		) {
 			return remove( value, { mark: mark, openStart: start - 1, openEnd: start, closeStart: end, closeEnd: end + 1 } );
 		}
@@ -238,9 +266,19 @@
 		return { value: next, start: at, end: at + content.length };
 	}
 
-	// The range without the marks that lie completely in it.
-	function strip( value, start, end ) {
-		const cuts = [];
+	// Whether `=` at the index starts a heading, not a line of text.
+	function isHeading( value, index ) {
+		if ( window.wpCarveEngine?.parse ) {
+			return read( value ).parts.some( ( part ) => part.type === 'heading' && part.start === index );
+		}
+
+		return /(?:^|\n[ \t]*\n)[ \t]*$/.test( value.slice( 0, index ) );
+	}
+
+	// The range without the marks that lie completely in it and without the
+	// given `[ from, to ]` cuts, all found in the source as it stands.
+	function strip( value, start, end, others ) {
+		const cuts = [ ...( others || [] ) ];
 		read( value ).marks.forEach( ( span ) => {
 			if ( span.openStart >= start && span.closeEnd <= end ) {
 				const inner = inside( value, span );
@@ -257,5 +295,5 @@
 		return text + value.slice( at, end );
 	}
 
-	window.wpCarveInlineToggle = { toggle: toggle, strip: strip, afterWord: afterWord };
+	window.wpCarveInlineToggle = { toggle: toggle, strip: strip, isHeading: isHeading, afterWord: afterWord };
 }() );
