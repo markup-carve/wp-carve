@@ -161,8 +161,9 @@ final class HostPresentation
     public function withAbbreviations(string $carve): string
     {
         $defs = $this->abbreviationDefs();
-        // Up to the first closing line only, so the body is not parsed twice.
-        $block = '/\A(?:\xEF\xBB\xBF)?---[^\n]*\n(?:(?!---[ \t]*\r?(?:\n|\z))[^\n]*\n)*+---[ \t]*(?=\r?(?:\n|\z))/';
+        // Up to the closing line only, so the body is not parsed twice. Unclosed
+        // frontmatter runs to the end of the document.
+        $block = '/\A(?:\xEF\xBB\xBF)?---[^\n]*\n(?:(?!---[ \t]*\r?(?:\n|\z))[^\n]*\n)*+(?:---[ \t]*(?=\r?(?:\n|\z))|[^\n]*\z)/';
         if ($defs === '' || preg_match($block, $carve, $m) !== 1) {
             return $defs . $carve;
         }

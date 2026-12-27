@@ -826,6 +826,16 @@ CARVE;
         $this->assertSame('API (interface)', $converter->toText($source));
     }
 
+    public function testSiteAbbreviationsKeepUnclosedFrontmatterHidden(): void
+    {
+        $converter = new Converter(['abbreviations' => 'API: interface']);
+
+        foreach (["---\nexcerpt: Hi\n", "---\nexcerpt: Hi", "---\n\nAPI\n"] as $source) {
+            $this->assertSame('', $converter->toHtml($source));
+            $this->assertSame('', $converter->toText($source));
+        }
+    }
+
     /**
      * @return array<string, array{string}>
      */
