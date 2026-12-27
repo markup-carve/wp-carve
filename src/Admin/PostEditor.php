@@ -198,7 +198,7 @@ class PostEditor
             ['', '', __('Heading 2', 'carve-markup'), 'H2', '## ', 'heading'],
             ['*', '*', __('Strong', 'carve-markup'), '<strong>B</strong>'],
             ['/', '/', __('Emphasis', 'carve-markup'), '<em>I</em>'],
-            ['_', '_', __('Underline', 'carve-markup'), '<span class="wpcarve-tool-underline">U</span>'],
+            ['{_', '_}', __('Underline', 'carve-markup'), '<span class="wpcarve-tool-underline">U</span>'],
             ['`', '`', __('Inline code', 'carve-markup'), __('Code', 'carve-markup')],
             ['', '', __('Link', 'carve-markup'), __('Link', 'carve-markup'), '', 'link'],
             ['', '', __('Image', 'carve-markup'), __('Image', 'carve-markup'), '', 'image'],

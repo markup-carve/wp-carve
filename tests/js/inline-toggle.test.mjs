@@ -97,10 +97,10 @@ function blockEditor(source, start, end) {
 const CONSTRUCTS = [
   { name: 'strong', marked: '*text*', click: 'Strong (bold)', doubles: true },
   { name: 'emphasis', marked: '/text/', click: 'Emphasis (italic)', doubles: true },
-  { name: 'underline', marked: '_text_', click: 'Underline', doubles: true },
+  { name: 'underline', marked: '{_text_}', click: 'Underline' },
   { name: 'code', marked: '`text`', click: 'Inline code' },
-  { name: 'strike', marked: '~text~', press: ['x', { shift: true }], doubles: true },
-  { name: 'highlight', marked: '=text=', press: ['h', { shift: true }], doubles: true },
+  { name: 'strike', marked: '{~text~}', press: ['x', { shift: true }] },
+  { name: 'highlight', marked: '{=text=}', press: ['h', { shift: true }] },
   { name: 'superscript', marked: '{^text^}', press: ['.', {}] },
   { name: 'subscript', marked: '{,text,}', press: [',', {}] },
 ];

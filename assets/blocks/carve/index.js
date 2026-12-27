@@ -1062,18 +1062,7 @@
 				return;
 			}
 			let seg = value.slice( start, end );
-			seg = seg
-				.replace( /\*(.+?)\*/g, '$1' )
-				// Italic /../: skip `//` and `://` (URLs) - opening slash must not
-				// follow `:` or a slash, and the run must contain no slash.
-				.replace( /(^|[^:/])\/([^/\n]+?)\//g, '$1$2' )
-				.replace( /_(.+?)_/g, '$1' )
-				.replace( /~(.+?)~/g, '$1' )
-				.replace( /\{=([^=\n]+)=\}/g, '$1' )
-				.replace( /(^|[\s([{])=([^\s=\n](?:[^=\n]*?[^\s=\n])?)=(?=$|[\s)\]},.!?])/g, '$1$2' )
-				.replace( /`(.+?)`/g, '$1' )
-				.replace( /\{\^(.+?)\^\}/g, '$1' )
-				.replace( /\{,(.+?),\}/g, '$1' );
+			// Line markers first: text freed from a mark may look like one.
 			seg = seg
 				.split( '\n' )
 				.map( ( l ) =>
@@ -1084,6 +1073,17 @@
 						.replace( /^\s*\d+\.\s+/, '' )
 				)
 				.join( '\n' );
+			seg = seg
+				.replace( /\*(.+?)\*/g, '$1' )
+				// Italic /../: skip `//` and `://` (URLs) - opening slash must not
+				// follow `:` or a slash, and the run must contain no slash.
+				.replace( /(^|[^:/])\/([^/\n]+?)\//g, '$1$2' )
+				.replace( /\{_(.+?)_\}/g, '$1' )
+				.replace( /\{~(.+?)~\}/g, '$1' )
+				.replace( /\{=([^=\n]+)=\}/g, '$1' )
+				.replace( /`(.+?)`/g, '$1' )
+				.replace( /\{\^(.+?)\^\}/g, '$1' )
+				.replace( /\{,(.+?),\}/g, '$1' );
 			const next = value.slice( 0, start ) + seg + value.slice( end );
 			setVal( next, start, start + seg.length );
 		}
@@ -1130,11 +1130,12 @@
 			const k = e.key.toLowerCase();
 			const code = e.code;
 			let handled = true;
+			// Only `*`, `/` and code have a bare form in Carve.
 			if ( e.shiftKey ) {
 				if ( k === 'x' ) {
-					wrap( '~', '~', 'strike' );
+					wrap( '{~', '~}', 'strike' );
 				} else if ( k === 'h' ) {
-					wrap( '=', '=', 'highlight' );
+					wrap( '{=', '=}', 'highlight' );
 				} else if ( k === 'e' ) {
 					blockWrap( '```', '```' );
 				} else if ( k === '.' ) {
@@ -1153,14 +1154,12 @@
 			} else if ( k === 'i' ) {
 				wrap( '/', '/', 'italic' );
 			} else if ( k === 'u' ) {
-				wrap( '_', '_', 'underline' );
+				wrap( '{_', '_}', 'underline' );
 			} else if ( k === 'e' ) {
 				wrap( '`', '`', 'code' );
 			} else if ( k === 'k' ) {
 				openInsertDialog( 'link' );
 			} else if ( k === '.' ) {
-				// Superscript/subscript are the braced forms only - a bare `^`
-				// or `,` is literal text in Carve.
 				wrap( '{^', '^}', 'sup' );
 			} else if ( k === ',' ) {
 				wrap( '{,', ',}', 'sub' );
@@ -1311,7 +1310,7 @@
 					} ),
 					el( ToolbarButton, { icon: 'editor-bold', title: __( 'Strong (bold)', 'carve-markup' ), onClick: () => wrap( '*', '*', 'bold' ) } ),
 					el( ToolbarButton, { icon: 'editor-italic', title: __( 'Emphasis (italic)', 'carve-markup' ), onClick: () => wrap( '/', '/', 'italic' ) } ),
-					el( ToolbarButton, { icon: 'editor-underline', title: __( 'Underline', 'carve-markup' ), onClick: () => wrap( '_', '_', 'underline' ) } ),
+					el( ToolbarButton, { icon: 'editor-underline', title: __( 'Underline', 'carve-markup' ), onClick: () => wrap( '{_', '_}', 'underline' ) } ),
 					el( ToolbarButton, { icon: 'editor-code', title: __( 'Inline code', 'carve-markup' ), onClick: () => wrap( '`', '`', 'code' ) } ),
 					el( ToolbarButton, { icon: 'admin-links', title: __( 'Link', 'carve-markup' ), onClick: () => openInsertDialog( 'link' ) } ),
 					el( ToolbarButton, { icon: 'format-image', title: __( 'Image', 'carve-markup' ), onClick: openImagePicker } )
@@ -1575,16 +1574,21 @@
 						'ul',
 						{ className: 'wpcarve-cheat' },
 						[
-							'*strong*  /emphasis/  _underline_  `code`',
-							'~strike~  {^sup^}  {,sub,}',
-							'# Heading   > quote   --- divider',
+							'*strong*  /emphasis/  {_underline_}  `code`',
+							'{~strike~}  {^sup^}  {,sub,}',
+							'# Heading   > quote',
+							[ '***', __( 'Divider', 'carve-markup' ) ],
 							'- bullet   1. ordered   - [ ] task',
 							'[text](url)   ![alt](url)',
-							'::: note … :::  (admonition/container)',
+							[ '::: note\ntext\n:::', __( 'Admonition', 'carve-markup' ) ],
 							':youtube[ID]  :media[url]',
 							'^[footnote]   $`math`   :cite[key]',
-							':: term   :  definition',
-						].map( ( line, i ) => el( 'li', { key: i }, el( 'code', null, line ) ) )
+							[ ':: term\n:  definition', __( 'Definition list', 'carve-markup' ) ],
+						].map( ( line, i ) => {
+							const [ code, label ] = [].concat( line );
+
+							return el( 'li', { key: i }, label && el( 'div', null, label ), el( 'code', null, code ) );
+						} )
 					)
 				),
 				el(

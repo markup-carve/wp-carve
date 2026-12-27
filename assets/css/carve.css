@@ -558,8 +558,13 @@
 	margin: 0 0 4px;
 }
 
+.wpcarve-cheat li div {
+	color: #646970;
+}
+
 .wpcarve-cheat code {
 	font-size: 12px;
+	white-space: pre-wrap;
 }
 
 .wpcarve-count {

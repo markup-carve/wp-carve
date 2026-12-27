@@ -8,7 +8,7 @@
 	const BUTTONS = [
 		{ label: 'B', title: 'Strong', wrap: [ '*', '*' ] },
 		{ label: 'I', title: 'Italic', wrap: [ '/', '/' ] },
-		{ label: 'S', title: 'Strike', wrap: [ '~', '~' ] },
+		{ label: 'S', title: 'Strike', wrap: [ '{~', '~}' ] },
 		{ label: '<>', title: 'Code', wrap: [ '`', '`' ] },
 		{ label: 'Link', title: 'Link', action: 'link' },
 		{ label: 'Quote', title: 'Quote', line: '> ' },
