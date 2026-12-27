@@ -107,11 +107,12 @@ class ImportExport
             'post_title' => $title,
             'post_content' => wp_slash($carve),
             'post_status' => 'draft',
+            // Set with the insert, so the save hooks already see a Carve Document.
+            'meta_input' => ['_wpcarve_enabled' => 1],
         ], true);
         if (is_wp_error($postId) || !$postId) {
             wp_die(esc_html__('Could not create the post.', 'carve-markup'));
         }
-        update_post_meta((int)$postId, '_wpcarve_enabled', 1);
         if ($report !== null) {
             update_post_meta((int)$postId, '_wpcarve_import_report', wp_slash(wp_json_encode($report)));
         }
@@ -186,10 +187,10 @@ class ImportExport
         exit;
     }
 
-    private function extractSource(WP_Post $post): string
+    public function extractSource(WP_Post $post): string
     {
         $content = (string)$post->post_content;
-        if (!Plugin::postHasCarveBlock($post)) {
+        if (get_post_meta($post->ID, '_wpcarve_enabled', true) || !Plugin::postHasCarveBlock($post)) {
             return $content;
         }
 

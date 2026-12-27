@@ -235,9 +235,15 @@ if (!function_exists('wp_slash')) {
 if (!function_exists('wp_update_post')) {
     function wp_update_post(array $data): int
     {
+        if (!empty($GLOBALS['_wpcarve_test_update_fails'])) {
+            return 0;
+        }
         $id = (int)($data['ID'] ?? 0);
         if (isset($GLOBALS['_wpcarve_test_posts'][$id]) && isset($data['post_content'])) {
             $GLOBALS['_wpcarve_test_posts'][$id]->post_content = stripslashes((string)$data['post_content']);
+        }
+        foreach ($data['meta_input'] ?? [] as $key => $value) {
+            update_post_meta($id, $key, $value);
         }
 
         return $id;
