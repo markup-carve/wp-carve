@@ -26,7 +26,8 @@
 
 	// A boundary pair qualifies as this mark's delimiters only when the run of
 	// the delimiter character is exactly as long as the delimiter. Asymmetric
-	// braced pairs have no run to measure, so an exact match is enough.
+	// braced pairs have no run to measure; they belong to two marks when the first
+	// one closes in between and another opens after that.
 	function pairs( value, openStart, closeStart, before, after ) {
 		if ( value.slice( openStart, openStart + before.length ) !== before ) {
 			return false;
@@ -35,7 +36,19 @@
 			return false;
 		}
 		if ( before.length !== 1 || after.length !== 1 || before !== after ) {
-			return true;
+			let depth = 1;
+			for ( let i = openStart + before.length; i < closeStart; i++ ) {
+				if ( value.startsWith( before, i ) ) {
+					if ( depth < 1 ) {
+						return false;
+					}
+					depth++;
+				} else if ( value.startsWith( after, i ) ) {
+					depth--;
+				}
+			}
+
+			return depth < 2;
 		}
 
 		return run( value, openStart, -1, before ) === 1

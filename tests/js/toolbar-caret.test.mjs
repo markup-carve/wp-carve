@@ -89,7 +89,7 @@ function sourceEditor(source, start, end, options) {
   document.body.innerHTML = '<div class="wpcarve-document-toolbar">'
     + '<button title="Strong" data-wpcarve-open="*" data-wpcarve-close="*"></button>'
     + '<button title="Emphasis" data-wpcarve-open="/" data-wpcarve-close="/"></button>'
-    + '<button title="Underline" data-wpcarve-open="_" data-wpcarve-close="_"></button>'
+    + '<button title="Underline" data-wpcarve-open="{_" data-wpcarve-close="_}"></button>'
     + '<button title="Inline code" data-wpcarve-open="`" data-wpcarve-close="`"></button>'
     + '<button title="Heading 2" data-wpcarve-action="heading" data-wpcarve-open="" data-wpcarve-close="" data-wpcarve-insert="## "></button>'
     + '<button title="Blockquote" data-wpcarve-action="prefix" data-wpcarve-open="" data-wpcarve-close="" data-wpcarve-insert="&gt; "></button>'
@@ -125,7 +125,7 @@ function sourceEditor(source, start, end, options) {
 }
 
 const flavours = [['textarea', {}], ['CodeMirror', { codeMirror: true }]];
-const marks = [['Strong', '*'], ['Emphasis', '/'], ['Underline', '_'], ['Inline code', '`']];
+const marks = [['Strong', '*', '*'], ['Emphasis', '/', '/'], ['Underline', '{_', '_}'], ['Inline code', '`', '`']];
 
 // One document with several lines, so a caret offset that is right only by
 // line-local accident cannot pass. "word" starts at 45 on the third line.
@@ -133,32 +133,32 @@ const DOC = 'Intro paragraph here.\n\nSecond paragraph with bold word.\n\nThird 
 const BOLD = DOC.indexOf('bold');
 
 for (const [flavour, options] of flavours) {
-  for (const [title, mark] of marks) {
+  for (const [title, open, close] of marks) {
     test(`${flavour}: ${title} on a selection keeps the selection on the content`, () => {
       const editor = sourceEditor(DOC, BOLD, BOLD + 4, options);
       editor.click(title);
-      assert.equal(editor.source(), DOC.slice(0, BOLD) + mark + 'bold' + mark + DOC.slice(BOLD + 4));
-      assert.deepEqual(editor.caret(), [BOLD + 1, BOLD + 5]);
+      assert.equal(editor.source(), DOC.slice(0, BOLD) + open + 'bold' + close + DOC.slice(BOLD + 4));
+      assert.deepEqual(editor.caret(), [BOLD + open.length, BOLD + open.length + 4]);
     });
 
     test(`${flavour}: ${title} on a caret in plain text puts the caret between the delimiters`, () => {
       const editor = sourceEditor(DOC, BOLD + 2, BOLD + 2, options);
       editor.click(title);
-      assert.equal(editor.source(), DOC.slice(0, BOLD + 2) + mark + mark + DOC.slice(BOLD + 2));
-      assert.deepEqual(editor.caret(), [BOLD + 3, BOLD + 3]);
+      assert.equal(editor.source(), DOC.slice(0, BOLD + 2) + open + close + DOC.slice(BOLD + 2));
+      assert.deepEqual(editor.caret(), [BOLD + 2 + open.length, BOLD + 2 + open.length]);
     });
 
     test(`${flavour}: ${title} on a caret inside the mark removes it and keeps the caret in the word`, () => {
-      const marked = 'A line with ' + mark + 'bold' + mark + ' text.\n\nSecond line.';
-      const editor = sourceEditor(marked, 14, 14, options);
+      const marked = 'A line with ' + open + 'bold' + close + ' text.\n\nSecond line.';
+      const editor = sourceEditor(marked, 13 + open.length, 13 + open.length, options);
       editor.click(title);
       assert.equal(editor.source(), 'A line with bold text.\n\nSecond line.');
       assert.deepEqual(editor.caret(), [13, 13]);
     });
 
     test(`${flavour}: ${title} on a selection of the marked word removes it and keeps the word selected`, () => {
-      const marked = 'A line with ' + mark + 'bold' + mark + ' text.\n\nSecond line.';
-      const editor = sourceEditor(marked, 13, 17, options);
+      const marked = 'A line with ' + open + 'bold' + close + ' text.\n\nSecond line.';
+      const editor = sourceEditor(marked, 12 + open.length, 16 + open.length, options);
       editor.click(title);
       assert.equal(editor.source(), 'A line with bold text.\n\nSecond line.');
       assert.deepEqual(editor.caret(), [12, 16]);

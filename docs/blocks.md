@@ -83,7 +83,7 @@ and the caret anywhere else inserts a wrapped placeholder.
 
 > [!NOTE]
 > Carve inline syntax differs from Markdown/Djot: `*strong*`, `/emphasis/`
-> (italic) and `_underline_`.
+> (italic), `{_underline_}`, `{~strike~}` and `{=highlight=}`.
 
 The block inspector adds a word count, an Import shortcut, a Clear action and a
 short syntax cheat sheet. It also includes the AST-aware [Carve Workbench](workbench.md):

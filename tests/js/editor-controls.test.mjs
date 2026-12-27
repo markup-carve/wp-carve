@@ -178,11 +178,11 @@ test('source inline math widens its delimiter around selected backticks', () => 
   assert.equal(editor.attributes.carve, '$``a`b``');
 });
 
-test('clear formatting keeps literal equals signs', () => {
-  const source = 'x = 5 = y and =marked=';
+test('clear formatting removes marks and keeps literal delimiters', () => {
+  const source = '{_1. Intro_} x = 5 = y, =z=, snake_case_name, ~1 and ~2: {=a=} {_b *c*_} {~d~} {^e^} {,f,} *h* /i/ `j`';
   const editor = blockEditor(source, 0, source.length);
   nodes(editor.render(), 'ToolbarButton').find(node => node.props.title === 'Clear formatting').props.onClick();
-  assert.equal(editor.attributes.carve, 'x = 5 = y and marked');
+  assert.equal(editor.attributes.carve, '1. Intro x = 5 = y, =z=, snake_case_name, ~1 and ~2: a b c d e f h i j');
 });
 
 test('the document More menu asks for a media URL', () => {

@@ -115,7 +115,7 @@ $focusMe();              // [tl! focus]
 | `@alice` | mention link (needs `mentions_enabled`; otherwise literal text); the name needs an ASCII letter |
 | `#release-1.0` | tag link (needs `mentions_enabled`; otherwise literal text; outside the `comment` profile) |
 | `:wiki[Page Title]` | link to the page with that title (needs `wikilinks_enabled`) |
-| `$` ` `…` ` ` / `$$` blocks | math (KaTeX on the front end) |
+| `` $`x` `` / `` $$`x` `` | inline / display math (KaTeX on the front end) |
 | `::: note` … `:::` | admonition / generic div |
 | `[^1]` + `[^1]: …` | footnote |
 | `:: term`<br>`:  definition` (two spaces) | definition list; the term is one line |
