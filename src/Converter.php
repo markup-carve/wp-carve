@@ -24,6 +24,8 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Extension\CitationMode;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\DocumentTransform;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\Navigation;
 use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Extension\Standard;
@@ -167,8 +169,11 @@ class Converter
         $citationTransforms = [];
         if ($bibliography !== null && $context !== 'editor' && $context !== 'comment') {
             $citations = Citations::bundle(CitationMode::from($citationMode === '' ? 'numbered' : $citationMode), $bibliography);
-            $options['extensions'][] = $citations;
-            $citationTransforms = $citations->transforms();
+            // The engine refuses a second claim, so a citation extension from the filter wins.
+            if (array_intersect(self::claims([$citations]), self::claims($options['extensions'])) === []) {
+                $options['extensions'][] = $citations;
+                $citationTransforms = $citations->transforms();
+            }
         }
 
         try {
@@ -426,6 +431,32 @@ class Converter
         }
 
         return $transforms;
+    }
+
+    /**
+     * The names and the syntax that extension registrations claim.
+     *
+     * @param array<mixed> $extensions
+     *
+     * @return array<string>
+     */
+    private static function claims(array $extensions): array
+    {
+        $claims = [];
+        foreach ($extensions as $extension) {
+            $definitions = $extension instanceof ExtensionProvider ? $extension->definitions() : [$extension];
+            foreach ($definitions as $definition) {
+                if (!$definition instanceof ExtensionDefinition) {
+                    continue;
+                }
+                $claims[] = $definition->name;
+                if ($definition->matcher !== null) {
+                    $claims[] = $definition->matcher->form->value . ':' . $definition->matcher->name;
+                }
+            }
+        }
+
+        return $claims;
     }
 
     /**

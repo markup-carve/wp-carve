@@ -32,6 +32,7 @@ class PaginationTest extends TestCase
     {
         wpcarve_test_reset_hooks();
         $GLOBALS['_wpcarve_test_options'] = [];
+        $GLOBALS['_wpcarve_test_meta'] = [];
         wpcarve_test_set_post(self::POST, ['post_content' => self::SOURCE]);
         update_post_meta(self::POST, '_wpcarve_enabled', '1');
     }
