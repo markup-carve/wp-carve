@@ -227,6 +227,10 @@ for (const [name, { toggle }] of [['engine', toggleWindow.wpCarveInlineToggle], 
       assert.equal(once.value, expected);
       if (expected !== source) assert.equal(toggle(once.value, once.start, once.end, open, close, '').value, source);
     }
+    for (const between of ['\r\n***\r\n', '\r\n\r\n']) {
+      const source = `/first${between}last/`;
+      assert.equal(toggle(source, 3, 3, '/', '/', 'x').value, `/fi{/x/}rst${between}last/`);
+    }
     assert.equal(toggle('*foo*\n', 0, 6, '*', '*', '').value, 'foo\n');
     assert.equal(toggle('/rated\n*** stars/', 9, 9, '/', '/', '').value, 'rated\n*** stars');
     assert.equal(toggle('{_x\n_}', 2, 4, '{_', '_}', '').value, 'x\n');

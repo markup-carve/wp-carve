@@ -133,7 +133,7 @@
 	}
 
 	// A line break inside a paragraph: no blank line and no block marker follows.
-	const SOFT = '\\n(?![ \\t]*(?:\\n|$|[>|]|\\*{3,}[ \\t]*(?:\\n|$)|:::?|```|#{1,6} |={1,6} |[-*+] |\\w+[.)] ))';
+	const SOFT = '\\n(?![ \\t]*(?:\\r?\\n|$|[>|]|\\*{3,}[ \\t]*(?:\\r?\\n|$)|:::?|```|#{1,6} |={1,6} |[-*+] |\\w+[.)] ))';
 
 	function lineMarks( value, mark ) {
 		const c = mark === '^' ? '\\^' : mark;
