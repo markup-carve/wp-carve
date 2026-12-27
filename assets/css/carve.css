@@ -1860,7 +1860,6 @@ body[data-wpcarve-document-mode="split"] .wpcarve-scroll-sync {
 }
 
 .wpcarve .tabs > .tab-panel {
-	display: none;
 	order: 1;
 	width: 100%;
 	padding: 1em;
@@ -1876,8 +1875,13 @@ body[data-wpcarve-document-mode="split"] .wpcarve-scroll-sync {
 	margin-bottom: 0;
 }
 
-/* One rule per tab index maps the checked radio to its panel. Covers up to 20
-   tabs; a tab set larger than that is not a realistic authoring case. */
+/* One rule per tab index maps the checked radio to its panel, for up to 20
+   tabs. All panels stay visible in a larger set, and in one without a checked
+   radio: separately rendered blocks on a page can share a radio name. */
+.wpcarve .tabs:has(> input:checked):not(:has(> input:nth-of-type(21))) > .tab-panel {
+	display: none;
+}
+
 .wpcarve .tabs > input:nth-of-type(1):checked ~ .tab-panel:nth-of-type(1),
 .wpcarve .tabs > input:nth-of-type(2):checked ~ .tab-panel:nth-of-type(2),
 .wpcarve .tabs > input:nth-of-type(3):checked ~ .tab-panel:nth-of-type(3),

@@ -28,3 +28,13 @@ test('content tabs show the panel of the checked radio only', () => {
 	assert.deepEqual(displays(tabs), { panels: ['block', 'none'], radios: 2 });
 	assert.deepEqual(displays(second).panels, ['none', 'block']);
 });
+
+test('no panel is hidden that no radio can show', () => {
+	assert.deepEqual(displays(tabs.replace(' checked', '')).panels, ['block', 'block']);
+
+	const many = Array.from({ length: 21 }, (_, i) => i);
+	const large = '<div class="tabs">'
+		+ many.map((i) => `<input type="radio" name="t" id="t-${i}"${i ? '' : ' checked'}><label for="t-${i}">${i}</label>`).join('')
+		+ many.map((i) => `<div class="tab-panel"><p>${i}</p></div>`).join('') + '</div>';
+	assert.ok(displays(large).panels.every((display) => display === 'block'));
+});
