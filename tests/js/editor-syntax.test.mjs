@@ -96,3 +96,116 @@ test('every comment toolbar mark renders', () => {
     assert.equal(html(textarea.value).trim(), '<p><' + tag + '>text</' + tag + '></p>', title);
   }
 });
+
+const toggleWindow = { wpCarveEngine: engineWindow.wpCarveEngine };
+runInNewContext(read('assets/js/inline-toggle.js'), { window: toggleWindow });
+const { toggle, strip } = toggleWindow.wpCarveInlineToggle;
+const plainWindow = {};
+runInNewContext(read('assets/js/inline-toggle.js'), { window: plainWindow });
+const MARKS = [['*', '*', 'strong'], ['/', '/', 'em'], ['{_', '_}', 'u'], ['{~', '~}', 's'], ['{=', '=}', 'mark']];
+
+for (const [name, { toggle }] of [['engine', toggleWindow.wpCarveInlineToggle], ['no engine', plainWindow.wpCarveInlineToggle]]) for (const [open, close, tag] of MARKS) {
+  test(`${name}: a selection marked with ${open} renders in any context and a second click restores it`, () => {
+    for (const left of ['', ' ', 'a', 'ä', '1', '.', '(', ']', '{', '}', '"', '_', '*', '/', '𝐀']) {
+      for (const right of ['', ' ', 'a', 'ä', '1', '.', ')', '[', '{', '}', '"', '_', '*', '/', '𝐀']) {
+        for (const text of ['b', ...(name === 'engine' ? ['{_b_} and {_c_}'] : []), 'b c', ' b', 'b ', 'http://x', 'b `c`', 'b \\{_ c', 'b `{_` c']) {
+          const source = 'x ' + left + text + right + ' y';
+          const start = 2 + left.length;
+          const marked = toggle(source, start, start + text.length, open, close, '');
+          if (marked.value.length < source.length) continue; // The context already was the mark.
+          assert.notEqual(marked.value, source);
+          assert.match(html(marked.value), new RegExp('<' + tag + '>'), marked.value);
+          const restored = toggle(marked.value, marked.start, marked.end, open, close, '');
+          assert.deepEqual({ ...restored }, { value: source, start, end: start + text.length }, marked.value);
+        }
+      }
+    }
+  });
+}
+
+test('a media embed right after a word needs the space the editors insert', () => {
+  assert.doesNotMatch(html('see:media[url]'), /ext-media/);
+  assert.match(html('see :media[url]'), /class="ext-media">url</);
+});
+
+// `<` and `>` hold the selection.
+const CLICKS = [
+  ['two marks and the text between', '*', '<*one* and *two*>', '*one* and *two*'],
+  ['a cut through a mark', '*', '*a<bc* def>', '*abc* def'],
+  ['a cut through a link target', '*', 'a [b](/c<d) e>', 'a [b](/cd) e'],
+  ['a cut through a link label', '*', 'a <b [c> d](x)', 'a b [c d](x)'],
+  ['a caret in a media target only adds', '/', ':media[/a/b<>/]', ':media[/a/b{//}/]'],
+  ['a cut into a media target', '/', ':me<dia[/a>/b]', ':media[/a/b]'],
+  ['an image label without its target', '*', '<![a]>(x)', '![a](x)'],
+  ['a word between slashes', '/', 'and/<or>/not', 'and/{/or/}/not'],
+  ['a word marked by an older version', '*', 'a*<b>*c', 'abc'],
+  ['paragraphs around a code block', '*', '*first\n```js\na\n\nb\n```\nla<>st*', '*first\n```js\na\n\nb\n```\nla{**}st*'],
+  ['two paragraphs of code', '`', '<one\n\ntwo>', 'one\n\ntwo'],
+  ['a caret in a path', '/', 'in /usr/lo<>cal/ here', 'in /usr/lo{//}cal/ here'],
+  ['a dash that continues a paragraph', '*', '*one\n- tw<>o*', 'one\n- two'],
+  ['two table cells', '*', '| *a | <>b* |', '| *a | {**}b* |'],
+  ['brackets that are no link', '*', '<one [two>] three', '*one [two*] three'],
+  ['text after a word and a colon', '*', 'see:media[<url>]', 'see:media[*url*]'],
+  ['tildes, which are no fence', '*', '~~~\n*fo<>o*\n~~~', '~~~\nfoo\n~~~'],
+  ['two paragraphs', '*', '<one\n\ntwo>', 'one\n\ntwo'],
+  ['two list items', '*', '- <one\n- two>', '- one\n- two'],
+  ['a mark around a link', '/', '</[link](/about)/>', '[link](/about)'],
+  ['a caret in a link in a mark', '/', '/a [li<>nk](/about/us/)/ b', 'a [link](/about/us/) b'],
+  ['a mark over a soft break', '*', '*one\ntw<>o* x', 'one\ntwo x'],
+];
+
+for (const [name, mark, marked, expected] of CLICKS) {
+  test(`${name}: ${mark} gives what the engine reads`, () => {
+    const start = marked.indexOf('<');
+    const end = marked.indexOf('>') - 1;
+    assert.equal(toggle(marked.replace(/[<>]/g, ''), start, end, mark, mark, '').value, expected);
+  });
+}
+
+test('the inline code button leaves the fences of a code block alone', () => {
+  const source = '```js\nlet a = 1;\n\nlet b;\n```';
+  assert.equal(toggle(source, 12, 12, '`', '`', 'x').value.startsWith('```js\n'), true);
+  assert.equal(strip(source, 0, source.length), source);
+});
+
+test('clearing marks keeps link targets, attributes and literal delimiters', () => {
+  for (const [source, expected] of [
+    ['/[link](/about/us/)/ and [a][/b/]\n\n[/b/]: x', '[link](/about/us/) and [a][/b/]\n\n[/b/]: x'],
+    ['/usr/local/ and *2*3*', '/usr/local/ and *2*3*'],
+    ['> *one\n> two*', '> one\n> two'],
+    [':media[/a/b/] and [*c*](x)', ':media[/a/b/] and [c](x)'],
+    ['First *foo\n\nSecond bar*', 'First *foo\n\nSecond bar*'],
+    ['*b*{title="*x*"} \\*c\\*', 'b{title="*x*"} \\*c\\*'],
+    ['- *a\n- b*', '- *a\n- b*'],
+  ]) {
+    assert.equal(strip(source, 0, source.length), expected);
+  }
+});
+
+test('a click in a long document stays fast', () => {
+  const source = 'Some *bold* text with a [link](/x).\n\n'.repeat(20000);
+  const started = performance.now();
+  assert.equal(toggle(source, 0, 4, '*', '*', '').value.startsWith('*Some* *bold*'), true);
+  assert.equal(performance.now() - started < 3000, true);
+});
+
+test('marks in links, lists, quotes and references stay whole', () => {
+  const click = (source, text) => {
+    const start = source.indexOf(text);
+    return toggle(source, start, start + text.length, '*', '*', '').value;
+  };
+  for (const [source, text] of [
+    ['[id]: x\n\n[a][id]', 'id]\n\n[a'],
+    ['one [id]\n\n[id]: x', 'one [id'],
+    ['- foo\n\n  more\n- next', 'more\n- next'],
+    ['one\n| abc | {#id}\ntwo', 'one\n| abc | {#id}\ntwo'],
+    ['{.x}\n# one\ntwo', 'one\ntwo'],
+    ['```\n> ```\n*bold* text\n```', 'text'],
+  ]) {
+    assert.equal(click(source, text), source);
+  }
+  assert.equal(toggle('[id]: x\n\n[a][id]', 13, 15, '*', '*', '').value, '[id]: x\n\n[a][id]');
+  assert.equal(click('[note]: some normal text', 'normal'), '[note]: some *normal* text');
+  assert.equal(toggle('/read [and/or](url) today/', 22, 22, '/', '/', '').value, 'read [and/or](url) today');
+  assert.equal(toggle('Größe 👍 *fett* ä', 12, 12, '*', '*', '').value, 'Größe 👍 fett ä');
+});

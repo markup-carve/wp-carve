@@ -361,7 +361,7 @@
 		let from = lineStart;
 		let shift = 0;
 		const replaced = value.slice( lineStart, lineEnd ).split( '\n' ).map( ( line ) => {
-			const body = heading ? line.replace( /^#{1,6}\s+/, '' ) : line;
+			const body = heading ? line.replace( /^(?:#{1,6}|={1,6}(?= ))\s+/, '' ) : line;
 			const stripped = line.length - body.length;
 			spans.push( { from: from, stripped: stripped, shift: shift } );
 			shift += prefix.length - stripped;
@@ -479,7 +479,7 @@
 		const range = selectionRange();
 		const key = sourceValue().slice( range.start, range.end ).replace( /^@/, '' ) || 'key';
 		// Right after a word, `:cite[` is plain text.
-		const before = ( /[\p{L}\p{N}]$/u.test( sourceValue().slice( 0, range.start ) ) ? ' ' : '' ) + ':cite[';
+		const before = ( window.wpCarveInlineToggle.afterWord( sourceValue(), range.start ) ? ' ' : '' ) + ':cite[';
 		insertText( before + key + ']', before.length, before.length + key.length );
 	}
 
@@ -511,7 +511,9 @@
 				const range = selectionRange();
 				const url = window.prompt( cfg.mediaUrlLabel || 'Media URL', sourceValue().slice( range.start, range.end ) );
 				if ( url && url.trim() ) {
-					insertText( ':media[' + url.trim().replace( /([\\\[\]])/g, '\\$1' ) + ']' );
+					// Right after a word, `:media[` is plain text.
+					const space = window.wpCarveInlineToggle.afterWord( sourceValue(), range.start ) ? ' ' : '';
+					insertText( space + ':media[' + url.trim().replace( /([\\\[\]])/g, '\\$1' ) + ']' );
 				}
 			} else if ( kind === 'footnote' ) {
 				insertFootnote();

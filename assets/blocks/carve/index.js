@@ -917,7 +917,7 @@
 		function insertCitation() {
 			const { value, start, end } = sel();
 			// Right after a word, `:cite[` is plain text.
-			const space = /[\p{L}\p{N}]$/u.test( value.slice( 0, start ) ) ? ' ' : '';
+			const space = window.wpCarveInlineToggle.afterWord( value, start ) ? ' ' : '';
 			insertSelected( space + ':cite[', ']', 'key', value.slice( start, end ).replace( /^@/, '' ) );
 		}
 
@@ -979,7 +979,9 @@
 			} else if ( insertDialog === 'image' ) {
 				markup = '![' + escapeText( insertLabel ) + '](' + escapeTarget( url ) + ')';
 			} else {
-				markup = ':' + insertDialog + '[' + escapeText( url ) + ']';
+				// Right after a word, `:media[` is plain text.
+				const space = window.wpCarveInlineToggle.afterWord( saved.value, saved.start ) ? ' ' : '';
+				markup = space + ':' + insertDialog + '[' + escapeText( url ) + ']';
 			}
 			setInsertDialog( '' );
 			setVal( saved.value.slice( 0, saved.start ) + markup + saved.value.slice( saved.end ), saved.start + markup.length );
@@ -1035,7 +1037,7 @@
 		}
 
 		// Set (or toggle off) the heading level of the selected lines, replacing
-		// any existing #-markers instead of stacking more.
+		// any existing `#` or `=` markers instead of stacking more.
 		function setHeadingLine( level ) {
 			const { value, start, end } = sel();
 			const lineStart = value.lastIndexOf( '\n', start - 1 ) + 1;
@@ -1043,11 +1045,11 @@
 			const seg = value.slice( lineStart, lineEnd );
 			const lines = seg.split( '\n' );
 			const marker = '#'.repeat( level ) + ' ';
-			const exact = new RegExp( '^#{' + level + '} ' );
+			const exact = new RegExp( '^(?:#{' + level + '}|={' + level + '}) ' );
 			const allSame = lines.every( ( l ) => exact.test( l ) );
 			const replaced = lines
 				.map( ( l ) => {
-					const stripped = l.replace( /^#{1,6}\s+/, '' );
+					const stripped = l.replace( /^(?:#{1,6}|={1,6}(?= ))\s+/, '' );
 					return allSame ? stripped : marker + stripped;
 				} )
 				.join( '\n' );
@@ -1062,28 +1064,21 @@
 				return;
 			}
 			let seg = value.slice( start, end );
+			const before = value.slice( value.lastIndexOf( '\n', start - 1 ) + 1, start );
+			const midLine = ! /^(?:\s*(?:>\s|[-*]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+))*\s*$/.test( start ? before : '' );
 			// Line markers first: text freed from a mark may look like one.
 			seg = seg
 				.split( '\n' )
-				.map( ( l ) =>
-					l
-						.replace( /^\s*#{1,6}\s+/, '' )
+				.map( ( l, index ) =>
+					index === 0 && midLine ? l : l
+						.replace( /^\s*(?:#{1,6}|={1,6}(?= ))\s+/, '' )
 						.replace( /^\s*>\s?/, '' )
 						.replace( /^\s*[-*+]\s+(\[[ xX]\]\s+)?/, '' )
 						.replace( /^\s*\d+\.\s+/, '' )
 				)
 				.join( '\n' );
-			seg = seg
-				.replace( /\*(.+?)\*/g, '$1' )
-				// Italic /../: skip `//` and `://` (URLs) - opening slash must not
-				// follow `:` or a slash, and the run must contain no slash.
-				.replace( /(^|[^:/])\/([^/\n]+?)\//g, '$1$2' )
-				.replace( /\{_(.+?)_\}/g, '$1' )
-				.replace( /\{~(.+?)~\}/g, '$1' )
-				.replace( /\{=([^=\n]+)=\}/g, '$1' )
-				.replace( /`(.+?)`/g, '$1' )
-				.replace( /\{\^(.+?)\^\}/g, '$1' )
-				.replace( /\{,(.+?),\}/g, '$1' );
+			const plain = value.slice( 0, start ) + seg + value.slice( end );
+			seg = window.wpCarveInlineToggle.strip( plain, start, start + seg.length );
 			const next = value.slice( 0, start ) + seg + value.slice( end );
 			setVal( next, start, start + seg.length );
 		}

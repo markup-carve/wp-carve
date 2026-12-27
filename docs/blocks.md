@@ -36,7 +36,7 @@ unchanged.
 
 When the block is selected in Write/Split mode, the block toolbar offers:
 
-- Heading (H1-H6), Strong (`*`), Emphasis (`/`), Underline (`_`), inline code
+- Heading (H1-H6), Strong (`*`), Emphasis (`/`), Underline (`{_ _}`), inline code
   (`` ` ``), link, image (opens the media library - see [Images](images.md))
 - Lists (bullet / ordered / task), blockquote, table (rows x columns), code
   block, admonition (note / tip / info / warning / danger / success / example /
@@ -79,7 +79,10 @@ toolbar and through the keymap, and matches what the visual editor already did.
 A doubled delimiter is literal text in Carve (`**text**` renders as five
 characters, not as a mark), so the toggle leaves a longer run alone rather than
 stripping a pair from it. With no selection, the caret inside a mark removes it
-and the caret anywhere else inserts a wrapped placeholder.
+and the caret anywhere else inserts a wrapped placeholder. Next to a letter or
+digit a bare `*` or `/` is text, so inside a word the buttons insert the braced
+form, as in `un{*believ*}able`. A selection that cuts across an existing mark of
+the same kind stays as it is, because no wrap around it would render.
 
 > [!NOTE]
 > Carve inline syntax differs from Markdown/Djot: `*strong*`, `/emphasis/`
