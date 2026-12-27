@@ -396,7 +396,7 @@ if (!function_exists('post_password_required')) {
 if (!function_exists('is_feed')) {
     function is_feed(): bool
     {
-        return false;
+        return !empty($GLOBALS['_wpcarve_test_is_feed']);
     }
 }
 

@@ -65,6 +65,11 @@ class Converter
     ];
 
     /**
+     * Off while a render replaces the source, which must fail instead.
+     */
+    public static bool $lengthFallback = true;
+
+    /**
      * @var array<string, array<string, mixed>>
      */
     private array $cache = [];
@@ -206,6 +211,75 @@ class Converter
          * @param string $context 'post', 'comment', or 'editor'.
          */
         return (string)apply_filters('wpcarve_rendered_html', $html, $carve, $context);
+    }
+
+    /**
+     * toHtml() for stored content: a source over the length limit of its
+     * profile shows with reduced formatting, since a page view must not fail.
+     * Not as source, which would publish comments and front matter.
+     *
+     * @param string $carve
+     * @param string $context
+     * @param string|null $profileOverride
+     * @param bool|null $safe
+     * @param array<int, mixed>|null $bibliography
+     * @param string $citationMode
+     * @param \WpCarve\Includes\IncludeReport|null $includes
+     *
+     * @throws \LengthException When the fallback is switched off.
+     */
+    public function toStoredHtml(
+        string $carve,
+        string $context = 'post',
+        ?string $profileOverride = null,
+        ?bool $safe = null,
+        ?array $bibliography = null,
+        string $citationMode = 'numbered',
+        ?IncludeReport $includes = null,
+    ): string {
+        try {
+            return $this->toHtml($carve, $context, $profileOverride, $safe, $bibliography, $citationMode, $includes);
+        } catch (LengthException $exception) {
+            if (!self::$lengthFallback) {
+                throw $exception;
+            }
+
+            return $this->simpleHtml($carve, $context);
+        }
+    }
+
+    /**
+     * The render without a length limit, reduced to paragraphs, lists and
+     * inline marks. The `plain` writer does not fit here: it writes unused
+     * definitions and leaves raw nodes out.
+     */
+    private function simpleHtml(string $carve, string $context): string
+    {
+        $carve = (string)apply_filters('wpcarve_source', $carve, $context);
+        $options = ['rawHtml' => false] + $this->optionsFor('text:' . $context, 'full');
+        $html = $this->renderSource($carve, $options, 'text:' . $context, null);
+        // The engine escapes `<` and `>` inside attribute values.
+        $html = (string)preg_replace([
+            '/\s*<a href="#[^"]*" role="doc-backlink" aria-label="[^"]*">↩(?:<sup>\d+<\/sup>)?<\/a>/',
+            '/<img\b[^>]*?\salt="([^"]*)"[^>]*>/',
+            '/<\/t[dh]>/',
+            '/<(\/?)(?:h[1-6]|dt|summary|figcaption)\b[^>]*>/',
+            '/<(\/?)(?:tr|dd|aside|section|figure|details)\b[^>]*>/',
+        ], ['', '$1', ' ', '<$1p>', '<$1div>'], $html);
+        $html = strip_tags($html, ['div', 'p', 'br', 'ol', 'ul', 'li', 'pre', 'code', 'strong', 'em', 'u', 's', 'mark', 'del', 'ins', 'sup', 'sub']);
+        // A class or style can hide text, so only the list numbering stays.
+        $html = (string)preg_replace_callback(
+            '/<([a-z]+)\s[^>]*>/',
+            static function (array $m): string {
+                preg_match_all('/\s(?:reversed|start|type|value)="[-\w]*"/', in_array($m[1], ['ol', 'li'], true) ? $m[0] : '', $kept);
+
+                return '<' . $m[1] . implode('', $kept[0]) . '>';
+            },
+            $html,
+        );
+
+        // WordPress runs shortcodes on the result, so `[` is encoded.
+        return self::sanitizeHtml(str_replace('[', '&#91;', $html));
     }
 
     /**

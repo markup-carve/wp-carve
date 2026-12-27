@@ -63,7 +63,7 @@ class SlidesBlock
         foreach ($slides as $index => $slide) {
             // Escape each slide's rendered markup at the block render callback, so
             // only allowlisted tags/attributes reach output.
-            $html = Converter::sanitizeHtml($this->converter->toHtml($slide, 'post', null, $safe));
+            $html = Converter::sanitizeHtml($this->converter->toStoredHtml($slide, 'post', null, $safe));
             $sections[] = sprintf(
                 '<section class="wpcarve-slide%s" data-slide="%d" aria-label="%s">%s</section>',
                 $index === 0 ? ' is-active' : '',

@@ -71,7 +71,7 @@ class CarveBlock
         // a Carve BLOCK keeps handing feed readers hydration containers while a
         // Carve POST degrades correctly.
         $context = function_exists('is_feed') && is_feed() ? 'feed' : 'post';
-        $html = $this->converter->toHtml(
+        $html = $this->converter->toStoredHtml(
             $carve,
             $context,
             $profile !== '' ? $profile : null,

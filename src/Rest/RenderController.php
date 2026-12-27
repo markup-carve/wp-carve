@@ -8,6 +8,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use LengthException;
 use WP_REST_Request;
 use WP_REST_Response;
 use WpCarve\Converter;
@@ -106,9 +107,14 @@ class RenderController
             $carve = substr($carve, 0, $end);
         }
 
-        return new WP_REST_Response([
-            'html' => $this->converter->toHtml($carve, 'comment'),
-        ], 200);
+        try {
+            $html = $this->converter->toHtml($carve, 'comment');
+        } catch (LengthException) {
+            // The published comment falls back to its escaped source too.
+            $html = esc_html($carve);
+        }
+
+        return new WP_REST_Response(['html' => $html], 200);
     }
 
     /**
@@ -166,10 +172,7 @@ class RenderController
         $carve = (string)$request->get_param('carve');
         $maximum = max(1, (int)apply_filters('wpcarve_render_max_bytes', self::MAX_RENDER_BYTES));
         if (strlen($carve) > $maximum) {
-            return new WP_REST_Response(
-                ['message' => __('The document is too large to preview.', 'carve-markup')],
-                413,
-            );
+            return self::tooLarge();
         }
         $requestedContext = (string)$request->get_param('context');
         // 'editor' seeds the visual editor and omits non-round-trippable markup
@@ -186,18 +189,30 @@ class RenderController
         // Rendering is always sanitized (wp_kses on every path), so the preview
         // returned here matches the published output and cannot emit raw
         // script/style regardless of who requests it.
-        $html = $this->converter->toHtml(
-            $carve,
-            $context,
-            $profile !== '' ? $profile : null,
-            bibliography: $bibliography,
-            citationMode: $citationMode,
-            includes: $includes,
-        );
+        try {
+            $html = $this->converter->toHtml(
+                $carve,
+                $context,
+                $profile !== '' ? $profile : null,
+                bibliography: $bibliography,
+                citationMode: $citationMode,
+                includes: $includes,
+            );
+        } catch (LengthException) {
+            return self::tooLarge();
+        }
 
         return new WP_REST_Response([
             'html' => $html,
             'include_warnings' => $includes?->warnings() ?? [],
         ], 200);
+    }
+
+    private static function tooLarge(): WP_REST_Response
+    {
+        return new WP_REST_Response(
+            ['message' => __('The document is too large to preview.', 'carve-markup')],
+            413,
+        );
     }
 }
