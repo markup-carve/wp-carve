@@ -221,10 +221,16 @@ for (const [name, { toggle }] of [['engine', toggleWindow.wpCarveInlineToggle], 
       ['one\n\ntwo', 0, 8, '*', '*', 'one\n\ntwo'],
       ['# one\ntwo', 2, 9, '*', '*', '# one\ntwo'],
       ['- one\n- two', 2, 11, '*', '*', '- one\n- two'],
+      ['one\n***\ntwo', 0, 11, '/', '/', 'one\n***\ntwo'],
     ]) {
       const once = toggle(source, start, end, open, close, '');
       assert.equal(once.value, expected);
       if (expected !== source) assert.equal(toggle(once.value, once.start, once.end, open, close, '').value, source);
     }
+    assert.equal(toggle('{_x\n_}', 2, 4, '{_', '_}', '').value, 'x\n');
+    const spaces = `a${' '.repeat(50000)}b`;
+    const started = performance.now();
+    toggle(spaces, 0, spaces.length, '*', '*', '');
+    assert.equal(performance.now() - started < 1500, true);
   });
 }

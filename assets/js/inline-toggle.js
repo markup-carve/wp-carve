@@ -34,6 +34,10 @@
 		return WORD_AFTER.test( value.slice( index, index + 2 ) );
 	}
 
+	function lineStart( value, index ) {
+		return index > 0 ? value.lastIndexOf( '\n', index - 1 ) + 1 : 0;
+	}
+
 	// Engine positions count UTF-8 bytes.
 	function byteIndex( value ) {
 		if ( ! /[^\0-\x7f]/.test( value ) ) {
@@ -87,6 +91,7 @@
 		}
 		const marks = [];
 		const parts = [];
+		const headings = new Set();
 		const engine = window.wpCarveEngine;
 		if ( engine?.parse ) {
 			const at = byteIndex( value );
@@ -101,6 +106,10 @@
 				} );
 				if ( ! node.pos || TEXT.includes( node.type ) ) {
 					return;
+				}
+				if ( node.type === 'heading' ) {
+					// Its attributes may stand on lines above it.
+					headings.add( lineStart( value, at( node.pos.endOffset ) ) );
 				}
 				const mark = Object.hasOwn( TYPES, node.type ) ? TYPES[ node.type ] : '';
 				const span = mark && markSpan( value, node, mark, at );
@@ -117,13 +126,13 @@
 			} ) );
 		}
 
-		last = { value: value, engine: engine, marks: marks, parts: parts };
+		last = { value: value, engine: engine, marks: marks, parts: parts, headings: headings };
 
 		return last;
 	}
 
 	// A line break inside a paragraph: no blank line and no block marker follows.
-	const SOFT = '\\n(?![ \\t]*(?:\\n|$|[>|]|:::?|```|#{1,6} |={1,6} |[-*+] |\\w+[.)] ))';
+	const SOFT = '\\n(?![ \\t]*(?:\\n|$|[>|]|\\*{3}|:::?|```|#{1,6} |={1,6} |[-*+] |\\w+[.)] ))';
 
 	function lineMarks( value, mark ) {
 		const c = mark === '^' ? '\\^' : mark;
@@ -135,7 +144,7 @@
 			: new RegExp( mark === '*' || mark === '/' ? braced + '|' + bare : braced, 'gu' );
 
 		const heading = ( match, index ) => match.includes( '\n' )
-			&& /^[ \t>]*(?:#{1,6}|={1,6}) /.test( value.slice( value.lastIndexOf( '\n', index - 1 ) + 1, index ) + 'x' );
+			&& /^[ \t>]*(?:#{1,6}|={1,6}) /.test( value.slice( lineStart( value, index ), index ) + 'x' );
 
 		return [ ...value.matchAll( pattern ) ].filter( ( { 0: match, index } ) => ! heading( match, index ) ).map( ( { 0: match, index, groups } ) => {
 			const length = ( groups.open || groups.bare ).length;
@@ -207,21 +216,6 @@
 
 	function toggle( value, start, end, before, after, placeholder ) {
 		const mark = before[ before.length - 1 ];
-		if ( start !== end ) {
-			// The space around a paragraph is not part of it.
-			const selected = value.slice( start, end );
-			const lead = /^\s*/.exec( selected )[ 0 ];
-			const trail = /\s*$/.exec( selected )[ 0 ];
-			if ( lead.length === selected.length ) {
-				return { value: value, start: start, end: end };
-			}
-			if ( lead.includes( '\n' ) || start === 0 || value[ start - 1 ] === '\n' ) {
-				start += lead.length;
-			}
-			if ( trail.includes( '\n' ) || end === value.length || value[ end ] === '\n' ) {
-				end -= trail.length;
-			}
-		}
 		const source = read( value );
 		const found = source.marks.filter( ( span ) => span.mark === mark );
 		if ( start === end ) {
@@ -242,6 +236,19 @@
 			} );
 			if ( chosen ) {
 				return remove( value, chosen );
+			}
+			// The space around a paragraph is not part of it.
+			const selected = value.slice( start, end );
+			if ( ! selected.trim() ) {
+				return { value: value, start: start, end: end };
+			}
+			const lead = selected.length - selected.trimStart().length;
+			const trail = selected.length - selected.trimEnd().length;
+			if ( start === 0 || value[ start - 1 ] === '\n' || selected.slice( 0, lead ).includes( '\n' ) ) {
+				start += lead;
+			}
+			if ( end === value.length || value[ end ] === '\n' || selected.slice( selected.length - trail ).includes( '\n' ) ) {
+				end -= trail;
 			}
 		}
 
@@ -266,13 +273,15 @@
 		return { value: next, start: at, end: at + content.length };
 	}
 
-	// Whether `=` at the index starts a heading, not a line of text.
+	// Whether the line that starts at the index is a heading, not text after
+	// a line of text.
 	function isHeading( value, index ) {
 		if ( window.wpCarveEngine?.parse ) {
-			return read( value ).parts.some( ( part ) => part.type === 'heading' && part.start === index );
+			return read( value ).headings.has( index );
 		}
+		const above = index > 0 ? value.slice( lineStart( value, index - 1 ), index - 1 ) : '';
 
-		return /(?:^|\n[ \t]*\n)[ \t]*$/.test( value.slice( 0, index ) );
+		return /^\s*(?:$|(?:#{1,6}|={1,6}) |\{[^}]*\}\s*$)/.test( above );
 	}
 
 	// The range without the marks that lie completely in it and without the
