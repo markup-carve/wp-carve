@@ -53,3 +53,10 @@ CSL entry with the same key:
 :::
 ```
 
+A post written completely in Carve has no CSL-JSON library, so it defines its
+entries this way. The published post, its feed item and the preview show each
+citation as a linked number, such as [1], and the entries as a numbered list. A
+citation with a key that has no entry stays plain text. When a post is split
+into pages, each page is rendered on its own, so put the entries on the page
+that cites them.
+

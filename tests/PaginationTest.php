@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
 use WP_Block;
 use WpCarve\Converter;
+use WpCarve\Meta\RenderCache;
 use WpCarve\Pagination;
 use WpCarve\Plugin;
 use WpCarve\Settings;
@@ -261,5 +262,39 @@ class PaginationTest extends TestCase
         (new ReflectionProperty($plugin, 'converter'))->setValue($plugin, new Converter(Settings::all()));
 
         return $plugin;
+    }
+
+    public function testAWholePostNumbersItsCitationsEverywhereItIsPublished(): void
+    {
+        $source = "See :cite[paper].\n\n::: references\n:: paper\n:  A paper.\n:::\n";
+        $number = '>1</a>]';
+        $entry = '<li id="ref-paper">A paper.';
+        wpcarve_test_set_post(self::POST, ['post_content' => $source]);
+        $preview = (new Converter(Settings::all()))->toHtml($source, bibliography: []);
+        $this->assertStringContainsString($number, $preview);
+        $this->assertStringContainsString($entry, $preview);
+
+        $this->assertStringContainsString($preview, $this->render());
+
+        $GLOBALS['_wpcarve_test_is_feed'] = true;
+        try {
+            $feed = $this->render();
+        } finally {
+            $GLOBALS['_wpcarve_test_is_feed'] = false;
+        }
+        $this->assertStringContainsString($number, $feed);
+        $this->assertStringContainsString($entry, $feed);
+
+        (new RenderCache(new Converter(Settings::all())))->onSave(self::POST, get_post(self::POST));
+        $this->assertSame($preview, get_post_meta(self::POST, '_wpcarve_html', true));
+
+        wpcarve_test_set_post(self::POST, ['post_content' => $source . "\n<!--nextpage-->\n\nLast page.\n"]);
+        $GLOBALS['pages'] = [$source, "Last page.\n"];
+        $GLOBALS['page'] = 1;
+        $GLOBALS['multipage'] = 1;
+        $GLOBALS['id'] = self::POST;
+        $paged = $this->render();
+        $this->assertStringContainsString($preview, $paged);
+        $this->assertStringNotContainsString('Last page.', $paged);
     }
 }

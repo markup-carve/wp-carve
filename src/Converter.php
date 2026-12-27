@@ -125,6 +125,7 @@ class Converter
      * @param string|null $profileOverride
      * @param bool|null $safe Kept for callers; 0.2 sanitization does not depend on it.
      * @param array<int, mixed>|null $bibliography External CSL-JSON entries for citations.
+     *   An empty list resolves citations against the document alone; null leaves them as text.
      * @param string $citationMode
      * @param \WpCarve\Includes\IncludeReport|null $includes Expands include directives
      *   against the configured root and records the outcome. Pass one only once
