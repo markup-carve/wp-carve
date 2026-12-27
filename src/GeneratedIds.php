@@ -55,27 +55,26 @@ final class GeneratedIds
 
     public function apply(string $html): string
     {
+        // The `name` that groups generated radio buttons; the author wrote any other `name`.
+        $html = (string)preg_replace('/(<input\b[^<>]* name=")' . $this->token . '/', '${1}' . $this->prefix, $html);
+
         preg_match_all('/ id="' . $this->token . '([^"]*)"/', $html, $ids);
-        // A `name` groups radio buttons; on other elements the author wrote it.
-        preg_match_all('/<input\b[^<>]* name="' . $this->token . '([^"]*)"/', $html, $names);
         $generated = array_diff_key(array_flip(array_map(self::decode(...), $ids[1])), $this->kept);
-        $groups = array_flip($names[1]);
+        $mapped = fn (string $value, string $id): string => (isset($generated[$id]) ? $this->prefix : '') . $value;
 
         $html = (string)preg_replace_callback(
             '/ ([a-zA-Z-]+)="(\s*#?)' . $this->token . '([^"]*)"/',
-            function (array $m) use ($generated, $groups): string {
-                $name = strtolower($m[1]);
-                if ($name === 'name') {
-                    $value = (isset($groups[$m[3]]) ? $this->prefix : '') . $m[3];
-                } elseif ($name === 'id' || $name === 'href') {
-                    $value = $this->mapped($m[3], $generated);
-                } else {
+            function (array $m) use ($mapped): string {
+                $value = match (strtolower($m[1])) {
+                    'name' => $m[3],
+                    'id' => $mapped($m[3], self::decode($m[3])),
+                    'href' => $mapped($m[3], rawurldecode(self::decode($m[3]))),
                     // Other references are lists of ids, each with the token.
-                    $value = implode('', array_map(
-                        fn (string $id): string => $this->mapped($id, $generated),
+                    default => implode('', array_map(
+                        static fn (string $id): string => $mapped($id, self::decode(rtrim($id))),
                         explode($this->token, $m[3]),
-                    ));
-                }
+                    )),
+                };
 
                 return ' ' . $m[1] . '="' . $m[2] . $value . '"';
             },
@@ -83,17 +82,6 @@ final class GeneratedIds
         );
 
         return str_replace($this->token, '', $html);
-    }
-
-    /**
-     * @param string $value Escaped id, with the whitespace that follows it in a list.
-     * @param array<string, int> $generated
-     */
-    private function mapped(string $value, array $generated): string
-    {
-        $id = self::decode(rtrim($value));
-
-        return (isset($generated[$id]) || isset($generated[rawurldecode($id)]) ? $this->prefix : '') . $value;
     }
 
     private static function decode(string $value): string

@@ -670,6 +670,9 @@ $carve_ids_block = static fn (string $source): string => serialize_block([
     'innerContent' => [],
 ]);
 $carve_ids_group = "## Setup\n\n::: code-group\n``` php\n1;\n```\n\n``` js\n2;\n```\n:::\n\nText[^a]\n\n[^a]: Note\n";
+// Without unfiltered_html the save would drop the radio inputs.
+$carve_ids_user = get_current_user_id();
+wp_set_current_user(1);
 $carve_ids_post = wp_insert_post([
     'post_title' => 'Generated ids',
     'post_status' => 'publish',
@@ -689,6 +692,8 @@ preg_match_all('/<input[^>]* name="([^"]*)"/', $carve_ids_html, $carve_ids_names
 $carve_check('each code group has its own radio name', count(array_unique($carve_ids_names[1])) === 3);
 $carve_check('a second render gives the same ids', $carve_ids_html === $carve_ids_again);
 $carve_check('heading ids carry no prefix', str_contains($carve_ids_html, 'id="Setup"') && str_contains($carve_ids_html, 'id="Use"'));
+preg_match_all('/ id="(p\d+-[^"]*)"/', $GLOBALS['post']->post_content, $carve_ids_saved);
+$carve_check('the saved fallback HTML has the ids of the page', $carve_ids_saved[1] === $carve_ids_found[1]);
 $GLOBALS['post'] = $carve_ids_previous;
 (new \WpCarve\Blocks\DeactivationConverter())->convertPost($carve_ids_post);
 preg_match_all('/ id="(p\d+-[^"]*)"/', get_post($carve_ids_post)->post_content, $carve_ids_static);
@@ -698,6 +703,7 @@ $carve_check(
     $carve_snippet(get_post($carve_ids_post)->post_content),
 );
 wp_delete_post($carve_ids_post, true);
+wp_set_current_user($carve_ids_user);
 
 // --- img fence: the sanitized SVG data URI survives wp_kses ------------------
 // `data:` is not in wp_allowed_protocols(), so without the mask in

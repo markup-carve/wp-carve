@@ -8,6 +8,7 @@ use WP_Block_Type_Registry;
 use WP_Post;
 use WP_REST_Request;
 use WP_REST_Response;
+use WpCarve\PartIds;
 
 final class FallbackContent
 {
@@ -125,14 +126,17 @@ final class FallbackContent
             return false;
         }
         $blocks = parse_blocks($post->post_content);
-        $changed = false;
         $previous = $GLOBALS['post'] ?? null;
         $GLOBALS['post'] = $post;
         try {
-            foreach ($blocks as &$block) {
-                $changed = $this->refreshBlock($block) || $changed;
-            }
-            unset($block);
+            $changed = PartIds::within(function () use (&$blocks): bool {
+                $changed = false;
+                foreach ($blocks as &$block) {
+                    $changed = $this->refreshBlock($block) || $changed;
+                }
+
+                return $changed;
+            });
         } finally {
             $GLOBALS['post'] = $previous;
         }

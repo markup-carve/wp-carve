@@ -191,6 +191,20 @@ class PartIdsTest extends TestCase
         $this->assertStringContainsString('aria-describedby="a P-fn1"', $html);
     }
 
+    public function testAuthoredNamesAndEncodedIdsAreNotTakenForGeneratedOnes(): void
+    {
+        $tabs = ":::: tabs\n::: tab \"A\"\na\n:::\n::::\n";
+        $html = (new Converter(Settings::defaults()))->toHtml("[anchor](/y){name=\"tabs-1\"} [jump](#tabs-1)\n\n{$tabs}", idPrefix: 'P-');
+        $this->assertStringContainsString(' name="tabs-1"', $html);
+        $this->assertStringContainsString('<a href="#tabs-1">jump</a>', $html);
+        $this->assertStringContainsString('<input type="radio" name="P-tabs-1" id="P-tabs-1-0"', $html);
+
+        $html = (new Converter(Settings::defaults()))->toHtml('[a]{id="%66n1"} [jump](#%2566n1) [note](#%66n1)^[N]', idPrefix: 'P-');
+        $this->assertStringContainsString(' id="%66n1"', $html);
+        $this->assertStringContainsString('<a href="#%2566n1">jump</a>', $html);
+        $this->assertStringContainsString('<a href="#P-%66n1">note</a>', $html);
+    }
+
     public function testCitationsArePrefixed(): void
     {
         $source = "# Paper\n\nSee :cite[paper].\n\n::: references\n:: paper\n:  A paper.\n:::\n";
