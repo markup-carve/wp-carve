@@ -108,8 +108,9 @@
 					return;
 				}
 				if ( node.type === 'heading' ) {
-					// Its attributes may stand on lines above it.
-					headings.add( lineStart( value, at( node.pos.endOffset ) ) );
+					// Attributes may stand on lines above the marker, more text on lines below.
+					const first = node.children?.find( ( child ) => child.pos );
+					headings.add( lineStart( value, at( first ? first.pos.startOffset : node.pos.endOffset ) ) );
 				}
 				const mark = Object.hasOwn( TYPES, node.type ) ? TYPES[ node.type ] : '';
 				const span = mark && markSpan( value, node, mark, at );
@@ -132,7 +133,7 @@
 	}
 
 	// A line break inside a paragraph: no blank line and no block marker follows.
-	const SOFT = '\\n(?![ \\t]*(?:\\n|$|[>|]|\\*{3}|:::?|```|#{1,6} |={1,6} |[-*+] |\\w+[.)] ))';
+	const SOFT = '\\n(?![ \\t]*(?:\\n|$|[>|]|\\*{3,}[ \\t]*(?:\\n|$)|:::?|```|#{1,6} |={1,6} |[-*+] |\\w+[.)] ))';
 
 	function lineMarks( value, mark ) {
 		const c = mark === '^' ? '\\^' : mark;
@@ -214,6 +215,17 @@
 			|| starts( part.start ).some( ( from ) => ends( part.end ).some( ( to ) => places.has( part.type + ':' + from + ':' + to ) ) ) );
 	}
 
+	// The mark that the selection covers, with or without its delimiters.
+	function exactMark( value, found, start, end ) {
+		return found.find( ( span ) => {
+			const inner = inside( value, span );
+
+			return ( span.openStart === start && span.closeEnd === end )
+				|| ( span.openEnd === start && span.closeStart === end )
+				|| ( inner.start === start && inner.end === end );
+		} );
+	}
+
 	function toggle( value, start, end, before, after, placeholder ) {
 		const mark = before[ before.length - 1 ];
 		const source = read( value );
@@ -227,15 +239,9 @@
 				return remove( value, around, start );
 			}
 		} else {
-			const chosen = found.find( ( span ) => {
-				const inner = inside( value, span );
-
-				return ( span.openStart === start && span.closeEnd === end )
-					|| ( span.openEnd === start && span.closeStart === end )
-					|| ( inner.start === start && inner.end === end );
-			} );
-			if ( chosen ) {
-				return remove( value, chosen );
+			const exact = exactMark( value, found, start, end );
+			if ( exact ) {
+				return remove( value, exact );
 			}
 			// The space around a paragraph is not part of it.
 			const selected = value.slice( start, end );
@@ -249,6 +255,10 @@
 			}
 			if ( end === value.length || value[ end ] === '\n' || selected.slice( selected.length - trail ).includes( '\n' ) ) {
 				end -= trail;
+			}
+			const trimmed = exactMark( value, found, start, end );
+			if ( trimmed ) {
+				return remove( value, trimmed );
 			}
 		}
 
@@ -273,15 +283,15 @@
 		return { value: next, start: at, end: at + content.length };
 	}
 
-	// Whether the line that starts at the index is a heading, not text after
-	// a line of text.
+	// Whether the line that starts at the index is a heading. Without the
+	// engine only a line below a blank one is sure to be no text.
 	function isHeading( value, index ) {
 		if ( window.wpCarveEngine?.parse ) {
 			return read( value ).headings.has( index );
 		}
 		const above = index > 0 ? value.slice( lineStart( value, index - 1 ), index - 1 ) : '';
 
-		return /^\s*(?:$|(?:#{1,6}|={1,6}) |\{[^}]*\}\s*$)/.test( above );
+		return ! above.trim();
 	}
 
 	// The range without the marks that lie completely in it and without the

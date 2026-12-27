@@ -227,6 +227,8 @@ for (const [name, { toggle }] of [['engine', toggleWindow.wpCarveInlineToggle], 
       assert.equal(once.value, expected);
       if (expected !== source) assert.equal(toggle(once.value, once.start, once.end, open, close, '').value, source);
     }
+    assert.equal(toggle('*foo*\n', 0, 6, '*', '*', '').value, 'foo\n');
+    assert.equal(toggle('/rated\n*** stars/', 9, 9, '/', '/', '').value, 'rated\n*** stars');
     assert.equal(toggle('{_x\n_}', 2, 4, '{_', '_}', '').value, 'x\n');
     const spaces = `a${' '.repeat(50000)}b`;
     const started = performance.now();
@@ -234,3 +236,10 @@ for (const [name, { toggle }] of [['engine', toggleWindow.wpCarveInlineToggle], 
     assert.equal(performance.now() - started < 1500, true);
   });
 }
+
+test('without the engine only an equals line below a blank one counts as a heading', () => {
+  const { isHeading } = plainWindow.wpCarveInlineToggle;
+  assert.equal(isHeading('= A', 0), true);
+  assert.equal(isHeading('x\n\n= A', 3), true);
+  assert.equal(isHeading('x\n= 1\n= 2', 6), false);
+});

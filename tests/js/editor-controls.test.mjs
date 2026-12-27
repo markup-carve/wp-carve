@@ -258,6 +258,8 @@ test('clear formatting takes a heading marker only at the start of a line', () =
     ['= *One*\n\n- /two/', 'One\n\ntwo'],
     ['{#id .k}\n== Two', '{#id .k}\nTwo'],
     ['== One\n== Two', 'One\nTwo'],
+    ['== A\n  = B', 'A\n  = B'],
+    ['== *A* b', 'A b'],
   ]) {
     const editor = blockEditor(source, 0, source.length);
     nodes(editor.render(), 'ToolbarButton').find(node => node.props.title === 'Clear formatting').props.onClick();
