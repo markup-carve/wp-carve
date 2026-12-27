@@ -109,6 +109,18 @@ class MigratorTest extends TestCase
         $this->assertSame($source, get_post(17)->post_content);
     }
 
+    public function testAnEarlierAnalysisDoesNotOverwriteAPostThatBecameCarve(): void
+    {
+        wpcarve_test_set_post(19, ['post_content' => '<p>Text</p>']);
+        $migrator = new Migrator();
+        $migrator->analyze(19);
+        wpcarve_test_set_post(19, ['post_content' => '*Carve*']);
+        update_post_meta(19, '_wpcarve_enabled', 1);
+
+        $this->assertNull($migrator->migrate(19, true));
+        $this->assertSame('*Carve*', get_post(19)->post_content);
+    }
+
     public function testAFailedSaveDoesNotSwitchThePostToCarve(): void
     {
         wpcarve_test_set_post(18, ['post_content' => '<p>Text</p>']);
