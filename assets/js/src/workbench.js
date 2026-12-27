@@ -1,7 +1,18 @@
+// The engine's plain text of inline nodes that have no `value` or children.
+const INLINE_TEXT = {
+	smart_punctuation: ( node ) => node.glyph,
+	mention: ( node ) => '@' + node.target,
+	tag: ( node ) => '#' + node.name,
+	image: ( node ) => node.alt ?? '',
+	non_breaking_space: () => '\u00a0',
+	soft_break: () => ' ',
+	hard_break: () => ' ',
+};
+
 function textOf( node ) {
 	if ( ! node || typeof node !== 'object' ) return '';
 	if ( typeof node.value === 'string' ) return node.value;
-	if ( node.type === 'smart_punctuation' ) return node.glyph;
+	if ( INLINE_TEXT[ node.type ] ) return INLINE_TEXT[ node.type ]( node );
 	return [ 'children', 'inline', 'content', 'caption', 'title' ]
 		.flatMap( ( key ) => Array.isArray( node[ key ] ) ? node[ key ] : [] )
 		.map( textOf ).join( '' );
