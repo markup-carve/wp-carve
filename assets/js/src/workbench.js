@@ -107,11 +107,10 @@ export function analyzeDocument( source, engine, bibliographyJson = '' ) {
 	}
 	const { cited, defined } = citationsFromAst( ast );
 	bibliography.forEach( ( entry ) => defined.add( entry.id ) );
-	// The site's quote style is unknown here, so quotes never cause a warning.
-	const plainQuotes = ( key ) => key.replace( /[„“”«»‚‘’‹›']/g, '"' );
-	const known = new Set( [ ...defined ].map( plainQuotes ) );
+	// The renderer writes quotes in the site's style, unknown here: no warning for such keys.
+	const quoted = /["'\p{Pi}\p{Pf}\p{Ps}]/u;
 	cited.forEach( ( line, key ) => {
-		if ( known.has( plainQuotes( key ) ) ) return;
+		if ( defined.has( key ) || quoted.test( key ) ) return;
 		diagnostics.push( {
 			line,
 			column: 1,

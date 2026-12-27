@@ -35,7 +35,9 @@ test('citation keys follow the renderer', () => {
 	assert.deepEqual(unresolved(':cite[a]\n\n::: bibliography\n:: a\n:  A\n:::\n'), [])
 	assert.deepEqual(unresolved(':cite[a; b]\n\n::: references\n:: a\n:: b\n:  Both\n:::\n'), [])
 	assert.deepEqual(unresolved(':cite[a]\n\n::: references\n:: a\n:::\n'), ['a'])
-	assert.deepEqual(unresolved(':cite[„q“]\n\n::: references\n:: "q"\n:  Q\n:::\n'), [])
+	for (const typed of ['„q“', '«\u00a0q\u00a0»', '「q」']) {
+		assert.deepEqual(unresolved(`:cite[${typed}]\n\n::: references\n:: "q"\n:  Q\n:::\n`), [], typed)
+	}
 	assert.deepEqual(unresolved(':cite[a--b]\n'), ['a–b'])
 	assert.deepEqual(unresolved(':cite[a]\n\n::: references\n:: a #b @c\n:  A\n:::\n'), ['a'])
 	for (const silent of ['^[#tag]', ':index[#tag]', '{% note %}', '%% note']) {
