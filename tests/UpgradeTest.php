@@ -201,6 +201,40 @@ final class UpgradeTest extends TestCase
         self::assertSame(['comment 21' => 'already upgraded'], $upgrader->skipped());
     }
 
+    public function testNothingIsWrittenWithoutABackup(): void
+    {
+        $GLOBALS['_wpcarve_test_posts'] = [];
+        $GLOBALS['_wpcarve_test_meta'] = [];
+        unset($GLOBALS['_wpcarve_budget_comment']);
+        \wpcarve_test_set_post(10, ['post_content' => 'old']);
+        \update_post_meta(10, '_wpcarve_enabled', 1);
+        $GLOBALS['_wpcarve_test_comments'] = [(object)['comment_ID' => 21, 'comment_approved' => '1', 'comment_post_ID' => 10]];
+        $GLOBALS['_wpcarve_budget_meta'] = [21 => ['_wpcarve_raw' => 'old']];
+        $runner = new class implements UpgradeRunner {
+            public function run(array $sources): array
+            {
+                return array_map(static fn ($source) => new UpgradeResult($source, 'new', true, 'pass', []), $sources);
+            }
+        };
+        \wpcarve_test_reset_hooks();
+        $refuse = static fn (mixed $check, int $id, string $key): mixed => in_array($key, ['_wpcarve_pre02_content', '_wpcarve_raw_pre02'], true) ? false : $check;
+        \add_filter('update_post_metadata', $refuse, 10, 3);
+        \add_filter('update_comment_metadata', $refuse, 10, 3);
+
+        try {
+            $rows = (new ContentUpgrader($runner))->run(['post' => 10, 'comments' => true, 'write' => true]);
+        } finally {
+            \wpcarve_test_reset_hooks();
+        }
+        self::assertSame(['post:10', 'comment:21'], array_keys($rows));
+        foreach ($rows as $row) {
+            self::assertFalse($row['written']);
+            self::assertStringContainsString('could not be backed up', (string)$row['error']);
+        }
+        self::assertSame('old', \get_post(10)->post_content);
+        self::assertSame('old', \get_comment_meta(21, '_wpcarve_raw', true));
+    }
+
     /**
      * @return array<string, array{string}>
      */

@@ -52,7 +52,7 @@ class MigrateCommand
             $id = (int)$id;
             $analysis = $migrator->analyze($id);
 
-            if (!$analysis['can_auto_migrate'] && !$force) {
+            if ($analysis['source'] === 'carve' || (!$analysis['can_auto_migrate'] && !$force)) {
                 $codes = implode(', ', array_column($analysis['report']['diagnostics'] ?? [], 'code'));
                 WP_CLI::log(sprintf('skip  #%d (%s): %s%s', $id, $analysis['source'], $analysis['reason'], $codes === '' ? '' : ' [' . $codes . ']'));
                 $migrator->forgetAnalysis($id);
@@ -71,6 +71,7 @@ class MigrateCommand
 
             $len = $migrator->migrate($id, $force);
             if ($len === null) {
+                WP_CLI::warning(sprintf('#%d was not migrated.', $id));
                 $skipped++;
 
                 continue;

@@ -93,6 +93,48 @@ class MigratorTest extends TestCase
         $this->assertNotNull($migrator->migrate(15, true));
     }
 
+    public function testACarveDocumentIsNeverMigrated(): void
+    {
+        $source = "| a | < |\n| b | c |\n| ^ | d |\n";
+        wpcarve_test_set_post(17, ['post_content' => $source]);
+        update_post_meta(17, '_wpcarve_enabled', 1);
+
+        $migrator = new Migrator();
+        $analysis = $migrator->analyze(17);
+
+        $this->assertFalse($analysis['can_auto_migrate']);
+        $this->assertSame('carve', $analysis['source']);
+        $this->assertNull($migrator->migrate(17));
+        $this->assertNull($migrator->migrate(17, true));
+        $this->assertSame($source, get_post(17)->post_content);
+    }
+
+    public function testAnEarlierAnalysisDoesNotOverwriteAPostThatBecameCarve(): void
+    {
+        wpcarve_test_set_post(19, ['post_content' => '<p>Text</p>']);
+        $migrator = new Migrator();
+        $migrator->analyze(19);
+        wpcarve_test_set_post(19, ['post_content' => '*Carve*']);
+        update_post_meta(19, '_wpcarve_enabled', 1);
+
+        $this->assertNull($migrator->migrate(19, true));
+        $this->assertSame('*Carve*', get_post(19)->post_content);
+    }
+
+    public function testAFailedSaveDoesNotSwitchThePostToCarve(): void
+    {
+        wpcarve_test_set_post(18, ['post_content' => '<p>Text</p>']);
+        $GLOBALS['_wpcarve_test_update_fails'] = true;
+
+        try {
+            $this->assertNull((new Migrator())->migrate(18, true));
+        } finally {
+            unset($GLOBALS['_wpcarve_test_update_fails']);
+        }
+        $this->assertSame('', get_post_meta(18, '_wpcarve_enabled', true));
+        $this->assertSame('', get_post_meta(18, '_wpcarve_import_report', true));
+    }
+
     public function testHtmlMigrationUsesTheZeroTwoImporter(): void
     {
         wpcarve_test_set_post(16, ['post_content' => '<p>Just a <em>paragraph</em>.</p>']);
