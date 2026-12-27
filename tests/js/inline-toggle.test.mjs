@@ -162,6 +162,27 @@ for (const construct of CONSTRUCTS) {
     assert.deepEqual({ start, end }, { start: 4, end: 4 });
   });
 
+  test(`a caret between two ${construct.name} spans leaves both alone`, { skip: close < 2 }, () => {
+    const source = construct.marked + ' plain ' + construct.marked;
+    const caret = construct.marked.length + 3;
+    const result = act(blockEditor(source, caret, caret), construct).state().source;
+    assert.equal(result.startsWith(construct.marked) && result.endsWith(construct.marked), true);
+  });
+
+  test(`a selection over two ${construct.name} spans keeps their delimiters paired`, { skip: close < 2 }, () => {
+    const source = construct.marked + ' and ' + construct.marked;
+    const editor = blockEditor(source, 0, source.length);
+    assert.equal(act(editor, construct).state().source.includes(source), true);
+    assert.equal(act(editor, construct).state().source, source);
+  });
+
+  test(`a selection that ends inside an outer ${construct.name} span does not move that span`, { skip: close < 2 }, () => {
+    const open = construct.marked.slice(0, 2);
+    const inner = open + 'outer ' + construct.marked + ' and ' + construct.marked;
+    const source = inner + ' end' + construct.marked.slice(-2);
+    assert.equal(act(blockEditor(source, 0, inner.length), construct).state().source.includes(inner), true);
+  });
+
   // Only the single-character delimiters double into literal text. A doubled
   // backtick is a wider code fence, and a braced pair has no run to double.
   test(`a doubled ${construct.name} delimiter is literal text and is not unwrapped`, { skip: !construct.doubles }, () => {
