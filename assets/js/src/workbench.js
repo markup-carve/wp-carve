@@ -1,4 +1,4 @@
-// The engine's plain text of inline nodes that have no `value` or children.
+// The engine's plain text of inline nodes, where it is not the `value` or children.
 const INLINE_TEXT = {
 	smart_punctuation: ( node ) => node.glyph,
 	mention: ( node ) => '@' + node.target,
@@ -7,12 +7,18 @@ const INLINE_TEXT = {
 	non_breaking_space: () => '\u00a0',
 	soft_break: () => ' ',
 	hard_break: () => ' ',
+	autolink: ( node ) => node.text ?? node.href,
+	abbreviation: ( node ) => node.key,
+	inline_footnote: () => '',
+	comment: ( node ) => node.form === 'braced' ? '' : node.value,
+	raw_inline: () => '',
 };
 
 function textOf( node ) {
 	if ( ! node || typeof node !== 'object' ) return '';
-	if ( typeof node.value === 'string' ) return node.value;
 	if ( INLINE_TEXT[ node.type ] ) return INLINE_TEXT[ node.type ]( node );
+	if ( node.type === 'inline_extension' && node.name === 'index' ) return '';
+	if ( typeof node.value === 'string' ) return node.value;
 	return [ 'children', 'inline', 'content', 'caption', 'title' ]
 		.flatMap( ( key ) => Array.isArray( node[ key ] ) ? node[ key ] : [] )
 		.map( textOf ).join( '' );
