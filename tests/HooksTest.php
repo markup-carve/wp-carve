@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Extension\ClosureTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\FenceExtension;
 use MarkupCarve\Carve\Extension\Matcher;
+use MarkupCarve\Carve\Extension\Name;
 use MarkupCarve\Carve\Extension\Output\Raw;
 use MarkupCarve\Carve\Extension\RenderHost;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -94,6 +95,7 @@ class HooksTest extends TestCase
     public static function citationExtensions(): iterable
     {
         yield 'bundle' => [static fn () => Citations::bundle(CitationMode::Numbered, []), '>1</a>]'];
+        yield 'engine name' => [static fn () => Name::Citations, '>1</a>]'];
         yield 'own extension for the syntax' => [
             static fn () => new ExtensionDefinition('acme.cite', '1', matcher: new Matcher(InlineExtensionForm::Inline, 'cite')),
             'doe',

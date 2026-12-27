@@ -267,8 +267,8 @@ add_filter('wpcarve_extensions', function (array $extensions, string $context): 
 ```
 
 The plugin adds the engine's citation extension itself. When the filter already
-registers one, or an extension of your own for `:cite[...]` or `::: references`,
-yours is used instead.
+registers one, or an extension of your own for `:cite[...]`, yours is used
+instead.
 
 See the [carve-php 0.2 guide](https://github.com/markup-carve/carve-php/blob/main/docs/README.md#extensions-provisional)
 for the transform and renderer signatures.

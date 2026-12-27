@@ -26,6 +26,7 @@ use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
+use MarkupCarve\Carve\Extension\Name;
 use MarkupCarve\Carve\Extension\Navigation;
 use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Extension\Standard;
@@ -444,6 +445,7 @@ class Converter
     {
         $claims = [];
         foreach ($extensions as $extension) {
+            $extension = $extension === Name::Citations ? Citations::bundle() : $extension;
             $definitions = $extension instanceof ExtensionProvider ? $extension->definitions() : [$extension];
             foreach ($definitions as $definition) {
                 if (!$definition instanceof ExtensionDefinition) {
