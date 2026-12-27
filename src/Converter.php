@@ -148,11 +148,11 @@ class Converter
          */
         $carve = (string)apply_filters('wpcarve_source', $carve, $context);
 
-        // Site-wide abbreviation defs are prepended for rendering, but the visual
+        // Site-wide abbreviation defs are added for rendering, but the visual
         // editor seed must not carry them: they render <abbr> spans that serialize
         // back into per-post source (freezing a global setting into the post). So
         // the editor context renders the source alone.
-        $abbrevDefs = $context === 'editor' ? '' : (new HostPresentation($this->settings))->abbreviationDefs();
+        $source = $context === 'editor' ? $carve : (new HostPresentation($this->settings))->withAbbreviations($carve);
         $options = $this->optionsFor($context, $profileOverride);
         $citationTransforms = [];
         if ($bibliography !== null && $context !== 'editor' && $context !== 'comment') {
@@ -160,7 +160,6 @@ class Converter
             $options['extensions'][] = $citations;
             $citationTransforms = $citations->transforms();
         }
-        $source = $abbrevDefs . $carve;
 
         try {
             $html = $includes !== null && $context !== 'editor' && $context !== 'comment'
@@ -483,8 +482,7 @@ class Converter
          */
         $carve = (string)apply_filters('wpcarve_source', $carve, $context);
 
-        $abbrevDefs = $context === 'editor' ? '' : (new HostPresentation($this->settings))->abbreviationDefs();
-        $source = $abbrevDefs . $carve;
+        $source = $context === 'editor' ? $carve : (new HostPresentation($this->settings))->withAbbreviations($carve);
         $options = $this->optionsFor($context === 'editor' ? 'editor' : 'text:' . $context, $profileOverride);
         if (self::hasWriter('plain')) {
             $tree = Carve::parse($source, (new EngineOptions($options))->parse());

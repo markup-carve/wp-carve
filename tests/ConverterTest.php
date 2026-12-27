@@ -816,4 +816,26 @@ CARVE;
         $this->assertStringContainsString('<h3 id="Top">Top<span class="permalink-wrapper"><a class="permalink" href="#Top"', $html);
         $this->assertStringContainsString('aria-level="7" id="Deep">Deep<span class="permalink-wrapper"><a class="permalink" href="#Deep"', $html);
     }
+
+    #[DataProvider('frontmatterSources')]
+    public function testSiteAbbreviationsKeepTheFrontmatterHidden(string $source): void
+    {
+        $converter = new Converter(['abbreviations' => 'API: interface']);
+
+        $this->assertSame('<p><abbr title="interface">API</abbr></p>', trim($converter->toHtml($source)));
+        $this->assertSame('API (interface)', $converter->toText($source));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function frontmatterSources(): array
+    {
+        return [
+            'none' => ["API\n"],
+            'bare' => ["---\nexcerpt: Hi\n---\n\nAPI\n"],
+            'no blank line after it' => ["---json\n{}\n---\nAPI\n"],
+            'CRLF' => ["---\r\na: 1\r\n---\r\nAPI\r\n"],
+        ];
+    }
 }

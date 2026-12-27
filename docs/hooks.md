@@ -5,7 +5,7 @@
 ### `wpcarve_source`
 
 Filter the raw Carve source **before** conversion (e.g. inject snippets, expand
-tokens). Runs before abbreviation defs are prepended.
+tokens). Runs before abbreviation defs are added.
 
 ```php
 add_filter('wpcarve_source', function (string $carve, string $context): string {

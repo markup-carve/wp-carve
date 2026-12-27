@@ -8,6 +8,9 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use MarkupCarve\Carve\Ast\Node\Frontmatter;
+use MarkupCarve\Carve\Carve;
+
 final class HostPresentation
 {
     /**
@@ -149,6 +152,25 @@ final class HostPresentation
         $filtered = (array)apply_filters('wpcarve_internal_hosts', $hosts);
 
         return array_values(array_filter(array_map('strval', $filtered), static fn (string $h): bool => $h !== ''));
+    }
+
+    /**
+     * Adds the site-wide abbreviation definitions to a source, behind its
+     * frontmatter, which only counts as such at the very start.
+     */
+    public function withAbbreviations(string $carve): string
+    {
+        $defs = $this->abbreviationDefs();
+        if ($defs === '' || !str_contains(substr($carve, 0, 64), '---')) {
+            return $defs . $carve;
+        }
+        $first = Carve::parse($carve)->children[0] ?? null;
+        if (!$first instanceof Frontmatter) {
+            return $defs . $carve;
+        }
+        $end = $first->pos->endOffset;
+
+        return substr($carve, 0, $end) . "\n\n" . $defs . substr($carve, $end);
     }
 
     /**

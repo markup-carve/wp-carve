@@ -102,6 +102,22 @@ class RenderCacheTest extends TestCase
         $this->assertSame('', get_post_meta(43, '_wpcarve_html', true));
     }
 
+    public function testASaveWithTheCacheOffDropsTheOldHtml(): void
+    {
+        wpcarve_test_reset_hooks();
+        $settings = ['render_cache' => false];
+        $this->setSettings($settings);
+        wpcarve_test_set_post(44, ['post_content' => 'New text']);
+        update_post_meta(44, '_wpcarve_enabled', 1);
+        update_post_meta(44, '_wpcarve_html', '<p>Old text</p>');
+
+        (new RenderCache(new Converter($settings)))->register();
+        do_action('save_post', 44, get_post(44));
+
+        $this->assertSame('', get_post_meta(44, '_wpcarve_html', true));
+        wpcarve_test_reset_hooks();
+    }
+
     public function testReadInvalidatesWhenARenderSettingChanged(): void
     {
         $postId = 42;

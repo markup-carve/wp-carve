@@ -58,10 +58,7 @@ class RenderCache
 
     public function register(): void
     {
-        if (!Settings::get('render_cache')) {
-            return;
-        }
-
+        // Also with the cache off: a save has to drop the HTML cached before.
         add_action('save_post', [$this, 'onSave'], 20, 2);
     }
 
@@ -73,7 +70,7 @@ class RenderCache
         if (wp_is_post_revision($postId)) {
             return;
         }
-        if (!get_post_meta($postId, '_wpcarve_enabled', true)) {
+        if (!Settings::get('render_cache') || !get_post_meta($postId, '_wpcarve_enabled', true)) {
             delete_post_meta($postId, self::META_KEY);
 
             return;

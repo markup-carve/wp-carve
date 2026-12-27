@@ -86,7 +86,7 @@ class Plugin
         add_filter('render_block_core/post-content', [$this, 'maybeAddPostContentPageLinks'], 10, 3);
         (new SourceFooter())->register();
         if (!empty($settings['enable_excerpts'])) {
-            add_filter('get_the_excerpt', [$this, 'maybeRenderExcerpt'], 9);
+            add_filter('get_the_excerpt', [$this, 'maybeRenderExcerpt'], 9, 2);
         }
 
         // Gutenberg block (raw Carve attribute -> server render). Innovation A
@@ -328,10 +328,14 @@ class Plugin
         return true;
     }
 
-    public function maybeRenderExcerpt(string $excerpt): string
+    public function maybeRenderExcerpt(string $excerpt, mixed $post = null): string
     {
-        $post = get_post();
+        $post = $post instanceof WP_Post ? $post : get_post();
         if (!$post || !$this->typeEnabled($post) || post_password_required($post)) {
+            return $excerpt;
+        }
+        $isDocument = (bool)get_post_meta($post->ID, '_wpcarve_enabled', true);
+        if (!$isDocument && !self::postHasCarveBlock($post)) {
             return $excerpt;
         }
         $src = '';
@@ -339,12 +343,12 @@ class Plugin
             // A hand-written excerpt is Carve too, so it keeps being rendered
             // rather than shown with its markers.
             $src = (string)$post->post_excerpt;
-        } elseif (get_post_meta($post->ID, '_wpcarve_enabled', true)) {
+        } elseif ($isDocument) {
             $src = self::frontmatterExcerpt((string)$post->post_content);
             if ($src === '') {
                 $src = Pagination::withoutMarkers((string)$post->post_content);
             }
-        } elseif (self::postHasCarveBlock($post)) {
+        } else {
             // Block posts previously fell through to core, which drops the
             // dynamic block entirely (empty excerpt) - or, when the comment
             // delimiters are malformed (an unescaped --> inside the attribute
@@ -473,10 +477,33 @@ class Plugin
             $rendered = $cached ?? $this->converter->toHtml($post->post_content, 'post', null, $safe, includes: $includes);
         }
 
-        // Carve already produced block HTML; keep wpautop away from it.
-        remove_filter('the_content', 'wpautop');
+        // Carve already produced block HTML; keep wpautop away from it, and put it
+        // back for the next post the way core does after do_blocks().
+        $priority = has_filter('the_content', 'wpautop');
+        if (is_int($priority) && doing_filter('the_content')) {
+            remove_filter('the_content', 'wpautop', $priority);
+            add_filter('the_content', '_restore_wpautop_hook', $priority + 1);
+        }
+        if (!Settings::get('smart_typography')) {
+            add_filter('no_texturize_tags', [$this, 'excludeDivFromTexturizeOnce']);
+        }
 
         return $this->wrap($rendered) . $pageLinks;
+    }
+
+    /**
+     * Keeps wptexturize out of the rendered post's wrapper, for its next run only.
+     *
+     * @param array<string> $tags
+     *
+     * @return array<string>
+     */
+    public function excludeDivFromTexturizeOnce(array $tags): array
+    {
+        remove_filter('no_texturize_tags', [$this, 'excludeDivFromTexturizeOnce']);
+        $tags[] = 'div';
+
+        return $tags;
     }
 
     /**
