@@ -105,6 +105,21 @@ The focused Admonition, Code Group, and Table with Spans blocks also highlight
 their Carve source while showing a rendered preview below it. Their source
 fields use the same Enter, Tab, and Shift+Tab list behavior as the main block.
 
+## Ids and links
+
+A page can hold several Carve parts: blocks, slides, shortcodes, or whole posts
+in a list. Each is rendered on its own, so ids that Carve generates for
+footnotes, tabs, code groups, admonition titles and citations start with the
+post id and a short hash of the source, for example `p42-a3f9c1d2-fn1`. They
+change when the source changes, so do not link to a single footnote from
+outside.
+
+Heading ids and ids you write yourself (`{#setup}`) have no prefix, and links to
+them keep working. Give headings with the same text in two blocks different ids
+if you link to them. In comments every id gets a prefix, such as
+`comment-7-Setup`, because a comment must not take over an id of the page. A
+`#` link in a comment therefore only reaches targets in the same comment.
+
 ## Before you deactivate
 
 Each Carve block stores its source in the `carve` attribute and rendered HTML

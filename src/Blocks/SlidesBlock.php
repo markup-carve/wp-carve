@@ -9,6 +9,7 @@ if (!defined('ABSPATH')) {
 }
 
 use WpCarve\Converter;
+use WpCarve\PartIds;
 use WpCarve\Plugin;
 use function __;
 use function esc_attr;
@@ -41,6 +42,14 @@ class SlidesBlock
      */
     public function render(array $attributes): string
     {
+        return PartIds::within(fn (): string => $this->deck($attributes));
+    }
+
+    /**
+     * @param array<string, mixed> $attributes
+     */
+    private function deck(array $attributes): string
+    {
         $carve = (string)($attributes['carve'] ?? '');
         if (trim($carve) === '') {
             return '';
@@ -63,7 +72,7 @@ class SlidesBlock
         foreach ($slides as $index => $slide) {
             // Escape each slide's rendered markup at the block render callback, so
             // only allowlisted tags/attributes reach output.
-            $html = Converter::sanitizeHtml($this->converter->toStoredHtml($slide, 'post', null, $safe));
+            $html = Converter::sanitizeHtml($this->converter->toStoredHtml($slide, 'post', null, $safe, idPrefix: PartIds::forPart((int)get_the_ID(), $slide)));
             $sections[] = sprintf(
                 '<section class="wpcarve-slide%s" data-slide="%d" aria-label="%s">%s</section>',
                 $index === 0 ? ' is-active' : '',
