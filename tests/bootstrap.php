@@ -744,9 +744,15 @@ if (!function_exists('get_comment_meta')) {
 }
 
 if (!function_exists('update_comment_meta')) {
-    function update_comment_meta(int $id, string $key, mixed $value): void
+    function update_comment_meta(int $id, string $key, mixed $value): bool
     {
+        $check = apply_filters('update_comment_metadata', null, $id, $key, $value, '');
+        if ($check !== null) {
+            return (bool)$check;
+        }
         $GLOBALS['_wpcarve_budget_meta'][$id][$key] = $value;
+
+        return true;
     }
 }
 

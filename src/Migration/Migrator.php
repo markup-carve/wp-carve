@@ -46,6 +46,10 @@ class Migrator
             return ['post_id' => $postId, 'source' => 'none', 'can_auto_migrate' => false, 'reason' => 'Post not found.'];
         }
 
+        if (get_post_meta($postId, '_wpcarve_enabled', true)) {
+            return ['post_id' => $postId, 'source' => 'carve', 'can_auto_migrate' => false, 'reason' => 'Already a Carve Document.'];
+        }
+
         $content = (string)$post->post_content;
         if (trim($content) === '') {
             return ['post_id' => $postId, 'source' => 'none', 'can_auto_migrate' => false, 'reason' => 'Empty content.'];
@@ -85,12 +89,13 @@ class Migrator
 
     /**
      * Convert and flag the post. Returns the new Carve length, or null when the
-     * post cannot be auto-migrated (unless $force).
+     * post cannot be auto-migrated (unless $force), already is Carve, or was not saved.
      */
     public function migrate(int $postId, bool $force = false): ?int
     {
         $analysis = $this->analyses[$postId] ?? $this->analyze($postId);
-        if (!$analysis['can_auto_migrate'] && !$force) {
+        // Carve source read as Markdown or HTML loses its markup, so force does not apply.
+        if ($analysis['source'] === 'carve' || (!$analysis['can_auto_migrate'] && !$force)) {
             $this->forgetAnalysis($postId);
 
             return null;
@@ -114,8 +119,18 @@ class Migrator
 
         // wp_update_post unslashes its input; slash so Carve backslash escapes
         // (e.g. \* or math \(...\)) survive instead of being stripped.
-        wp_update_post(['ID' => $postId, 'post_content' => wp_slash($carve)]);
-        update_post_meta($postId, '_wpcarve_enabled', 1);
+        // The flag goes in with the save: it is set only when that succeeds, and
+        // the save hooks already see a Carve Document.
+        $saved = wp_update_post([
+            'ID' => $postId,
+            'post_content' => wp_slash($carve),
+            'meta_input' => ['_wpcarve_enabled' => 1],
+        ]);
+        if (!$saved) {
+            $this->forgetAnalysis($postId);
+
+            return null;
+        }
         $report = $result['report'];
         if (in_array($analysis['source'], ['blocks', 'shortcodes'], true)) {
             $report['diagnostics'][] = [

@@ -36,7 +36,8 @@ comments keep the date check. A post that changes while the command runs is
 left alone and reported as failed.
 
 Before the first post write, the command saves its original content in
-`_wpcarve_pre02_content`. Each write goes through `wp_update_post`, so it adds a
+`_wpcarve_pre02_content`. If that copy cannot be saved, the post is left alone
+and reported as failed. Each write goes through `wp_update_post`, so it adds a
 revision and updates the post's modified date. The save skips kses, since
 only Carve source changes, and keeps the post's include trust as it was.
 For comments, it saves the original source in `_wpcarve_raw_pre02`. A `mismatch`
@@ -89,6 +90,7 @@ auto-migrated:
 | `source` | Auto-migrate? | Reason |
 | --- | --- | --- |
 | `none` | no | Missing or empty content. |
+| `carve` | no | Already a Carve Document. `--force` does not convert it either. |
 | `blocks` | no | Uses the block editor; convert manually (or `--force`). |
 | `shortcodes` | no | Contains non-Carve shortcodes; convert manually (or `--force`). |
 | `markdown` | yes | Markdown-looking source; converted with the Carve 0.2 Markdown (GFM) importer. |

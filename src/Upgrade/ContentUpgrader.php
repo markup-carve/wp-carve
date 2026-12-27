@@ -287,8 +287,10 @@ final class ContentUpgrader
                 continue;
             }
             if ($kind === 'comment') {
-                if (!metadata_exists('comment', $id, '_wpcarve_raw_pre02')) {
-                    update_comment_meta($id, '_wpcarve_raw_pre02', wp_slash($result->original));
+                if (!metadata_exists('comment', $id, '_wpcarve_raw_pre02') && !update_comment_meta($id, '_wpcarve_raw_pre02', wp_slash($result->original))) {
+                    $rows[$key]['error'] = 'the original source could not be backed up';
+
+                    continue;
                 }
                 $saved = update_comment_meta($id, '_wpcarve_raw', wp_slash($result->output)) !== false;
                 if ($saved) {
@@ -348,8 +350,10 @@ final class ContentUpgrader
                     }
                 }
             }
-            if (!metadata_exists('post', $id, '_wpcarve_pre02_content')) {
-                update_post_meta($id, '_wpcarve_pre02_content', wp_slash($posts[$id]));
+            if (!metadata_exists('post', $id, '_wpcarve_pre02_content') && !update_post_meta($id, '_wpcarve_pre02_content', wp_slash($posts[$id]))) {
+                $errors[$id] = 'the original content could not be backed up';
+
+                continue;
             }
             // Only Carve source changes, and the rest of the post passed kses when it was
             // saved. WP-CLI has no user, so kses would filter all of it again.
