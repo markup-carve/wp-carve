@@ -23,7 +23,7 @@ use MarkupCarve\Carve\Ast\NodeWalker;
  */
 final class GeneratedIds
 {
-    public readonly string $token;
+    private string $token;
 
     /**
      * Heading and authored ids.
@@ -35,6 +35,11 @@ final class GeneratedIds
     public function __construct(private string $prefix)
     {
         $this->token = 'wpcarve-' . bin2hex(random_bytes(16)) . '-';
+    }
+
+    public function token(): string
+    {
+        return $this->token;
     }
 
     /**
@@ -59,7 +64,7 @@ final class GeneratedIds
         $html = (string)preg_replace('/(<input\b[^<>]* name=")' . $this->token . '/', '${1}' . $this->prefix, $html);
 
         preg_match_all('/ id="' . $this->token . '([^"]*)"/', $html, $ids);
-        $rendered = array_flip(array_map(self::decode(...), $ids[1]));
+        $rendered = array_flip(array_map(static fn (string $id): string => self::decode($id), $ids[1]));
         $generated = array_diff_key($rendered, $this->kept);
         $mapped = fn (string $value, string $id): string => (isset($generated[$id]) ? $this->prefix : '') . $value;
 

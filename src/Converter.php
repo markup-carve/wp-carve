@@ -176,7 +176,7 @@ class Converter
             $options['idPrefix'] = $idPrefix;
         } elseif ($idPrefix !== '' && $context !== 'editor') {
             $generatedIds = new GeneratedIds($idPrefix);
-            $options['idPrefix'] = $generatedIds->token;
+            $options['idPrefix'] = $generatedIds->token();
         }
         if ($bibliography !== null && $context !== 'editor' && $context !== 'comment') {
             $citations = Citations::bundle(CitationMode::from($citationMode === '' ? 'numbered' : $citationMode), $bibliography);
