@@ -24,6 +24,9 @@ final class DeactivationConverter
         if (!$post instanceof WP_Post || !has_blocks($post->post_content)) {
             return ['blocks' => 0, 'archives' => []];
         }
+        if (get_post_meta($postId, '_wpcarve_enabled', true)) {
+            return ['blocks' => 0, 'archives' => []];
+        }
         $blocks = parse_blocks($post->post_content);
         $sources = [];
         $previous = $GLOBALS['post'] ?? null;

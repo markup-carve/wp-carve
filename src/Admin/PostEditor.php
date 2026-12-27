@@ -9,6 +9,7 @@ if (!defined('ABSPATH')) {
 }
 
 use WP_Post;
+use WpCarve\Blocks\FallbackContent;
 use WpCarve\Converter;
 use WpCarve\Includes\IncludePolicy;
 use WpCarve\InlineToggle;
@@ -280,24 +281,38 @@ class PostEditor
         }
 
         $post = get_post($id);
-        if ($post) {
-            // serialize_block() escapes the JSON attributes (-->, <, & ...) so a
-            // literal comment terminator in the source can't break the block.
-            $block = serialize_block([
-                'blockName' => 'carve/markup',
-                'attrs' => ['carve' => (string)$post->post_content],
-                'innerBlocks' => [],
-                'innerHTML' => '',
-                'innerContent' => [],
-            ]);
-            // wp_update_post unslashes its input, so slash the block markup to
-            // keep the JSON escapes (e.g. \n in the carve attribute) intact.
-            wp_update_post(['ID' => $id, 'post_content' => wp_slash($block)]);
-            delete_post_meta($id, '_wpcarve_enabled');
+        if ($post && !$this->moveToBlock($post)) {
+            wp_die(esc_html__('Could not update the post.', 'carve-markup'));
         }
 
         wp_safe_redirect(admin_url('post.php?post=' . $id . '&action=edit'));
         exit;
+    }
+
+    /**
+     * @return bool False when the post was not saved; it then keeps its mode.
+     */
+    public function moveToBlock(WP_Post $post): bool
+    {
+        // serialize_block() escapes the JSON attributes (-->, <, & ...) so a
+        // literal comment terminator in the source can't break the block.
+        $block = serialize_block([
+            'blockName' => 'carve/markup',
+            'attrs' => ['carve' => (string)$post->post_content],
+            'innerBlocks' => [],
+            'innerHTML' => '',
+            'innerContent' => [],
+        ]);
+        // wp_update_post unslashes its input, so slash the block markup to
+        // keep the JSON escapes (e.g. \n in the carve attribute) intact.
+        if (!wp_update_post(['ID' => $post->ID, 'post_content' => wp_slash($block)])) {
+            return false;
+        }
+        delete_post_meta($post->ID, '_wpcarve_enabled');
+        // The save above still saw a Carve Document and wrote no fallback HTML.
+        (new FallbackContent())->refreshPost($post->ID);
+
+        return true;
     }
 
     /**
@@ -319,14 +334,30 @@ class PostEditor
             wp_die(esc_html__('This post must contain exactly one Carve block before it can become a Carve Document.', 'carve-markup'));
         }
 
-        wp_update_post(['ID' => $id, 'post_content' => wp_slash($source)]);
-        update_post_meta($id, '_wpcarve_enabled', 1);
-        foreach (['_wpcarve_html', '_wpcarve_html_version', '_wpcarve_html_safe'] as $key) {
-            delete_post_meta($id, $key);
+        if (!$this->moveToDocument($id, $source)) {
+            wp_die(esc_html__('Could not update the post.', 'carve-markup'));
         }
 
         wp_safe_redirect(admin_url('post.php?post=' . $id . '&action=edit'));
         exit;
+    }
+
+    /**
+     * @return bool False when the post was not saved; it then keeps its mode.
+     */
+    public function moveToDocument(int $id, string $source): bool
+    {
+        // Before the save, which writes a fresh render cache.
+        foreach (['_wpcarve_html', '_wpcarve_html_version', '_wpcarve_html_safe'] as $key) {
+            delete_post_meta($id, $key);
+        }
+
+        return (bool)wp_update_post([
+            'ID' => $id,
+            'post_content' => wp_slash($source),
+            // Set with the update, so the save hooks already see a Carve Document.
+            'meta_input' => ['_wpcarve_enabled' => 1],
+        ]);
     }
 
     public function singleCarveBlockSource(WP_Post $post): ?string
