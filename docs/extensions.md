@@ -16,7 +16,7 @@ the [`wpcarve_extensions`](hooks.md#wpcarve_extensions) filter; the 0.1
 | SVG image fence (```` ```img ````) | carve-php standard `Extension\ImgFence` | `extension_img_fence` |
 | Semantic spans (`[Ctrl]{kbd}`, `[HTML]{abbr="..."}`) | `Extension\SemanticSpan` | `extension_semantic_span` |
 | Heading numbers | `Navigation::headingNumbers()` | `heading_numbers` |
-| Citations (`:cite[key]` with a CSL-JSON bibliography) | `Extension\Citations` | block panel |
+| Citations (`:cite[key]`, with a CSL-JSON bibliography in a Carve block) | `Extension\Citations` | always on in posts, bibliography in the block panel |
 | Torchlight highlighting | `codeBlockRenderer` option | `torchlight_enabled` |
 | Tab normalization | `Transforms::tabNormalize()` | `normalize_tabs`, `tab_width` |
 | Smart-quote locale | `SmartQuotes::bundle()` | `smart_quotes_locale` |

@@ -459,7 +459,7 @@ class Plugin
         // feed markup on the page.
         if (function_exists('is_feed') && is_feed()) {
             // A feed item carries the whole post; it has no page links.
-            $rendered = $this->converter->toStoredHtml(Pagination::withoutMarkers($postSource), 'feed', null, $safe, includes: $includes);
+            $rendered = $this->converter->toStoredHtml(Pagination::withoutMarkers($postSource), 'feed', null, $safe, [], includes: $includes);
         } elseif (str_contains($postSource, Pagination::MARKER) || ($splitBreaks && str_contains($postSource, 'page-break'))) {
             // The cache holds the raw whole post. A lone leading marker leaves
             // WordPress with one page, so no page source, but still a marker.
@@ -470,11 +470,11 @@ class Plugin
                     $source = $parts[0];
                 }
             }
-            $rendered = $this->converter->toStoredHtml($source, 'post', null, $safe, includes: $includes);
+            $rendered = $this->converter->toStoredHtml($source, 'post', null, $safe, [], includes: $includes);
             $pageLinks = $pageSource !== null ? Pagination::pageLinksIn($content) : '';
         } else {
             $cached = RenderCache::read($post->ID, $safe);
-            $rendered = $cached ?? $this->converter->toStoredHtml($post->post_content, 'post', null, $safe, includes: $includes);
+            $rendered = $cached ?? $this->converter->toStoredHtml($post->post_content, 'post', null, $safe, [], includes: $includes);
         }
 
         // Carve already produced block HTML; keep wpautop away from it, and put it

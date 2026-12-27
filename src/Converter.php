@@ -24,6 +24,9 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Extension\CitationMode;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\DocumentTransform;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\ExtensionProvider;
+use MarkupCarve\Carve\Extension\Name;
 use MarkupCarve\Carve\Extension\Navigation;
 use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Extension\Standard;
@@ -125,6 +128,7 @@ class Converter
      * @param string|null $profileOverride
      * @param bool|null $safe Kept for callers; 0.2 sanitization does not depend on it.
      * @param array<int, mixed>|null $bibliography External CSL-JSON entries for citations.
+     *   An empty list resolves citations against the document alone; null leaves them as text.
      * @param string $citationMode
      * @param \WpCarve\Includes\IncludeReport|null $includes Expands include directives
      *   against the configured root and records the outcome. Pass one only once
@@ -166,8 +170,11 @@ class Converter
         $citationTransforms = [];
         if ($bibliography !== null && $context !== 'editor' && $context !== 'comment') {
             $citations = Citations::bundle(CitationMode::from($citationMode === '' ? 'numbered' : $citationMode), $bibliography);
-            $options['extensions'][] = $citations;
-            $citationTransforms = $citations->transforms();
+            // The engine refuses a second claim, so a citation extension from the filter wins.
+            if (array_intersect(self::claims([$citations]), self::claims($options['extensions'])) === []) {
+                $options['extensions'][] = $citations;
+                $citationTransforms = $citations->transforms();
+            }
         }
 
         try {
@@ -425,6 +432,33 @@ class Converter
         }
 
         return $transforms;
+    }
+
+    /**
+     * The names and the syntax that extension registrations claim.
+     *
+     * @param array<mixed> $extensions
+     *
+     * @return array<string>
+     */
+    private static function claims(array $extensions): array
+    {
+        $claims = [];
+        foreach ($extensions as $extension) {
+            $extension = $extension === Name::Citations ? Citations::bundle() : $extension;
+            $definitions = $extension instanceof ExtensionProvider ? $extension->definitions() : [$extension];
+            foreach ($definitions as $definition) {
+                if (!$definition instanceof ExtensionDefinition) {
+                    continue;
+                }
+                $claims[] = $definition->name;
+                if ($definition->matcher !== null) {
+                    $claims[] = $definition->matcher->form->value . ':' . $definition->matcher->name;
+                }
+            }
+        }
+
+        return $claims;
     }
 
     /**

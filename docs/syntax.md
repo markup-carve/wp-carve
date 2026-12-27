@@ -121,7 +121,7 @@ $focusMe();              // [tl! focus]
 | `:: term`<br>`:  definition` (two spaces) | definition list; the term is one line |
 | `::: list-table` + nested list | table built from the nested list (`extension_list_table`) |
 | `---yaml` … `---` (top of doc) | frontmatter -> meta/SEO |
-| `:cite[key]` | citation, resolved against the block's CSL-JSON bibliography |
+| `:cite[key]` | citation, resolved against the entries of the `::: references` block and, in a Carve block, its CSL-JSON bibliography |
 | `---` on the first line, no closer | frontmatter to the end of the post (write `***` for a break) |
 
 Extensions like table of contents, heading permalinks, smart quotes, Mermaid and

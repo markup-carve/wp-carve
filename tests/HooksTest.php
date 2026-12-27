@@ -5,14 +5,19 @@ declare(strict_types=1);
 namespace WpCarve\Test;
 
 use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Extension\CitationMode;
+use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClosureTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\FenceExtension;
 use MarkupCarve\Carve\Extension\Matcher;
+use MarkupCarve\Carve\Extension\Name;
 use MarkupCarve\Carve\Extension\Output\Raw;
 use MarkupCarve\Carve\Extension\RenderHost;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use WpCarve\Converter;
@@ -73,6 +78,28 @@ class HooksTest extends TestCase
         }, 10, 2);
 
         $this->assertStringContainsString('shouted', (new Converter([]))->toHtml($source));
+    }
+
+    #[DataProvider('citationExtensions')]
+    public function testACitationExtensionFromTheFilterReplacesTheOneOfThePlugin(callable $extension, string $expected): void
+    {
+        add_filter('wpcarve_extensions', static fn (array $extensions): array => [...$extensions, $extension()]);
+        $source = "See :cite[doe].\n\n::: references\n:: doe\n:  Jane Doe.\n:::\n";
+
+        $this->assertStringContainsString($expected, (new Converter([]))->toHtml($source, bibliography: []));
+    }
+
+    /**
+     * @return iterable<string, array{callable, string}>
+     */
+    public static function citationExtensions(): iterable
+    {
+        yield 'bundle' => [static fn () => Citations::bundle(CitationMode::Numbered, []), '>1</a>]'];
+        yield 'engine name' => [static fn () => Name::Citations, '>1</a>]'];
+        yield 'own extension for the syntax' => [
+            static fn () => new ExtensionDefinition('acme.cite', '1', matcher: new Matcher(InlineExtensionForm::Inline, 'cite')),
+            'doe',
+        ];
     }
 
     public function testExtensionsFilterReceivesTheContextItDocuments(): void

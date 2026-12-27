@@ -82,7 +82,7 @@ class RenderCache
         $safe = Plugin::safeForAuthor((int)$post->post_author);
         $includes = IncludePolicy::reportForPost($post);
         try {
-            $html = $this->converter->toHtml($post->post_content, 'post', null, $safe, includes: $includes);
+            $html = $this->converter->toHtml($post->post_content, 'post', null, $safe, [], includes: $includes);
         } catch (LengthException) {
             // Over the profile's length limit: the post is saved, there is just nothing to cache.
             delete_post_meta($postId, self::META_KEY);
