@@ -51,6 +51,24 @@ class CommentPreviewMentionsTest extends TestCase
         $this->assertStringContainsString('#topic', $html);
     }
 
+    public function testThePreviewKeepsTheAuthoredSource(): void
+    {
+        (new RenderController(new Converter([])))->routes();
+        $carve = $GLOBALS['_wpcarve_test_routes']['carve/v1/preview-comment']['args']['carve'];
+        $this->assertArrayNotHasKey('sanitize_callback', $carve);
+
+        $this->assertStringContainsString('&lt;em&gt;Hello&lt;/em&gt;', $this->previewAnonymously([], "```html\n<em>Hello</em>\n```"));
+        $this->assertStringContainsString('/a%20b', $this->previewAnonymously([], '[tea](https://example.test/a%20b)'));
+    }
+
+    public function testALongPreviewIsCutBetweenCharacters(): void
+    {
+        $html = $this->previewAnonymously([], str_repeat('a', 19999) . '😃');
+
+        $this->assertStringNotContainsString("\u{FFFD}", $html);
+        $this->assertStringContainsString('aaa</p>', $html);
+    }
+
     public function testThePublicPreviewStillMarksUpMentionsWhenOn(): void
     {
         $html = $this->previewAnonymously(['mentions_enabled' => true], 'Hello @alice and #topic here.');

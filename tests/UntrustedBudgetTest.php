@@ -46,6 +46,14 @@ class UntrustedBudgetTest extends TestCase
         $this->assertSame('', \get_comment_meta(19, '_wpcarve_budget', true));
     }
 
+    public function testTheStoredSourceKeepsItsBackslashes(): void
+    {
+        $data = $this->plugin()->storeRawComment(['comment_content' => wp_slash('\\*plain\\*')]);
+
+        // add_metadata() unslashes once.
+        $this->assertSame('\\*plain\\*', wp_unslash($data['comment_meta']['_wpcarve_raw']));
+    }
+
     public function testDefaultsArePresent(): void
     {
         $this->assertSame(65536, Settings::defaults()['untrusted_max_bytes']);

@@ -64,11 +64,9 @@ class RenderController
             'callback' => [$this, 'previewComment'],
             'permission_callback' => '__return_true',
             'args' => [
-                'carve' => [
-                    'type' => 'string',
-                    'required' => true,
-                    'sanitize_callback' => 'sanitize_textarea_field',
-                ],
+                // Not sanitized as text: that drops tags from code samples and
+                // escapes from URLs. The rendered HTML is what gets sanitized.
+                'carve' => ['type' => 'string', 'required' => true],
             ],
         ]);
     }
@@ -101,7 +99,11 @@ class RenderController
         // Same ballpark as WordPress' own 65k comment length limit, but small
         // enough that anonymous preview calls stay cheap.
         if (strlen($carve) > 20000) {
-            $carve = substr($carve, 0, 20000);
+            $end = 20000;
+            while ($end > 0 && (ord($carve[$end]) & 0xC0) === 0x80) {
+                $end--;
+            }
+            $carve = substr($carve, 0, $end);
         }
 
         return new WP_REST_Response([

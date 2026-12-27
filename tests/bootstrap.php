@@ -653,6 +653,15 @@ if (!function_exists('wp_unslash')) {
     }
 }
 
+if (!function_exists('register_rest_route')) {
+    function register_rest_route(string $namespace, string $route, array $args = []): bool
+    {
+        $GLOBALS['_wpcarve_test_routes'][$namespace . $route] = $args;
+
+        return true;
+    }
+}
+
 if (!function_exists('get_transient')) {
     function get_transient(string $key): mixed
     {
