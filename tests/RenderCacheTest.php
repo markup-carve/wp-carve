@@ -7,6 +7,7 @@ namespace WpCarve\Test;
 use Composer\InstalledVersions;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
+use WpCarve\Converter;
 use WpCarve\Meta\RenderCache;
 use WpCarve\Settings;
 
@@ -86,6 +87,19 @@ class RenderCacheTest extends TestCase
         update_post_meta($postId, '_wpcarve_html_safe', '1');
 
         $this->assertSame('<p>cached</p>', RenderCache::read($postId, true));
+    }
+
+    public function testASaveOverTheProfileLimitDropsTheCache(): void
+    {
+        $settings = ['post_profile' => 'minimal'];
+        $this->setSettings($settings);
+        wpcarve_test_set_post(43, ['post_content' => str_repeat('a', 10001)]);
+        update_post_meta(43, '_wpcarve_enabled', 1);
+        update_post_meta(43, '_wpcarve_html', '<p>old</p>');
+
+        (new RenderCache(new Converter($settings)))->onSave(43, get_post(43));
+
+        $this->assertSame('', get_post_meta(43, '_wpcarve_html', true));
     }
 
     public function testReadInvalidatesWhenARenderSettingChanged(): void

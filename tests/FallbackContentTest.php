@@ -127,6 +127,12 @@ namespace WpCarve\Test {
             self::assertSame($open . ' /-->', FallbackContent::withoutFallback($raw));
         }
 
+        public function testTheEditorDropsFallbackHtmlThatHoldsBlockComments(): void
+        {
+            $raw = '<!-- wp:carve/markup {"carve":"A"} --><!-- wp:paragraph --><p>Hi</p><!-- /wp:paragraph --><!-- wp:spacer /--><!-- /wp:carve/markup --><!-- wp:more /-->';
+            self::assertSame('<!-- wp:carve/markup {"carve":"A"} /--><!-- wp:more /-->', FallbackContent::withoutFallback($raw));
+        }
+
         public function testAnUnclosedBlockIsLeftAlone(): void
         {
             $raw = '<!-- wp:carve/markup {"carve":"A"} --><!-- wp:carve/markup {"carve":"B"} --><p>B</p><!-- /wp:carve/markup -->';

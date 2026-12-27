@@ -9,6 +9,7 @@ if (!defined('ABSPATH')) {
 }
 
 use Composer\InstalledVersions;
+use LengthException;
 use WP_Post;
 use WpCarve\Converter;
 use WpCarve\Includes\IncludePolicy;
@@ -83,7 +84,14 @@ class RenderCache
         // safeForAuthor gate on the cache-hit path).
         $safe = Plugin::safeForAuthor((int)$post->post_author);
         $includes = IncludePolicy::reportForPost($post);
-        $html = $this->converter->toHtml($post->post_content, 'post', null, $safe, includes: $includes);
+        try {
+            $html = $this->converter->toHtml($post->post_content, 'post', null, $safe, includes: $includes);
+        } catch (LengthException) {
+            // Over the profile's length limit: the post is saved, there is just nothing to cache.
+            delete_post_meta($postId, self::META_KEY);
+
+            return;
+        }
         // update_post_meta() expects slashed input and unslashes once when
         // storing; without wp_slash a single backslash (e.g. the `\(` math
         // delimiters carve-php emits) would be eaten. wp_slash protects them.

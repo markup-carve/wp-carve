@@ -347,20 +347,17 @@ class PostEditor
      */
     public function moveToDocument(int $id, string $source): bool
     {
-        $saved = wp_update_post([
+        // Before the save, which writes a fresh render cache.
+        foreach (['_wpcarve_html', '_wpcarve_html_version', '_wpcarve_html_safe'] as $key) {
+            delete_post_meta($id, $key);
+        }
+
+        return (bool)wp_update_post([
             'ID' => $id,
             'post_content' => wp_slash($source),
             // Set with the update, so the save hooks already see a Carve Document.
             'meta_input' => ['_wpcarve_enabled' => 1],
         ]);
-        if (!$saved) {
-            return false;
-        }
-        foreach (['_wpcarve_html', '_wpcarve_html_version', '_wpcarve_html_safe'] as $key) {
-            delete_post_meta($id, $key);
-        }
-
-        return true;
     }
 
     public function singleCarveBlockSource(WP_Post $post): ?string

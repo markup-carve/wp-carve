@@ -72,22 +72,35 @@ final class FallbackContent
         if (!preg_match_all(self::DELIMITER, $content, $tokens, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
             return $content;
         }
+        // Pairs delimiters, since raw HTML in the rendered output can hold block comments too.
+        $open = [];
+        $ends = [];
+        foreach ($tokens as $i => $token) {
+            if ($token['closer'][0] === '') {
+                if (($token['void'][0] ?? '') === '') {
+                    $open[] = $i;
+                }
+
+                continue;
+            }
+            $start = array_pop($open);
+            if ($start !== null && $tokens[$start]['name'][0] === $token['name'][0]) {
+                $ends[$start] = $token[0][1] + strlen($token[0][0]);
+            }
+        }
+        ksort($ends);
         $out = '';
         $offset = 0;
-        foreach ($tokens as $i => $token) {
-            $close = $tokens[$i + 1] ?? null;
+        foreach ($ends as $start => $end) {
+            $token = $tokens[$start];
             $name = $token['name'][0];
-            // The rendered HTML holds no block comments, so the closer is the next delimiter.
-            if (
-                !str_starts_with($name, 'carve/') || $token['closer'][0] !== '' || ($token['void'][0] ?? '') !== ''
-                || $close === null || $close['closer'][0] === '' || $close['name'][0] !== $name
-            ) {
+            if ($token[0][1] < $offset || !str_starts_with($name, 'carve/')) {
                 continue;
             }
             $attrs = rtrim($token['attrs'][0] ?? '');
             $out .= substr($content, $offset, $token[0][1] - $offset)
                 . '<!-- wp:' . $name . ($attrs === '' ? '' : ' ' . $attrs) . ' /-->';
-            $offset = $close[0][1] + strlen($close[0][0]);
+            $offset = $end;
         }
 
         return $out . substr($content, $offset);
