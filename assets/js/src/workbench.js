@@ -10,7 +10,7 @@ const INLINE_TEXT = {
 	autolink: ( node ) => node.text ?? node.href,
 	abbreviation: ( node ) => node.key,
 	inline_footnote: () => '',
-	comment: ( node ) => node.form === 'braced' ? '' : node.value,
+	comment: () => '',
 	raw_inline: () => '',
 };
 
@@ -121,7 +121,7 @@ export function analyzeDocument( source, engine, bibliographyJson = '' ) {
 }
 
 function nodeText( node ) {
-	return textOf( node ).slice( 0, 80 );
+	return ( node.value ?? textOf( node ) ).slice( 0, 80 );
 }
 
 /**
