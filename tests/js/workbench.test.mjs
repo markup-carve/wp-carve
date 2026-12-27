@@ -16,10 +16,36 @@ test('builds an outline with source locations', () => {
 })
 
 test('reports citations missing from both document and CSL bibliography', () => {
-	const result = analyzeDocument('See [@known] and [@missing].', engine, '[{"id":"known","title":"A"}]')
+	const result = analyzeDocument('See :cite[known; missing].', engine, '[{"id":"known","title":"A"}]')
 	assert.deepEqual(result.diagnostics.filter((d) => d.rule === 'unresolved-citation').map((d) => d.message), [
 		'Citation “missing” has no in-document or CSL-JSON entry.',
 	])
+})
+
+test('resolves citations defined in the references block and ignores code samples', () => {
+	const source = 'See :cite[paper; other].\n\n```\n:cite[x]\n```\n\nHello [@name].\n\n::: references\n:: paper\n:  Paper\n:: other\n:  Other\n:::\n'
+	const result = analyzeDocument(source, engine)
+	assert.deepEqual(result.citations, ['paper', 'other'])
+	assert.deepEqual(result.diagnostics.filter((d) => d.rule === 'unresolved-citation'), [])
+})
+
+test('citation keys follow the renderer', () => {
+	const unresolved = (source) => analyzeDocument(source, engine).diagnostics
+		.filter((d) => d.rule === 'unresolved-citation').map((d) => d.message.match(/“(.*)”/)[1])
+	assert.deepEqual(unresolved(':cite[a]\n\n::: bibliography\n:: a\n:  A\n:::\n'), [])
+	assert.deepEqual(unresolved(':cite[a; b]\n\n::: references\n:: a\n:: b\n:  Both\n:::\n'), [])
+	assert.deepEqual(unresolved(':cite[a]\n\n::: references\n:: a\n:::\n'), ['a'])
+	for (const typed of ['„q“', '«\u00a0q\u00a0»', '「q」']) {
+		assert.deepEqual(unresolved(`:cite[${typed}]\n\n::: references\n:: "q"\n:  Q\n:::\n`), [], typed)
+	}
+	assert.deepEqual(unresolved(':cite[Smith(2020)]\n'), ['Smith(2020)'])
+	assert.deepEqual(unresolved(':cite[a--b]\n'), ['a–b'])
+	assert.deepEqual(unresolved(':cite[a]\n\n::: references\n:: a #b @c\n:  A\n:::\n'), ['a'])
+	for (const silent of ['^[#tag]', ':index[#tag]', '{% note %}', '%% note']) {
+		assert.deepEqual(unresolved(`:cite[a]\n\n::: references\n:: a ${silent}\n:  A\n:::\n`), [], silent)
+	}
+	assert.deepEqual(unresolved(':cite[a]\n\n::: references\n:: ![a](i.png) <https://example.com>\n:  A\n:::\n'), ['a'])
+	assert.deepEqual(unresolved('::: references\n:: a\n:  See :cite[z]\n:::\n'), [])
 })
 
 test('validates CSL entry ids and detects duplicates', () => {
@@ -51,6 +77,11 @@ test('maps 0.2 lint diagnostics to lines and columns', () => {
 	assert.equal(duplicate.line, 6)
 	// The range covers the id itself, after `{`.
 	assert.equal(duplicate.column, 2)
+})
+
+test('columns count characters after non-ASCII text on earlier lines', () => {
+	const findings = lintCarve('🌳 Größe\n\n🌳 <b>x</b>\n').filter((d) => d.rule === 'bare-html-tag')
+	assert.deepEqual(findings.map((d) => [d.line, d.column])[0], [3, 4])
 })
 
 test('nextpage gets a hint outside a code fence', () => {

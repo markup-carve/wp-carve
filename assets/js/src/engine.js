@@ -57,28 +57,40 @@ export function carveToHtml(source, settings) {
   return render(String(source ?? ''), options)
 }
 
-function position(source, byte) {
-  const before = source.slice(0, stringOffsetOfByte(source, byte))
-  const lines = before.split('\n')
-  return { line: lines.length, column: lines[lines.length - 1].length + 1 }
+// Resolves byte offsets to lines from one index: a long document can have
+// thousands of findings, so each one must not start at the top again.
+function lineIndex(source) {
+  const lines = source.split('\n')
+  const encoder = new TextEncoder()
+  const starts = []
+  let bytes = 0
+  for (const line of lines) {
+    starts.push(bytes)
+    bytes += encoder.encode(line).length + 1
+  }
+  return (byte) => {
+    let low = 0
+    let high = starts.length - 1
+    while (low < high) {
+      const middle = (low + high + 1) >> 1
+      if (starts[middle] <= byte) low = middle
+      else high = middle - 1
+    }
+    return { line: low + 1, column: stringOffsetOfByte(lines[low], byte - starts[low]) + 1, text: lines[low] }
+  }
 }
 
 // `rules` is the site's `lint_rules` setting as `{ id: 'on' | 'off' }`.
 export function lintCarve(source, rules) {
   source = String(source ?? '')
   const options = rules && typeof rules === 'object' && Object.keys(rules).length ? { rules } : undefined
-  const findings = lint(source, options).filter((d) => {
-    if (d.code !== 'html-comment-renders-as-text' || !d.range) return true
-    const start = stringOffsetOfByte(source, d.range.startOffset)
-    const lineStart = source.lastIndexOf('\n', start - 1) + 1
-    const lineEnd = source.indexOf('\n', start)
-    return source.slice(lineStart, lineEnd < 0 ? undefined : lineEnd) !== '<!--nextpage-->'
-  }).map((d) => ({
-    ...(d.range && !d.file ? position(source, d.range.startOffset) : { line: 1, column: 1 }),
-    rule: d.code,
-    message: d.message,
-    severity: d.severity,
-  }))
+  const locate = lineIndex(source)
+  const findings = []
+  for (const d of lint(source, options)) {
+    const { line, column, text } = d.range && !d.file ? locate(d.range.startOffset) : { line: 1, column: 1 }
+    if (d.code === 'html-comment-renders-as-text' && text === '<!--nextpage-->') continue
+    findings.push({ line, column, rule: d.code, message: d.message, severity: d.severity })
+  }
   if (source.includes('<!--nextpage-->')) {
     const visit = (node) => {
       if (node.type === 'paragraph' && node.pos) {

@@ -1,5 +1,23 @@
+// The engine's plain text of inline nodes, where it is not the `value` or children.
+const INLINE_TEXT = {
+	smart_punctuation: ( node ) => node.glyph,
+	mention: ( node ) => '@' + node.target,
+	tag: ( node ) => '#' + node.name,
+	image: ( node ) => node.alt ?? '',
+	non_breaking_space: () => '\u00a0',
+	soft_break: () => ' ',
+	hard_break: () => ' ',
+	autolink: ( node ) => node.text ?? node.href,
+	abbreviation: ( node ) => node.key,
+	inline_footnote: () => '',
+	comment: () => '',
+	raw_inline: () => '',
+};
+
 function textOf( node ) {
 	if ( ! node || typeof node !== 'object' ) return '';
+	if ( INLINE_TEXT[ node.type ] ) return INLINE_TEXT[ node.type ]( node );
+	if ( node.type === 'inline_extension' && node.name === 'index' ) return '';
 	if ( typeof node.value === 'string' ) return node.value;
 	return [ 'children', 'inline', 'content', 'caption', 'title' ]
 		.flatMap( ( key ) => Array.isArray( node[ key ] ) ? node[ key ] : [] )
@@ -8,7 +26,7 @@ function textOf( node ) {
 
 function walk( node, visit ) {
 	if ( ! node || typeof node !== 'object' ) return;
-	visit( node );
+	if ( visit( node ) === false ) return;
 	Object.values( node ).forEach( ( value ) => {
 		if ( Array.isArray( value ) ) value.forEach( ( child ) => walk( child, visit ) );
 		else if ( value && typeof value === 'object' && value.type ) walk( value, visit );
@@ -25,20 +43,36 @@ export function outlineFromAst( ast ) {
 	return items;
 }
 
-function citationKeys( source ) {
-	const keys = [];
-	// `:cite[key]` is the 0.2 spelling (U-411); `[@key]` the 0.1 one.
-	const patterns = [ /:cite\[\s*([A-Za-z0-9_][\w:.#$%&+?<>~\/-]*)[^\]\n]*\]/g, /\[(?:[^\]\n]*?)(?:-?@)([A-Za-z0-9_][\w:.#$%&+?<>~\/-]*)[^\]\n]*\](?!:)/g ];
-	for ( const pattern of patterns ) {
-		for ( const match of source.matchAll( pattern ) ) {
-			if ( ! keys.includes( match[ 1 ] ) ) keys.push( match[ 1 ] );
+// As the citations extension reads them: `:cite[a; b]`, and the described terms
+// of `::: references` and `::: bibliography`, in which it ignores citations.
+function citationsFromAst( ast ) {
+	const cited = new Map();
+	const defined = new Set();
+	walk( ast, ( node ) => {
+		if ( node.type === 'inline_extension' && node.name === 'cite' ) {
+			textOf( node ).split( ';' ).map( ( key ) => key.trim() ).filter( Boolean ).forEach( ( key ) => {
+				if ( ! cited.has( key ) ) cited.set( key, node.pos?.startLine || 1 );
+			} );
+		} else if ( node.type === 'directive' && [ 'references', 'bibliography' ].includes( node.kind ) ) {
+			( node.children ?? [] ).filter( ( child ) => child.type === 'definition_list' )
+				.forEach( ( list ) => {
+					let terms = [];
+					let described = false;
+					list.children.forEach( ( item ) => {
+						if ( item.type === 'definition_term' ) {
+							terms = described ? [] : terms;
+							described = false;
+							terms.push( textOf( item ).trim() );
+						} else if ( item.type === 'definition_description' ) {
+							described = true;
+							terms.forEach( ( key ) => defined.add( key ) );
+						}
+					} );
+				} );
+			return false;
 		}
-	}
-	return keys;
-}
-
-function definitionKeys( source ) {
-	return [ ...source.matchAll( /^\[@([A-Za-z0-9_][\w:.#$%&+?<>~\/-]*)\]:/gm ) ].map( ( m ) => m[ 1 ] );
+	} );
+	return { cited, defined };
 }
 
 export function bibliographyEntries( json ) {
@@ -71,19 +105,25 @@ export function analyzeDocument( source, engine, bibliographyJson = '' ) {
 	} catch ( error ) {
 		diagnostics.push( { line: 1, column: 1, rule: 'bibliography-json', message: error.message, severity: 'error' } );
 	}
-	const known = new Set( [ ...definitionKeys( source ), ...bibliography.map( ( entry ) => entry.id ) ] );
-	citationKeys( source ).filter( ( key ) => ! known.has( key ) ).forEach( ( key ) => diagnostics.push( {
-		line: source.slice( 0, Math.max( 0, source.indexOf( key ) ) ).split( '\n' ).length,
-		column: 1,
-		rule: 'unresolved-citation',
-		message: 'Citation “' + key + '” has no in-document or CSL-JSON entry.',
-		severity: 'warning',
-	} ) );
-	return { ast, outline: ast ? outlineFromAst( ast ) : [], diagnostics, citations: citationKeys( source ), bibliography };
+	const { cited, defined } = citationsFromAst( ast );
+	bibliography.forEach( ( entry ) => defined.add( entry.id ) );
+	// The renderer writes quotes in the site's style, unknown here: no warning for such keys.
+	const quoted = /\p{Quotation_Mark}/u;
+	cited.forEach( ( line, key ) => {
+		if ( defined.has( key ) || quoted.test( key ) ) return;
+		diagnostics.push( {
+			line,
+			column: 1,
+			rule: 'unresolved-citation',
+			message: 'Citation “' + key + '” has no in-document or CSL-JSON entry.',
+			severity: 'warning',
+		} );
+	} );
+	return { ast, outline: ast ? outlineFromAst( ast ) : [], diagnostics, citations: [ ...cited.keys() ], bibliography };
 }
 
 function nodeText( node ) {
-	return textOf( node ).slice( 0, 80 );
+	return ( node.value ?? textOf( node ) ).slice( 0, 80 );
 }
 
 /**
