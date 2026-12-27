@@ -11,8 +11,10 @@ if (!defined('ABSPATH')) {
 use ArrayObject;
 use Closure;
 use LengthException;
+use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\CriticComment;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
@@ -128,6 +130,7 @@ class Converter
      *   against the configured root and records the outcome. Pass one only once
      *   IncludePolicy has allowed it.
      * @param int|null $maxNesting Maximum block container nesting for this render.
+     * @param bool $lengthFallback
      *
      * @throws \LengthException When the nesting or length budget is exceeded.
      */
@@ -140,6 +143,7 @@ class Converter
         string $citationMode = 'numbered',
         ?IncludeReport $includes = null,
         ?int $maxNesting = null,
+        bool $lengthFallback = false,
     ): string {
         if (trim($carve) === '') {
             return '';
@@ -171,7 +175,11 @@ class Converter
                 ? $this->renderWithIncludes($source, $options, $includes, $context, $maxNesting, $citationTransforms)
                 : $this->renderSource($source, $options, $context, $maxNesting, $citationTransforms);
         } catch (CarveInputError) {
-            throw new LengthException('Input length exceeds the profile limit');
+            if (!$lengthFallback) {
+                throw new LengthException('Input length exceeds the profile limit');
+            }
+
+            return (string)apply_filters('wpcarve_rendered_html', $this->simpleHtml($carve, $context), $carve, $context);
         }
 
         // JSON diagram configs (chart, vega-lite) that an add-on still emits in a
@@ -225,8 +233,6 @@ class Converter
      * @param array<int, mixed>|null $bibliography
      * @param string $citationMode
      * @param \WpCarve\Includes\IncludeReport|null $includes
-     *
-     * @throws \LengthException When the fallback is switched off.
      */
     public function toStoredHtml(
         string $carve,
@@ -237,15 +243,7 @@ class Converter
         string $citationMode = 'numbered',
         ?IncludeReport $includes = null,
     ): string {
-        try {
-            return $this->toHtml($carve, $context, $profileOverride, $safe, $bibliography, $citationMode, $includes);
-        } catch (LengthException $exception) {
-            if (!self::$lengthFallback) {
-                throw $exception;
-            }
-
-            return $this->simpleHtml($carve, $context);
-        }
+        return $this->toHtml($carve, $context, $profileOverride, $safe, $bibliography, $citationMode, $includes, null, self::$lengthFallback);
     }
 
     /**
@@ -255,9 +253,17 @@ class Converter
      */
     private function simpleHtml(string $carve, string $context): string
     {
-        $carve = (string)apply_filters('wpcarve_source', $carve, $context);
         $options = ['rawHtml' => false] + $this->optionsFor('text:' . $context, 'full');
-        $html = $this->renderSource($carve, $options, 'text:' . $context, null);
+        // The profiles with a limit hide editorial comments, `full` shows them.
+        $withoutComments = new DocumentTransform('wpcarve.withoutComments', static fn (Document $view): Document => (new ChildListRewriter(
+            static fn (array $nodes): array => array_values(array_filter($nodes, static fn (AstNode $node): bool => !$node instanceof CriticComment)),
+        ))->document($view));
+        $html = $this->renderSource($carve, $options, 'text:' . $context, null, [$withoutComments]);
+        $html = (string)preg_replace_callback(
+            '/(<li\b[^>]*>\s*(?:<p>)?)<input type="checkbox"[^>]*>/',
+            static fn (array $m): string => $m[1] . '[' . (preg_match('/ data-task-state="([^"]*)"/', $m[1], $state) === 1 ? $state[1] : ' ') . ']',
+            $html,
+        );
         // The engine escapes `<` and `>` inside attribute values.
         $html = (string)preg_replace([
             '/\s*<a href="#[^"]*" role="doc-backlink" aria-label="[^"]*">↩(?:<sup>\d+<\/sup>)?<\/a>/',

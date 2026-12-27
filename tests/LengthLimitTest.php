@@ -45,7 +45,7 @@ class LengthLimitTest extends TestCase
     /**
      * @var string
      */
-    private const SOURCE = "---\ntitle: Private title\n---\n\n# Long *post*\n\n%% private remark\n\nFirst <b>line</b>[^1]\n\n[^1]: A footnote\n\n[unused]: https://private.test\n\n{title=\"A reversed list\"}\n3. one\n4. {-two-}{+three+}\n\n[site](https://site.test) ![alt text](i.png)\n\n{.screen-reader-text}\nA {=marked=} line\n\n:: term\n:  def\n\n   more\n\nAgain[^1]{#custom}\n\n{reversed=\"reversed\" start=\"-2\"}\n1. x\n2. y\n\n```=html\n<i>raw</i> [gallery]\n```\n\n";
+    private const SOURCE = "---\ntitle: Private title\n---\n\n# Long *post*\n\n%% private remark\n\nFirst <b>line</b>[^1]\n\n[^1]: A footnote\n\n[unused]: https://private.test\n\n{title=\"A reversed list\"}\n3. one\n4. {-two-}{+three+}\n\n[site](https://site.test) ![alt text](i.png)\n\n{.screen-reader-text}\nA {=marked=} line\n\n:: term\n:  def\n\n   more\n\nAgain[^1]{#custom}\n\n{reversed=\"reversed\" start=\"-2\"}\n1. x\n2. y\n\n```=html\n<i>raw</i> [gallery]\n```\n\nSeen{#a private revision#}{#private#}{.x}\n\n- [x] submitted\n- [ ] approved\n- [-] halfway\n\n";
 
     private Converter $converter;
 
@@ -145,6 +145,41 @@ class LengthLimitTest extends TestCase
         $this->assertTrue(Converter::$lengthFallback);
     }
 
+    public function testANestedConversionKeepsTheFallbackOff(): void
+    {
+        wpcarve_test_set_post(973, ['post_content' => '<!-- wp:carve/markup ' . wp_json_encode(['carve' => $this->source]) . ' /-->']);
+        Converter::$lengthFallback = false;
+        try {
+            (new DeactivationConverter())->convertPost(973);
+            $this->fail('The block must not be converted');
+        } catch (LengthException) {
+            $this->assertFalse(Converter::$lengthFallback);
+        } finally {
+            Converter::$lengthFallback = true;
+        }
+    }
+
+    public function testTheFiltersRunOnceOnTheReducedVersion(): void
+    {
+        $runs = [];
+        foreach (['wpcarve_source', 'wpcarve_rendered_html'] as $hook) {
+            add_filter($hook, static function (string $value) use (&$runs, $hook): string {
+                $runs[] = $hook;
+
+                return $value . ($hook === 'wpcarve_source' ? ' sourced' : '<!-- filtered -->');
+            });
+        }
+        try {
+            $html = $this->converter->toStoredHtml($this->source);
+        } finally {
+            unset($GLOBALS['wpcarve_test_hooks']['wpcarve_source'], $GLOBALS['wpcarve_test_hooks']['wpcarve_rendered_html']);
+        }
+
+        $this->assertSame(['wpcarve_source', 'wpcarve_rendered_html'], $runs);
+        $this->assertStringContainsString('sourced', $html);
+        $this->assertStringEndsWith('<!-- filtered -->', $html);
+    }
+
     private function storePost(string $source): void
     {
         wpcarve_test_set_post(971, ['post_content' => $source]);
@@ -166,6 +201,8 @@ class LengthLimitTest extends TestCase
         $this->assertStringContainsString('<ol reversed="reversed" start="-2">', $html);
         $this->assertSame(1, substr_count($html, 'class='));
         $this->assertStringContainsString('&lt;i&gt;raw&lt;/i&gt; &#91;gallery]', $html);
+        $this->assertStringContainsString('<p>Seen</p>', $html);
+        $this->assertMatchesRegularExpression('/<li>&#91;x] submitted<\/li>\s*<li>&#91; ] approved<\/li>\s*<li>&#91;-] halfway<\/li>/', $html);
         $this->assertStringNotContainsString('CPU', $html);
         $this->assertStringNotContainsString('rivate', $html);
     }
