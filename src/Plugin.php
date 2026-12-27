@@ -84,6 +84,7 @@ class Plugin
         add_filter('pre_handle_404', [$this, 'allowCarvePageBreakPage'], 10, 2);
         add_filter('the_content', [$this, 'maybeRenderPost'], 9);
         add_filter('render_block_core/post-content', [$this, 'maybeAddPostContentPageLinks'], 10, 3);
+        (new PartIds())->register();
         (new SourceFooter())->register();
         if (!empty($settings['enable_excerpts'])) {
             add_filter('get_the_excerpt', [$this, 'maybeRenderExcerpt'], 9, 2);
@@ -146,7 +147,7 @@ class Plugin
         $raw = self::restoreShortcodeSource($content);
         $safe = self::safeForAuthor((int)get_post_field('post_author', get_the_ID()));
 
-        return $this->renderUntrusted($raw, 'post', $safe);
+        return $this->renderUntrusted($raw, 'post', $safe, idPrefix: PartIds::forPart((int)get_the_ID(), $raw));
     }
 
     /**
@@ -233,7 +234,7 @@ class Plugin
         }
 
         $reason = '';
-        $html = $this->renderUntrusted($raw, 'comment', null, $reason);
+        $html = $this->renderUntrusted($raw, 'comment', null, $reason, PartIds::forComment((int)$comment->comment_ID));
         $storedReason = get_comment_meta((int)$comment->comment_ID, '_wpcarve_budget', true);
         if ($reason !== '' && $storedReason !== $reason) {
             update_comment_meta((int)$comment->comment_ID, '_wpcarve_budget', $reason);
@@ -249,7 +250,7 @@ class Plugin
      *
      * @param-out string $reason
      */
-    private function renderUntrusted(string $raw, string $context, ?bool $safe = null, ?string &$reason = null): string
+    private function renderUntrusted(string $raw, string $context, ?bool $safe = null, ?string &$reason = null, string $idPrefix = ''): string
     {
         $maxBytes = max(1, (int)Settings::get('untrusted_max_bytes'));
         $maxNesting = max(1, (int)Settings::get('untrusted_max_nesting'));
@@ -258,7 +259,7 @@ class Plugin
             $reason = 'source_size';
         } else {
             try {
-                return $this->wrap($this->converter->toHtml($raw, $context, null, $safe, maxNesting: $maxNesting));
+                return $this->wrap($this->converter->toHtml($raw, $context, null, $safe, maxNesting: $maxNesting, idPrefix: $idPrefix));
             } catch (LengthException $exception) {
                 $reason = str_starts_with($exception->getMessage(), 'Input length') ? 'source_size' : 'render_depth';
             }
@@ -459,7 +460,8 @@ class Plugin
         // feed markup on the page.
         if (function_exists('is_feed') && is_feed()) {
             // A feed item carries the whole post; it has no page links.
-            $rendered = $this->converter->toStoredHtml(Pagination::withoutMarkers($postSource), 'feed', null, $safe, [], includes: $includes);
+            $source = Pagination::withoutMarkers($postSource);
+            $rendered = $this->converter->toStoredHtml($source, 'feed', null, $safe, [], includes: $includes, idPrefix: PartIds::forPost($post->ID, $source));
         } elseif (str_contains($postSource, Pagination::MARKER) || ($splitBreaks && str_contains($postSource, 'page-break'))) {
             // The cache holds the raw whole post. A lone leading marker leaves
             // WordPress with one page, so no page source, but still a marker.
@@ -470,11 +472,11 @@ class Plugin
                     $source = $parts[0];
                 }
             }
-            $rendered = $this->converter->toStoredHtml($source, 'post', null, $safe, [], includes: $includes);
+            $rendered = $this->converter->toStoredHtml($source, 'post', null, $safe, [], includes: $includes, idPrefix: PartIds::forPost($post->ID, $source));
             $pageLinks = $pageSource !== null ? Pagination::pageLinksIn($content) : '';
         } else {
             $cached = RenderCache::read($post->ID, $safe);
-            $rendered = $cached ?? $this->converter->toStoredHtml($post->post_content, 'post', null, $safe, [], includes: $includes);
+            $rendered = $cached ?? $this->converter->toStoredHtml($postSource, 'post', null, $safe, [], includes: $includes, idPrefix: PartIds::forPost($post->ID, $postSource));
         }
 
         // Carve already produced block HTML; keep wpautop away from it, and put it

@@ -15,6 +15,7 @@ use WpCarve\Converter;
 use WpCarve\Includes\IncludePolicy;
 use WpCarve\InlineToggle;
 use WpCarve\ListContinuation;
+use WpCarve\PartIds;
 use WpCarve\Plugin;
 use WpCarve\Settings;
 
@@ -259,6 +260,7 @@ class PostEditor
                 null,
                 Plugin::safeForAuthor((int)$post->post_author),
                 includes: IncludePolicy::reportForPost($post),
+                idPrefix: PartIds::forPost($post->ID, (string)$post->post_content),
             );
         } catch (LengthException) {
             $initial = esc_html__('The document is too large to preview.', 'carve-markup');

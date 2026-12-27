@@ -661,6 +661,50 @@ wp_delete_user((int)$carve_inc_author);
 update_option(\WpCarve\Settings::OPTION, $carve_inc_settings);
 wp_set_current_user($carve_inc_prev_user);
 
+// --- Generated ids stay apart between the parts of a page ---------------------
+$carve_ids_block = static fn (string $source): string => serialize_block([
+    'blockName' => 'carve/markup',
+    'attrs' => ['carve' => $source],
+    'innerBlocks' => [],
+    'innerHTML' => '',
+    'innerContent' => [],
+]);
+$carve_ids_group = "## Setup\n\n::: code-group\n``` php\n1;\n```\n\n``` js\n2;\n```\n:::\n\nText[^a]\n\n[^a]: Note\n";
+// Without unfiltered_html the save would drop the radio inputs.
+$carve_ids_user = get_current_user_id();
+wp_set_current_user(1);
+$carve_ids_post = wp_insert_post([
+    'post_title' => 'Generated ids',
+    'post_status' => 'publish',
+    'post_content' => wp_slash($carve_ids_block($carve_ids_group) . $carve_ids_block($carve_ids_group) . $carve_ids_block(str_replace('Setup', 'Use', $carve_ids_group))),
+]);
+$carve_ids_previous = $GLOBALS['post'] ?? null;
+$GLOBALS['post'] = get_post($carve_ids_post);
+$carve_ids_html = apply_filters('the_content', $GLOBALS['post']->post_content);
+$carve_ids_again = apply_filters('the_content', $GLOBALS['post']->post_content);
+preg_match_all('/ id="(p\d+-[^"]*)"/', $carve_ids_html, $carve_ids_found);
+$carve_check(
+    'generated ids differ between blocks, identical ones included',
+    count($carve_ids_found[1]) === 12 && count(array_unique($carve_ids_found[1])) === 12,
+    $carve_snippet($carve_ids_html),
+);
+preg_match_all('/<input[^>]* name="([^"]*)"/', $carve_ids_html, $carve_ids_names);
+$carve_check('each code group has its own radio name', count(array_unique($carve_ids_names[1])) === 3);
+$carve_check('a second render gives the same ids', $carve_ids_html === $carve_ids_again);
+$carve_check('heading ids carry no prefix', str_contains($carve_ids_html, 'id="Setup"') && str_contains($carve_ids_html, 'id="Use"'));
+preg_match_all('/ id="(p\d+-[^"]*)"/', $GLOBALS['post']->post_content, $carve_ids_saved);
+$carve_check('the saved fallback HTML has the ids of the page', $carve_ids_saved[1] === $carve_ids_found[1]);
+$GLOBALS['post'] = $carve_ids_previous;
+(new \WpCarve\Blocks\DeactivationConverter())->convertPost($carve_ids_post);
+preg_match_all('/ id="(p\d+-[^"]*)"/', get_post($carve_ids_post)->post_content, $carve_ids_static);
+$carve_check(
+    'the conversion to static HTML writes the ids of the page',
+    $carve_ids_static[1] === $carve_ids_found[1],
+    $carve_snippet(get_post($carve_ids_post)->post_content),
+);
+wp_delete_post($carve_ids_post, true);
+wp_set_current_user($carve_ids_user);
+
 // --- img fence: the sanitized SVG data URI survives wp_kses ------------------
 // `data:` is not in wp_allowed_protocols(), so without the mask in
 // Converter::sanitizeHtml() kses rewrites the URI to the relative

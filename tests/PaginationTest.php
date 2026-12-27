@@ -10,6 +10,7 @@ use WP_Block;
 use WpCarve\Converter;
 use WpCarve\Meta\RenderCache;
 use WpCarve\Pagination;
+use WpCarve\PartIds;
 use WpCarve\Plugin;
 use WpCarve\Settings;
 
@@ -269,9 +270,9 @@ class PaginationTest extends TestCase
     {
         $source = "See :cite[paper].\n\n::: references\n:: paper\n:  A paper.\n:::\n";
         $number = '>1</a>]';
-        $entry = '<li id="ref-paper">A paper.';
+        $entry = 'ref-paper">A paper.';
         wpcarve_test_set_post(self::POST, ['post_content' => $source]);
-        $preview = (new Converter(Settings::all()))->toHtml($source, bibliography: []);
+        $preview = (new Converter(Settings::all()))->toHtml($source, bibliography: [], idPrefix: PartIds::forPost(self::POST, $source));
         $this->assertStringContainsString($number, $preview);
         $this->assertStringContainsString($entry, $preview);
 

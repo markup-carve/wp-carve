@@ -13,6 +13,7 @@ use LengthException;
 use WP_Post;
 use WpCarve\Converter;
 use WpCarve\Includes\IncludePolicy;
+use WpCarve\PartIds;
 use WpCarve\Plugin;
 use WpCarve\Settings;
 
@@ -82,7 +83,7 @@ class RenderCache
         $safe = Plugin::safeForAuthor((int)$post->post_author);
         $includes = IncludePolicy::reportForPost($post);
         try {
-            $html = $this->converter->toHtml($post->post_content, 'post', null, $safe, [], includes: $includes);
+            $html = $this->converter->toHtml($post->post_content, 'post', null, $safe, [], includes: $includes, idPrefix: PartIds::forPost($postId, $post->post_content));
         } catch (LengthException) {
             // Over the profile's length limit: the post is saved, there is just nothing to cache.
             delete_post_meta($postId, self::META_KEY);

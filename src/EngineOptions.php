@@ -71,6 +71,7 @@ final class EngineOptions
             softBreak: SoftBreak::from((string)($this->values['softBreak'] ?? 'newline')),
             mode: RenderMode::from((string)($this->values['mode'] ?? 'interactive')),
             headingShift: (int)($this->values['headingShift'] ?? 0),
+            idPrefix: (string)($this->values['idPrefix'] ?? ''),
             social: is_array($social) ? new Social(
                 mentionUrl: isset($social['mentionUrl']) ? (string)$social['mentionUrl'] : null,
                 tagUrl: isset($social['tagUrl']) ? (string)$social['tagUrl'] : null,

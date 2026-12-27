@@ -135,6 +135,8 @@ class Converter
      *   IncludePolicy has allowed it.
      * @param int|null $maxNesting Maximum block container nesting for this render.
      * @param bool $lengthFallback
+     * @param string $idPrefix Keeps the ids of parts rendered on their own apart on a page: see PartIds.
+     *   A comment gets it on every id, a post only on generated ones, the editor on none.
      *
      * @throws \LengthException When the nesting or length budget is exceeded.
      */
@@ -148,6 +150,7 @@ class Converter
         ?IncludeReport $includes = null,
         ?int $maxNesting = null,
         bool $lengthFallback = false,
+        string $idPrefix = '',
     ): string {
         if (trim($carve) === '') {
             return '';
@@ -168,6 +171,13 @@ class Converter
         $source = $context === 'editor' ? $carve : (new HostPresentation($this->settings))->withAbbreviations($carve);
         $options = $this->optionsFor($context, $profileOverride);
         $citationTransforms = [];
+        $generatedIds = null;
+        if ($idPrefix !== '' && $context === 'comment') {
+            $options['idPrefix'] = $idPrefix;
+        } elseif ($idPrefix !== '' && $context !== 'editor') {
+            $generatedIds = new GeneratedIds($idPrefix);
+            $options['idPrefix'] = $generatedIds->token();
+        }
         if ($bibliography !== null && $context !== 'editor' && $context !== 'comment') {
             $citations = Citations::bundle(CitationMode::from($citationMode === '' ? 'numbered' : $citationMode), $bibliography);
             // The engine refuses a second claim, so a citation extension from the filter wins.
@@ -179,8 +189,8 @@ class Converter
 
         try {
             $html = $includes !== null && $context !== 'editor' && $context !== 'comment'
-                ? $this->renderWithIncludes($source, $options, $includes, $context, $maxNesting, $citationTransforms)
-                : $this->renderSource($source, $options, $context, $maxNesting, $citationTransforms);
+                ? $this->renderWithIncludes($source, $options, $includes, $context, $maxNesting, $citationTransforms, $generatedIds)
+                : $this->renderSource($source, $options, $context, $maxNesting, $citationTransforms, $generatedIds);
         } catch (CarveInputError) {
             if (!$lengthFallback) {
                 throw new LengthException('Input length exceeds the profile limit');
@@ -188,6 +198,8 @@ class Converter
 
             return (string)apply_filters('wpcarve_rendered_html', $this->simpleHtml($carve, $context), $carve, $context);
         }
+
+        $html = $generatedIds?->apply($html) ?? $html;
 
         // JSON diagram configs (chart, vega-lite) that an add-on still emits in a
         // script tag are moved into a data attribute: wp_kses strips every script
@@ -240,6 +252,7 @@ class Converter
      * @param array<int, mixed>|null $bibliography
      * @param string $citationMode
      * @param \WpCarve\Includes\IncludeReport|null $includes
+     * @param string $idPrefix
      */
     public function toStoredHtml(
         string $carve,
@@ -249,8 +262,9 @@ class Converter
         ?array $bibliography = null,
         string $citationMode = 'numbered',
         ?IncludeReport $includes = null,
+        string $idPrefix = '',
     ): string {
-        return $this->toHtml($carve, $context, $profileOverride, $safe, $bibliography, $citationMode, $includes, null, self::$lengthFallback);
+        return $this->toHtml($carve, $context, $profileOverride, $safe, $bibliography, $citationMode, $includes, null, self::$lengthFallback, $idPrefix);
     }
 
     /**
@@ -301,18 +315,26 @@ class Converter
      * @param string $context
      * @param int|null $maxNesting
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $extraTransforms
+     * @param \WpCarve\GeneratedIds|null $generatedIds
      *
      * @throws \LengthException
      */
-    private function renderSource(string $source, array $options, string $context, ?int $maxNesting, array $extraTransforms = []): string
-    {
+    private function renderSource(
+        string $source,
+        array $options,
+        string $context,
+        ?int $maxNesting,
+        array $extraTransforms = [],
+        ?GeneratedIds $generatedIds = null,
+    ): string {
         $transforms = [...$this->documentTransforms($context), ...$extraTransforms];
         $engineOptions = new EngineOptions($options);
-        if ($maxNesting === null && $transforms === []) {
+        if ($maxNesting === null && $transforms === [] && $generatedIds === null) {
             return Carve::render($source, $engineOptions->render());
         }
 
         $tree = Carve::parse($source, $engineOptions->parse());
+        $generatedIds?->keepIdsOf($tree);
         if ($maxNesting !== null && self::nestingDepth($tree, new NodeWalker($tree)) > $maxNesting) {
             throw new LengthException('Nesting budget exceeded');
         }
@@ -330,6 +352,7 @@ class Converter
      * @param string $context
      * @param int|null $maxNesting
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $extraTransforms
+     * @param \WpCarve\GeneratedIds|null $generatedIds
      */
     private function renderWithIncludes(
         string $source,
@@ -338,9 +361,10 @@ class Converter
         string $context,
         ?int $maxNesting,
         array $extraTransforms = [],
+        ?GeneratedIds $generatedIds = null,
     ): string {
         if (!str_contains($source, '{{')) {
-            return $this->renderSource($source, $options, $context, $maxNesting, $extraTransforms);
+            return $this->renderSource($source, $options, $context, $maxNesting, $extraTransforms, $generatedIds);
         }
 
         try {
@@ -348,12 +372,13 @@ class Converter
         } catch (Throwable) {
             $report->refuseRoot();
 
-            return $this->renderSource($source, $options, $context, $maxNesting, $extraTransforms);
+            return $this->renderSource($source, $options, $context, $maxNesting, $extraTransforms, $generatedIds);
         }
 
         $includes = new Includes($resolver, bytes: self::INCLUDE_BYTE_BUDGET);
         $engineOptions = new EngineOptions($options);
         $tree = Carve::parse($source, $engineOptions->parse($includes));
+        $generatedIds?->keepIdsOf($tree);
         if ($maxNesting !== null && self::nestingDepth($tree, new NodeWalker($tree)) > $maxNesting) {
             throw new LengthException('Nesting budget exceeded');
         }

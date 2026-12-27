@@ -13,6 +13,7 @@ use WP_REST_Request;
 use WP_REST_Response;
 use WpCarve\Converter;
 use WpCarve\Includes\IncludePolicy;
+use WpCarve\PartIds;
 use WpCarve\Settings;
 
 /**
@@ -108,7 +109,7 @@ class RenderController
         }
 
         try {
-            $html = $this->converter->toHtml($carve, 'comment');
+            $html = $this->converter->toHtml($carve, 'comment', idPrefix: PartIds::forComment(0));
         } catch (LengthException) {
             // The published comment falls back to its escaped source too.
             $html = esc_html($carve);
@@ -197,6 +198,9 @@ class RenderController
                 bibliography: $bibliography,
                 citationMode: $citationMode,
                 includes: $includes,
+                idPrefix: $context === 'comment'
+                    ? PartIds::forComment(0)
+                    : PartIds::forPost((int)$request->get_param('post_id'), $carve),
             );
         } catch (LengthException) {
             return self::tooLarge();

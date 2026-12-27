@@ -11,6 +11,7 @@ if (!defined('ABSPATH')) {
 use RuntimeException;
 use WP_Post;
 use WpCarve\Converter;
+use WpCarve\PartIds;
 
 final class DeactivationConverter
 {
@@ -35,9 +36,11 @@ final class DeactivationConverter
         $lengthFallback = Converter::$lengthFallback;
         Converter::$lengthFallback = false;
         try {
-            $converted = $this->convertBlocks($blocks, static function (array $block): string {
-                return render_block($block);
-            }, $sources);
+            $converted = PartIds::within(function () use ($blocks, &$sources): array {
+                return $this->convertBlocks($blocks, static function (array $block): string {
+                    return render_block($block);
+                }, $sources);
+            });
         } finally {
             Converter::$lengthFallback = $lengthFallback;
             $GLOBALS['post'] = $previous;
