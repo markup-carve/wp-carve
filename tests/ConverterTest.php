@@ -835,6 +835,9 @@ CARVE;
             $this->assertSame('', $converter->toText($source));
         }
 
+        // A lone carriage return is text, so this is no opener.
+        $this->assertStringContainsString('<abbr', $converter->toHtml("--- API\r"));
+
         // Exactly at the profile's length limit: the definitions must not count.
         $atLimit = "---\nexcerpt: " . str_repeat('x', 9986) . "\n";
         $this->assertSame(10000, strlen($atLimit));

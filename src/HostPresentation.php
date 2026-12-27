@@ -163,12 +163,12 @@ final class HostPresentation
         $defs = $this->abbreviationDefs();
         // Up to the closing line only, so the body is not parsed twice. Without
         // one, frontmatter runs to the end and leaves no text to abbreviate.
-        $block = '/\A(?:\xEF\xBB\xBF)?---[^\n]*(?:\z|\n(?:(?!---[ \t]*\r?(?:\n|\z))[^\n]*\n)*+(---[ \t]*(?=\r?(?:\n|\z)))?)/';
+        $block = '/\A(?:\xEF\xBB\xBF)?---[^\n]*(?:\z|\n(?:(?!---[ \t]*(?:\r?\n|\z))[^\n]*\n)*+(---[ \t]*(?=\r?\n|\z))?)/';
         if ($defs === '' || preg_match($block, $carve, $m) !== 1) {
             return $defs . $carve;
         }
         $closed = isset($m[1]);
-        $first = Carve::parse($closed ? $m[0] : strtok($carve, "\n") . "\n")->children[0] ?? null;
+        $first = Carve::parse($closed ? $m[0] : substr($carve, 0, strcspn($carve, "\n") + 1))->children[0] ?? null;
         if (!$first instanceof Frontmatter) {
             return $defs . $carve;
         }
