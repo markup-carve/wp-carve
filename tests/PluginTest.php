@@ -136,6 +136,72 @@ class PluginTest extends TestCase
         $this->assertStringNotContainsString('Body that must not', $excerpt);
     }
 
+    public function testTheExcerptComesFromThePostTheFilterNames(): void
+    {
+        $plugin = new Plugin();
+        (new ReflectionProperty($plugin, 'converter'))->setValue($plugin, new Converter(Settings::defaults()));
+        wpcarve_test_set_post(2, ['post_content' => 'Second body']);
+        wpcarve_test_set_post(1, ['post_content' => 'First body']);
+        update_post_meta(1, '_wpcarve_enabled', true);
+        update_post_meta(2, '_wpcarve_enabled', true);
+
+        $this->assertSame('Second body', $plugin->maybeRenderExcerpt('', get_post(2)));
+        $this->assertSame('First body', $plugin->maybeRenderExcerpt(''));
+    }
+
+    public function testAnOrdinaryPostKeepsItsManualExcerpt(): void
+    {
+        $excerpt = str_repeat('word ', 60) . '*last*';
+        wpcarve_test_set_post(1, ['post_content' => 'Body', 'post_excerpt' => $excerpt]);
+
+        $this->assertSame($excerpt, (new Plugin())->maybeRenderExcerpt($excerpt, get_post(1)));
+    }
+
+    public function testACarvePostRestoresWpautopForTheNextPost(): void
+    {
+        wpcarve_test_reset_hooks();
+        add_filter('the_content', 'wpautop');
+        add_filter('the_content', 'shortcode_unautop');
+        $GLOBALS['wpcarve_test_doing_filter'] = 'the_content';
+        $plugin = new Plugin();
+        (new ReflectionProperty($plugin, 'converter'))->setValue($plugin, new Converter(Settings::defaults()));
+        wpcarve_test_set_post(1, ['post_content' => 'Body']);
+        update_post_meta(1, '_wpcarve_enabled', true);
+
+        try {
+            $plugin->maybeRenderPost('Body');
+            $this->assertFalse(has_filter('the_content', 'wpautop'));
+            $this->assertSame('x', $plugin->restoreWpautop('x'));
+            $this->assertSame(['wpautop', 'shortcode_unautop'], array_column(wpcarve_test_callbacks('the_content'), 0));
+        } finally {
+            unset($GLOBALS['wpcarve_test_doing_filter']);
+            wpcarve_test_reset_hooks();
+        }
+    }
+
+    public function testTexturizeSkipsARenderedPostOnceWithSmartTypographyOff(): void
+    {
+        wpcarve_test_reset_hooks();
+        add_filter('the_content', 'wptexturize');
+        $plugin = new Plugin();
+        (new ReflectionProperty($plugin, 'converter'))->setValue($plugin, new Converter(Settings::defaults()));
+        wpcarve_test_set_post(1, ['post_content' => 'Body']);
+        update_post_meta(1, '_wpcarve_enabled', true);
+
+        $plugin->maybeRenderPost('Body');
+        $this->assertSame(['pre'], apply_filters('no_texturize_tags', ['pre']));
+
+        $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['smart_typography' => false];
+        $plugin->maybeRenderPost('Body');
+        $this->assertSame(['pre', 'div'], apply_filters('no_texturize_tags', ['pre']));
+        $this->assertSame(['pre'], apply_filters('no_texturize_tags', ['pre']));
+
+        wpcarve_test_set_post(1, ['post_content' => "---\ntitle: T\n---\n"]);
+        $this->assertSame('', $plugin->maybeRenderPost(''));
+        $this->assertSame(['pre'], apply_filters('no_texturize_tags', ['pre']));
+        wpcarve_test_reset_hooks();
+    }
+
     public function testDisabledPostTypeShortCircuitsRendering(): void
     {
         $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['enable_pages' => false];

@@ -8,6 +8,9 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use MarkupCarve\Carve\Ast\Node\Frontmatter;
+use MarkupCarve\Carve\Carve;
+
 final class HostPresentation
 {
     /**
@@ -149,6 +152,32 @@ final class HostPresentation
         $filtered = (array)apply_filters('wpcarve_internal_hosts', $hosts);
 
         return array_values(array_filter(array_map('strval', $filtered), static fn (string $h): bool => $h !== ''));
+    }
+
+    /**
+     * Adds the site-wide abbreviation definitions to a source, behind its
+     * frontmatter, which only counts as such at the very start.
+     */
+    public function withAbbreviations(string $carve): string
+    {
+        $defs = $this->abbreviationDefs();
+        // Up to the closing line only, so the body is not parsed twice. Without
+        // one, frontmatter runs to the end and leaves no text to abbreviate.
+        $block = '/\A(?:\xEF\xBB\xBF)?---[^\n]*(?:\z|\n(?:(?!---[ \t]*(?:\r?\n|\z))[^\n]*\n)*+(---[ \t]*(?=\r?\n|\z))?)/';
+        if ($defs === '' || preg_match($block, $carve, $m) !== 1) {
+            return $defs . $carve;
+        }
+        $closed = isset($m[1]);
+        $first = Carve::parse($closed ? $m[0] : substr($carve, 0, strcspn($carve, "\n") + 1))->children[0] ?? null;
+        if (!$first instanceof Frontmatter) {
+            return $defs . $carve;
+        }
+        if (!$closed) {
+            return $carve;
+        }
+        $end = $first->pos->endOffset;
+
+        return substr($carve, 0, $end) . "\n\n" . $defs . substr($carve, $end);
     }
 
     /**

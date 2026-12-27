@@ -89,8 +89,7 @@ if (!class_exists('WP_Block')) {
  * the wrong arguments, broke every integration and no test could tell.
  *
  * Small on purpose: priority ordering and argument count, which is what the
- * hooks here rely on. Not `current_filter`, not `remove_action` by callable
- * identity, not `did_action`. Reach for a WordPress test suite before growing
+ * hooks here rely on. Not `current_filter`, not `did_action`. Reach for a WordPress test suite before growing
  * this into one.
  */
 if (!function_exists('wpcarve_test_reset_hooks')) {
@@ -541,7 +540,48 @@ if (!function_exists('wp_trim_words')) {
 if (!function_exists('remove_filter')) {
     function remove_filter(string $tag, mixed $callback, int $priority = 10): bool
     {
-        return true;
+        foreach ($GLOBALS['wpcarve_test_hooks'][$tag][$priority] ?? [] as $i => [$registered]) {
+            if ($registered === $callback) {
+                unset($GLOBALS['wpcarve_test_hooks'][$tag][$priority][$i]);
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    function has_filter(string $tag, mixed $callback = false): bool|int
+    {
+        foreach ($GLOBALS['wpcarve_test_hooks'][$tag] ?? [] as $priority => $callbacks) {
+            foreach ($callbacks as [$registered]) {
+                if ($callback === false || $registered === $callback) {
+                    return $callback === false ? true : $priority;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    function doing_filter(string $tag): bool
+    {
+        return ($GLOBALS['wpcarve_test_doing_filter'] ?? '') === $tag;
+    }
+
+    function wpautop(string $text): string
+    {
+        return $text;
+    }
+
+    function shortcode_unautop(string $text): string
+    {
+        return $text;
+    }
+
+    function wptexturize(string $text): string
+    {
+        return $text;
     }
 }
 
