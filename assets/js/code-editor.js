@@ -478,7 +478,9 @@
 	function insertCitation() {
 		const range = selectionRange();
 		const key = sourceValue().slice( range.start, range.end ).replace( /^@/, '' ) || 'key';
-		insertText( ':cite[' + key + ']', 6, 6 + key.length );
+		// Right after a word, `:cite[` is plain text.
+		const before = ( /[\p{L}\p{N}]$/u.test( sourceValue().slice( 0, range.start ) ) ? ' ' : '' ) + ':cite[';
+		insertText( before + key + ']', before.length, before.length + key.length );
 	}
 
 	if ( toolbar ) {

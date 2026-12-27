@@ -29,6 +29,16 @@ test('resolves citations defined in the references block and ignores code sample
 	assert.deepEqual(result.diagnostics.filter((d) => d.rule === 'unresolved-citation'), [])
 })
 
+test('citation keys follow the renderer', () => {
+	const unresolved = (source) => analyzeDocument(source, engine).diagnostics
+		.filter((d) => d.rule === 'unresolved-citation').map((d) => d.message.match(/“(.*)”/)[1])
+	assert.deepEqual(unresolved(':cite[a]\n\n::: bibliography\n:: a\n:  A\n:::\n'), [])
+	assert.deepEqual(unresolved(':cite[a; b]\n\n::: references\n:: a\n:: b\n:  Both\n:::\n'), [])
+	assert.deepEqual(unresolved(':cite[a]\n\n::: references\n:: a\n:::\n'), ['a'])
+	assert.deepEqual(unresolved(':cite[a--b]\n'), ['a–b'])
+	assert.deepEqual(unresolved('::: references\n:: a\n:  See :cite[z]\n:::\n'), [])
+})
+
 test('validates CSL entry ids and detects duplicates', () => {
 	assert.throws(() => bibliographyEntries('[{"title":"No id"}]'), /needs a non-empty string id/)
 	assert.throws(() => bibliographyEntries('[{"id":"a"},{"id":"a"}]'), /Duplicate/)

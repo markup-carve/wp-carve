@@ -916,7 +916,9 @@
 
 		function insertCitation() {
 			const { value, start, end } = sel();
-			insertSelected( ':cite[', ']', 'key', value.slice( start, end ).replace( /^@/, '' ) );
+			// Right after a word, `:cite[` is plain text.
+			const space = /[\p{L}\p{N}]$/u.test( value.slice( 0, start ) ) ? ' ' : '';
+			insertSelected( space + ':cite[', ']', 'key', value.slice( start, end ).replace( /^@/, '' ) );
 		}
 
 		// Source mode: core's media modal, with the URL dialog as the fallback
