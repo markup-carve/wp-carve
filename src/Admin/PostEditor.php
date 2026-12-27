@@ -8,6 +8,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use LengthException;
 use WP_Post;
 use WpCarve\Blocks\FallbackContent;
 use WpCarve\Converter;
@@ -250,18 +251,25 @@ class PostEditor
             return;
         }
 
-        $initial = $this->converter->toHtml(
-            (string)$post->post_content,
-            'post',
-            null,
-            Plugin::safeForAuthor((int)$post->post_author),
-            includes: IncludePolicy::reportForPost($post),
-        );
+        $error = '';
+        try {
+            $initial = $this->converter->toHtml(
+                (string)$post->post_content,
+                'post',
+                null,
+                Plugin::safeForAuthor((int)$post->post_author),
+                includes: IncludePolicy::reportForPost($post),
+            );
+        } catch (LengthException) {
+            $initial = esc_html__('The document is too large to preview.', 'carve-markup');
+            $error = ' wpcarve-preview-error';
+        }
         printf(
             '<div class="wpcarve-live-preview-wrap" data-wpcarve-panel="preview">'
             . '<p class="description"><strong>%s</strong></p>'
-            . '<div id="wpcarve-live-preview" class="wpcarve">%s</div></div>',
+            . '<div id="wpcarve-live-preview" class="wpcarve%s">%s</div></div>',
             esc_html__('Live Carve preview', 'carve-markup'),
+            esc_attr($error),
             wp_kses($initial, Converter::allowedHtml()),
         );
     }

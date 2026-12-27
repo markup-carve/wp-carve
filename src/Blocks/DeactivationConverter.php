@@ -10,6 +10,7 @@ if (!defined('ABSPATH')) {
 
 use RuntimeException;
 use WP_Post;
+use WpCarve\Converter;
 
 final class DeactivationConverter
 {
@@ -31,11 +32,14 @@ final class DeactivationConverter
         $sources = [];
         $previous = $GLOBALS['post'] ?? null;
         $GLOBALS['post'] = $post;
+        $lengthFallback = Converter::$lengthFallback;
+        Converter::$lengthFallback = false;
         try {
             $converted = $this->convertBlocks($blocks, static function (array $block): string {
                 return render_block($block);
             }, $sources);
         } finally {
+            Converter::$lengthFallback = $lengthFallback;
             $GLOBALS['post'] = $previous;
         }
         if ($sources === []) {
