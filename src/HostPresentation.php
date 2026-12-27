@@ -161,10 +161,12 @@ final class HostPresentation
     public function withAbbreviations(string $carve): string
     {
         $defs = $this->abbreviationDefs();
-        if ($defs === '' || !str_contains(substr($carve, 0, 64), '---')) {
+        // Up to the first closing line only, so the body is not parsed twice.
+        $block = '/\A(?:\xEF\xBB\xBF)?---[^\n]*\n(?:(?!---[ \t]*\r?(?:\n|\z))[^\n]*\n)*+---[ \t]*(?=\r?(?:\n|\z))/';
+        if ($defs === '' || preg_match($block, $carve, $m) !== 1) {
             return $defs . $carve;
         }
-        $first = Carve::parse($carve)->children[0] ?? null;
+        $first = Carve::parse($m[0])->children[0] ?? null;
         if (!$first instanceof Frontmatter) {
             return $defs . $carve;
         }

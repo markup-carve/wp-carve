@@ -161,6 +161,7 @@ class PluginTest extends TestCase
     {
         wpcarve_test_reset_hooks();
         add_filter('the_content', 'wpautop');
+        add_filter('the_content', 'shortcode_unautop');
         $GLOBALS['wpcarve_test_doing_filter'] = 'the_content';
         $plugin = new Plugin();
         (new ReflectionProperty($plugin, 'converter'))->setValue($plugin, new Converter(Settings::defaults()));
@@ -170,7 +171,8 @@ class PluginTest extends TestCase
         try {
             $plugin->maybeRenderPost('Body');
             $this->assertFalse(has_filter('the_content', 'wpautop'));
-            $this->assertSame(11, has_filter('the_content', '_restore_wpautop_hook'));
+            $this->assertSame('x', $plugin->restoreWpautop('x'));
+            $this->assertSame(['wpautop', 'shortcode_unautop'], array_column(wpcarve_test_callbacks('the_content'), 0));
         } finally {
             unset($GLOBALS['wpcarve_test_doing_filter']);
             wpcarve_test_reset_hooks();
@@ -180,6 +182,7 @@ class PluginTest extends TestCase
     public function testTexturizeSkipsARenderedPostOnceWithSmartTypographyOff(): void
     {
         wpcarve_test_reset_hooks();
+        add_filter('the_content', 'wptexturize');
         $plugin = new Plugin();
         (new ReflectionProperty($plugin, 'converter'))->setValue($plugin, new Converter(Settings::defaults()));
         wpcarve_test_set_post(1, ['post_content' => 'Body']);
@@ -191,6 +194,10 @@ class PluginTest extends TestCase
         $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['smart_typography' => false];
         $plugin->maybeRenderPost('Body');
         $this->assertSame(['pre', 'div'], apply_filters('no_texturize_tags', ['pre']));
+        $this->assertSame(['pre'], apply_filters('no_texturize_tags', ['pre']));
+
+        wpcarve_test_set_post(1, ['post_content' => "---\ntitle: T\n---\n"]);
+        $this->assertSame('', $plugin->maybeRenderPost(''));
         $this->assertSame(['pre'], apply_filters('no_texturize_tags', ['pre']));
         wpcarve_test_reset_hooks();
     }

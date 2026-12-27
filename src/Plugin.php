@@ -478,17 +478,36 @@ class Plugin
         }
 
         // Carve already produced block HTML; keep wpautop away from it, and put it
-        // back for the next post the way core does after do_blocks().
+        // back for the next post. One that ran before this filter (9) needs neither.
         $priority = has_filter('the_content', 'wpautop');
-        if (is_int($priority) && doing_filter('the_content')) {
+        if (is_int($priority) && $priority > 9 && doing_filter('the_content')) {
             remove_filter('the_content', 'wpautop', $priority);
-            add_filter('the_content', '_restore_wpautop_hook', $priority + 1);
+            add_filter('the_content', [$this, 'restoreWpautop'], $priority + 1);
         }
-        if (!Settings::get('smart_typography')) {
+        // wptexturize returns early on empty text and would not use up the exclusion.
+        if ($rendered !== '' && !Settings::get('smart_typography') && has_filter('the_content', 'wptexturize') > 9) {
             add_filter('no_texturize_tags', [$this, 'excludeDivFromTexturizeOnce']);
         }
 
         return $this->wrap($rendered) . $pageLinks;
+    }
+
+    /**
+     * Core's _restore_wpautop_hook() for this filter, except that
+     * shortcode_unautop still runs after wpautop.
+     */
+    public function restoreWpautop(string $content): string
+    {
+        $priority = has_filter('the_content', [$this, 'restoreWpautop']);
+        if (is_int($priority)) {
+            remove_filter('the_content', [$this, 'restoreWpautop'], $priority);
+            add_filter('the_content', 'wpautop', $priority - 1);
+            if (remove_filter('the_content', 'shortcode_unautop', $priority - 1)) {
+                add_filter('the_content', 'shortcode_unautop', $priority - 1);
+            }
+        }
+
+        return $content;
     }
 
     /**

@@ -574,9 +574,14 @@ if (!function_exists('remove_filter')) {
         return $text;
     }
 
-    function _restore_wpautop_hook(string $content): string
+    function shortcode_unautop(string $text): string
     {
-        return $content;
+        return $text;
+    }
+
+    function wptexturize(string $text): string
+    {
+        return $text;
     }
 }
 

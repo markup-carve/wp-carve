@@ -835,6 +835,7 @@ CARVE;
             'none' => ["API\n"],
             'bare' => ["---\nexcerpt: Hi\n---\n\nAPI\n"],
             'no blank line after it' => ["---json\n{}\n---\nAPI\n"],
+            'empty' => ["---\n---\n\nAPI\n"],
             'CRLF' => ["---\r\na: 1\r\n---\r\nAPI\r\n"],
         ];
     }
