@@ -26,12 +26,12 @@
 			after,
 			'',
 		);
-		window.wpCarveInlineToggle.report( bar, next );
 		ta.value = next.value;
 		ta.focus();
 		ta.selectionStart = next.start;
 		ta.selectionEnd = next.end;
 		ta.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+		window.wpCarveInlineToggle.report( bar, next );
 	}
 
 	function prefixLine( ta, prefix ) {
@@ -198,7 +198,6 @@
 			previewTab.setAttribute( 'aria-selected', String( ! isWrite ) );
 			sourceWrap.style.display = isWrite ? '' : 'none';
 			bar.style.display = isWrite ? '' : 'none';
-			window.wpCarveInlineToggle.report( bar, {} );
 			pane.hidden = isWrite;
 			if ( isWrite ) {
 				ta.focus();

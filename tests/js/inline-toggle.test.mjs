@@ -310,5 +310,8 @@ for (const [name, html, script, id, button] of [
     assert.equal(textarea.value, '*a* b');
     assert.equal(document.querySelectorAll('[role="status"]').length, 1);
     assert.equal(document.querySelector('[role="status"]').textContent, '');
+    click(CUT.source, CUT.start, CUT.end);
+    document.body.click();
+    assert.equal(document.querySelector('[role="status"]').textContent, '', 'any other action clears it');
   });
 }

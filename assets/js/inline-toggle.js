@@ -237,19 +237,22 @@
 			|| 'This format cannot start or end here. Select text inside one paragraph, without cutting other formatting in half.';
 	}
 
-	// Shows below a toolbar why the last click changed nothing, or clears it.
+	// Shows below a toolbar why a click changed nothing, until the next action.
 	function report( toolbar, result ) {
+		if ( ! result.refused ) {
+			return;
+		}
 		let status = toolbar.nextElementSibling;
 		if ( ! status?.classList.contains( 'wpcarve-toolbar-status' ) ) {
-			if ( ! result.refused ) {
-				return;
-			}
 			status = toolbar.ownerDocument.createElement( 'p' );
 			status.className = 'wpcarve-toolbar-status';
 			status.setAttribute( 'role', 'status' );
 			toolbar.after( status );
+			[ 'click', 'change', 'input', 'keydown' ].forEach( ( type ) => toolbar.ownerDocument.addEventListener( type, () => {
+				status.textContent = '';
+			}, true ) );
 		}
-		status.textContent = result.refused || '';
+		status.textContent = result.refused;
 	}
 
 	function toggle( value, start, end, before, after, placeholder ) {

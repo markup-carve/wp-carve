@@ -31,6 +31,11 @@ final class CommentSource
     private string $submitted = '';
 
     /**
+     * The text of the last REST request for a comment, slashed.
+     */
+    private ?string $requested = null;
+
+    /**
      * New sources of updates in progress, by comment id.
      *
      * @var array<int, string>
@@ -50,6 +55,7 @@ final class CommentSource
         // Also with comments off: a later switch back on must not show an old source.
         add_filter('pre_comment_content', [$this, 'remember'], PHP_INT_MIN);
         add_filter('wp_update_comment_data', [$this, 'compare'], PHP_INT_MAX, 2);
+        add_filter('rest_preprocess_comment', [$this, 'rememberRequest']);
         add_action('edit_comment', [$this, 'store']);
         if ($rendered) {
             add_filter('format_to_edit', [$this, 'rememberEscaped'], PHP_INT_MAX);
@@ -65,9 +71,19 @@ final class CommentSource
         return $content;
     }
 
+    public function rememberRequest(mixed $prepared): mixed
+    {
+        $this->requested = is_array($prepared) && isset($prepared['comment_content'])
+            ? (string)wp_slash($prepared['comment_content'])
+            : null;
+
+        return $prepared;
+    }
+
     /**
-     * An update of the status or the author sends the stored text along, so
-     * only a text that differs from it is an edit.
+     * An update of the status or the author sends the stored text along, which
+     * is no edit. A form or REST request with that text is one: it was given
+     * the source, and somebody removed the tags WordPress had removed too.
      *
      * @param mixed $data
      * @param array<string, mixed> $comment The comment before the update.
@@ -80,8 +96,10 @@ final class CommentSource
             return $data;
         }
         $source = (string)wp_unslash($this->submitted);
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Compared only; core has checked the request.
+        $explicit = $this->submitted === $this->requested || $this->submitted === ($_POST['content'] ?? null);
         $before = get_comment($id);
-        if ($before !== null && self::lines($source) !== self::lines((string)$before->comment_content)) {
+        if ($before !== null && ($explicit || self::lines($source) !== self::lines((string)$before->comment_content))) {
             $this->edited[$id] = $source;
         }
 

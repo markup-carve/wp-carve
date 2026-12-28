@@ -878,14 +878,9 @@ wp_delete_post($carve_lint_id, true);
 $carve_options = get_option(\WpCarve\Settings::OPTION);
 \WpCarve\Settings::update(['smart_typography' => false, 'enable_shortcode' => true]);
 $carve_text = "\"hello\" ... -- 'x' - 9x9 (tm)";
-$carve_text_block = serialize_block([
-    'blockName' => 'carve/markup',
-    'attrs' => ['carve' => $carve_text],
-    'innerBlocks' => [],
-    'innerHTML' => '',
-    'innerContent' => [],
-]) . "\n<!-- wp:paragraph --><p>\"other\"</p><!-- /wp:paragraph -->";
-$carve_text_html = (string)apply_filters('the_content', $carve_text_block);
+// The registered block keeps the settings of the start of the request.
+$carve_text_render = (new \WpCarve\Blocks\CarveBlock(new \WpCarve\Converter(\WpCarve\Settings::all())))->render(['carve' => $carve_text]);
+$carve_text_html = wptexturize($carve_text_render . "\n<p>\"other\"</p>");
 // A block theme texturizes the finished page once more.
 foreach (['the content' => $carve_text_html, 'a block theme page' => wptexturize($carve_text_html)] as $carve_place => $carve_html) {
     $carve_check(
@@ -898,12 +893,22 @@ foreach (['the content' => $carve_text_html, 'a block theme page' => wptexturize
 
 // --- [carve] in a classic post: tags in code samples, paragraphs, diagram scripts ---
 \WpCarve\Settings::update(['chart_enabled' => true]);
-$carve_code_source = "[carve]\none\n\ntwo\n\n```html\n<em>Hello</em>\n<div>x</div>\n```\n\n```chart\n{\"type\":\"bar\"}\n```\n[/carve]";
+$carve_code_source = "[carve]\none\n\ntwo\n\n```html\n<em>Hello</em>\n<div>x</div>\n\n\n<p class=\"a\">y</p><br />\n<p>z</p>\n```\n\nhttps://example.test/page\n\n```chart\n{\"type\":\"bar\"}\n```\n[/carve]";
 $carve_code_html = (string)apply_filters('the_content', $carve_code_source);
 $carve_check(
     'the shortcode keeps tags in a code sample',
-    str_contains($carve_code_html, "&lt;em&gt;Hello&lt;/em&gt;\n&lt;div&gt;x&lt;/div&gt;"),
+    str_contains(html_entity_decode($carve_code_html, ENT_QUOTES | ENT_HTML5), "<em>Hello</em>\n<div>x</div>\n\n\n<p class=\"a\">y</p><br />\n<p>z</p>\n</code>"),
     $carve_code_html,
+);
+$carve_check('the shortcode keeps a URL on its own line', str_contains($carve_code_html, 'https://example.test/page'), $carve_code_html);
+$carve_check('an escaped shortcode stays text', str_contains((string)apply_filters('the_content', '[[carve]*a*[/carve]]'), '[carve]*a*[/carve]'));
+$carve_split = "<!-- wp:paragraph -->\n<p>[carve]</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>*split*</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>[/carve]</p>\n<!-- /wp:paragraph -->";
+$carve_check('a shortcode spread over blocks renders', str_contains((string)apply_filters('the_content', $carve_split), '<strong>split</strong>'));
+$carve_fence = (new \WpCarve\Converter(['torchlight_enabled' => true] + \WpCarve\Settings::all()))->toHtml("{#s tabindex=0 style=\"color:red\"}\n``` php\nx\n```\n");
+$carve_check(
+    'a fence keeps its tabindex through wp_kses',
+    preg_match('/<pre[^>]* id="s" style="color:\s?red" tabindex="0"/', $carve_fence) === 1,
+    $carve_snippet($carve_fence),
 );
 $carve_check('the shortcode keeps paragraphs apart', str_contains($carve_code_html, "<p>one</p>\n<p>two</p>"), $carve_code_html);
 $carve_code_post = wp_insert_post(wp_slash(['post_title' => 'Shortcode chart', 'post_content' => $carve_code_source, 'post_status' => 'publish']));
@@ -954,6 +959,19 @@ $carve_rest_data = rest_do_request($carve_rest)->get_data();
 $carve_check('a REST edit changes the source', $carve_raw() === "*third* {$carve_sample}", $carve_raw());
 $carve_check('REST gives editors the source', ($carve_rest_data['content']['raw'] ?? '') === "*third* {$carve_sample}");
 wp_set_current_user($carve_rest_user);
+
+$carve_stripped = get_comment($carve_comment)->comment_content;
+$carve_rest = new WP_REST_Request('PUT', "/wp/v2/comments/{$carve_comment}");
+$carve_rest->set_param('content', $carve_stripped);
+wp_set_current_user((int)get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID'])[0]);
+rest_do_request($carve_rest);
+$carve_check('a REST edit may remove the same tags as WordPress', $carve_raw() === $carve_stripped, $carve_raw());
+wp_set_current_user($carve_rest_user);
+update_comment_meta($carve_comment, '_wpcarve_raw', wp_slash("*third* {$carve_sample}"));
+$_POST['content'] = wp_slash($carve_stripped);
+wp_update_comment(['comment_ID' => $carve_comment, 'comment_content' => $_POST['content']]);
+unset($_POST['content']);
+$carve_check('a form edit may remove the same tags as WordPress', $carve_raw() === $carve_stripped, $carve_raw());
 
 $carve_plain = (int)wp_insert_comment(['comment_post_ID' => $carve_code_post, 'comment_content' => 'old', 'comment_approved' => 1]);
 wp_update_comment(['comment_ID' => $carve_plain, 'comment_content' => 'new']);
