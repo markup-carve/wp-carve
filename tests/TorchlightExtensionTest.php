@@ -31,6 +31,22 @@ class TorchlightExtensionTest extends TestCase
         $this->assertStringContainsString('data-line-start="3"', $html);
     }
 
+    public function testAFenceKeepsItsOtherAttributes(): void
+    {
+        $html = $this->render("{#sample .wide style=\"color:red\" tabindex=0 lang=en title=T data-x=1}\n``` php\nx\n```\n", 'github-light');
+
+        $this->assertStringStartsWith('<pre id="sample" style="color:red" tabindex="0" lang="en" class="wide" data-title="T" data-lang="php" data-x="1">', $html);
+    }
+
+    public function testACaptionedFenceKeepsItsAttributesOnTheFigureOnly(): void
+    {
+        $html = $this->render("{#sample tabindex=0}\n``` php\nx\n```\n^ Caption\n", 'github-light');
+
+        $this->assertStringStartsWith('<figure id="sample" tabindex="0">', $html);
+        $this->assertSame(1, substr_count($html, ' id='));
+        $this->assertSame(1, substr_count($html, ' tabindex='));
+    }
+
     public function testCodeLineOptionsHighlightTheRequestedRows(): void
     {
         foreach ([false, true] as $captioned) {

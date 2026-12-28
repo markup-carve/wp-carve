@@ -6,7 +6,8 @@
    within the paragraph finds the marks that hold no other one of their kind.
 
    A click removes one whole mark or adds one. A wrap that would not read back
-   as a mark, or would break another construct, is not written. */
+   as a mark, or would break another construct, is not written; the result then
+   carries `refused`, the text that tells the author why. */
 ( function () {
 	'use strict';
 
@@ -201,6 +202,11 @@
 
 	// Whether the wrap gave the mark and kept every construct that was there.
 	function reads( source, next, mark, start, end, open, close ) {
+		// The match without the engine does not see that two marks overlap.
+		if ( source.parts.some( ( part ) => ( part.start < start && part.end > start && part.end < end )
+			|| ( part.start > start && part.start < end && part.end > end ) ) ) {
+			return false;
+		}
 		const written = read( next );
 		const closeEnd = end + open.length + close.length;
 		if ( ! written.marks.some( ( span ) => span.mark === mark && span.openStart === start && span.closeEnd === closeEnd ) ) {
@@ -224,6 +230,26 @@
 				|| ( span.openEnd === start && span.closeStart === end )
 				|| ( inner.start === start && inner.end === end );
 		} );
+	}
+
+	function refusal() {
+		return window.wpCarveInlineToggleL10n?.refused
+			|| 'This format cannot start or end here. Select text inside one paragraph, without cutting other formatting in half.';
+	}
+
+	// Shows below a toolbar why the last click changed nothing, or clears it.
+	function report( toolbar, result ) {
+		let status = toolbar.nextElementSibling;
+		if ( ! status?.classList.contains( 'wpcarve-toolbar-status' ) ) {
+			if ( ! result.refused ) {
+				return;
+			}
+			status = toolbar.ownerDocument.createElement( 'p' );
+			status.className = 'wpcarve-toolbar-status';
+			status.setAttribute( 'role', 'status' );
+			toolbar.after( status );
+		}
+		status.textContent = result.refused || '';
 	}
 
 	function toggle( value, start, end, before, after, placeholder ) {
@@ -277,7 +303,7 @@
 		const next = value.slice( 0, start ) + open + content + close + value.slice( end );
 		const at = start + open.length;
 		if ( start !== end && ! reads( source, next, mark, start, end, open, close ) ) {
-			return { value: value, start: start, end: end };
+			return { value: value, start: start, end: end, refused: refusal() };
 		}
 
 		return { value: next, start: at, end: at + content.length };
@@ -314,5 +340,5 @@
 		return text + value.slice( at, end );
 	}
 
-	window.wpCarveInlineToggle = { toggle: toggle, strip: strip, isHeading: isHeading, afterWord: afterWord };
+	window.wpCarveInlineToggle = { toggle: toggle, strip: strip, isHeading: isHeading, afterWord: afterWord, report: report };
 }() );

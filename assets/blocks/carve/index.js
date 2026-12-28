@@ -889,6 +889,12 @@
 		function wrap( before, after, placeholder ) {
 			const { value, start, end } = sel();
 			const next = window.wpCarveInlineToggle.toggle( value, start, end, before, after, placeholder );
+			if ( next.refused ) {
+				const notices = wp.data.dispatch && wp.data.dispatch( 'core/notices' );
+				if ( notices && notices.createNotice ) {
+					notices.createNotice( 'info', next.refused, { id: 'wpcarve-inline-toggle', type: 'snackbar' } );
+				}
+			}
 			setVal( next.value, next.start, next.end );
 		}
 
