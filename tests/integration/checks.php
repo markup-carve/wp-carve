@@ -915,7 +915,7 @@ $carve_check(
 $carve_fence = (new \WpCarve\Converter(['torchlight_enabled' => true] + \WpCarve\Settings::all()))->toHtml("{#s tabindex=0 style=\"color:red\"}\n``` php\nx\n```\n");
 $carve_check(
     'a fence keeps its tabindex through wp_kses',
-    preg_match('/<pre[^>]* id="s" style="color:\s?red" tabindex="0"/', $carve_fence) === 1,
+    preg_match('/<pre(?=[^>]* id="s")(?=[^>]* style="color:\s?red)[^>]* tabindex="0"/', $carve_fence) === 1,
     $carve_snippet($carve_fence),
 );
 $carve_check('the shortcode keeps paragraphs apart', str_contains($carve_code_html, "<p>one</p>\n<p>two</p>"), $carve_code_html);

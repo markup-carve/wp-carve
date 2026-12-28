@@ -267,12 +267,13 @@ class Plugin
      */
     private static function restoreShortcodeText(string $text): string
     {
-        $text = (string)preg_replace('@<(script|style)[^>]*?>.*?</\1>@si', '', $text);
+        // wp_strip_all_tags() trims; the leading `|` keeps the indent of a list item.
+        $text = substr(wp_strip_all_tags('|' . $text), 1);
 
         return (string)preg_replace_callback(
             '/^[ \t]*:{3,}.*$/m',
             static fn (array $m): string => str_replace(['“', '”', '„'], '"', $m[0]),
-            html_entity_decode(strip_tags($text), ENT_QUOTES, 'UTF-8'),
+            html_entity_decode($text, ENT_QUOTES, 'UTF-8'),
         );
     }
 

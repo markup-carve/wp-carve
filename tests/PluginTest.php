@@ -244,6 +244,8 @@ class PluginTest extends TestCase
             'block tag in a code sample' => ["<p>```html</p>\n<div>x</div>\n<p>```</p>\n", "```html\n<div>x</div>\n```"],
             'paragraphs' => ["<p>one</p>\n<p>two</p>\n", "one\n\ntwo"],
             'paragraph blocks' => ["</p>\n\n\n<p class=\"wp-block-paragraph\">*a*<br>b</p>\n\n<h2 class=\"wp-block-heading\">T</h2>\n\n<p class=\"wp-block-paragraph\">c</p>\n<p>", "*a*\nb\n\nT\n\nc"],
+            'indented text after a code block' => ['- a&#10;&#10;  ```&#10;  x&#10;  ```&#10;&#10;  b', "- a\n\n  ```\n  x\n  ```\n\n  b"],
+            'indented text after a tag' => ["- a\n\n  ```\n  x\n  ```\n<!-- c -->\n  b", "- a\n\n  ```\n  x\n  ```\n\n  b"],
             'link of an embed' => ['a <a href="https://e.test">https://e.test</a>', 'a https://e.test'],
             'protected source' => ['&#10;`&lt;p&gt;`&#10;&#10;&#10;```&#10;&lt;br&gt;&#10;```&#10;', "`<p>`\n\n\n```\n<br>\n```"],
             'escaped tag' => ['<p>`&lt;b&gt;`</p>', '`<b>`'],
