@@ -54,6 +54,8 @@ class RenderController
                 'post_id' => ['type' => 'integer', 'default' => 0],
                 'bibliography' => ['type' => 'array', 'default' => []],
                 'citation_mode' => ['type' => 'string', 'enum' => ['numbered', 'author-date'], 'default' => 'numbered'],
+                // Set by the block editor, whose previews of one post are separate requests.
+                'block_id' => ['type' => 'string', 'default' => '', 'pattern' => '^[A-Za-z0-9-]{0,64}$'],
             ],
         ]);
 
@@ -185,6 +187,7 @@ class RenderController
             $bibliography = [];
         }
         $citationMode = (string)$request->get_param('citation_mode');
+        $blockId = (string)$request->get_param('block_id');
         $includes = $context === 'post' ? IncludePolicy::reportForPreview((int)$request->get_param('post_id'), $carve) : null;
 
         // Rendering is always sanitized (wp_kses on every path), so the preview
@@ -198,9 +201,11 @@ class RenderController
                 bibliography: $bibliography,
                 citationMode: $citationMode,
                 includes: $includes,
-                idPrefix: $context === 'comment'
-                    ? PartIds::forComment(0)
-                    : PartIds::forPost((int)$request->get_param('post_id'), $carve),
+                idPrefix: match (true) {
+                    $context === 'comment' => PartIds::forComment(0),
+                    $blockId !== '' => 'block-' . $blockId . '-',
+                    default => PartIds::forPost((int)$request->get_param('post_id'), $carve),
+                },
             );
         } catch (LengthException) {
             return self::tooLarge();

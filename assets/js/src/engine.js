@@ -49,6 +49,9 @@ export function renderOptions(settings = {}) {
   if (settings.softBreak === 'space' || settings.softBreak === 'br') {
     options.softBreak = settings.softBreak
   }
+  if (settings.idPrefix) {
+    options.idPrefix = String(settings.idPrefix)
+  }
   return { options, transforms: [] }
 }
 
