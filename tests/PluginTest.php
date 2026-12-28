@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace WpCarve\Test;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
 use WpCarve\Converter;
@@ -230,6 +231,27 @@ class PluginTest extends TestCase
             "::: tab \"Overview\"\nBody.\n:::",
             Plugin::restoreShortcodeSource($texturized),
         );
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function autopSourceProvider(): array
+    {
+        // Real wpautop output of the source next to it.
+        return [
+            'inline tag in a code sample' => ["<p>```html<br />\n<em>Hello</em><br />\n```</p>\n", "```html\n<em>Hello</em>\n```"],
+            'block tag in a code sample' => ["<p>```html</p>\n<div>x</div>\n<p>```</p>\n", "```html\n<div>x</div>\n```"],
+            'paragraphs' => ["<p>one</p>\n<p>two</p>\n", "one\n\ntwo"],
+            'tags with attributes' => ["<p>`<p class=\"a\">` and `<br>`</p>\n", '`<p class="a">` and `<br>`'],
+            'escaped tag' => ['<p>`&lt;b&gt;`</p>', '`<b>`'],
+        ];
+    }
+
+    #[DataProvider('autopSourceProvider')]
+    public function testRestoreShortcodeSourceRemovesOnlyWhatWpautopWrote(string $content, string $source): void
+    {
+        $this->assertSame($source, Plugin::restoreShortcodeSource($content));
     }
 
     public function testRestoreShortcodeSourceKeepsProseQuotesCurly(): void

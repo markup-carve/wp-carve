@@ -874,6 +874,94 @@ $carve_check('wp carve lint refuses an empty --rules', $carve_lint(' --rules=') 
 \WpCarve\Settings::update(['lint_rules' => (string)$carve_lint_saved]);
 wp_delete_post($carve_lint_id, true);
 
+// --- Typography off: WordPress leaves Carve text alone, other blocks keep theirs ---
+$carve_options = get_option(\WpCarve\Settings::OPTION);
+\WpCarve\Settings::update(['smart_typography' => false, 'enable_shortcode' => true]);
+$carve_text = "\"hello\" ... -- 'x' - 9x9 (tm)";
+$carve_text_block = serialize_block([
+    'blockName' => 'carve/markup',
+    'attrs' => ['carve' => $carve_text],
+    'innerBlocks' => [],
+    'innerHTML' => '',
+    'innerContent' => [],
+]) . "\n<!-- wp:paragraph --><p>\"other\"</p><!-- /wp:paragraph -->";
+$carve_text_html = (string)apply_filters('the_content', $carve_text_block);
+// A block theme texturizes the finished page once more.
+foreach (['the content' => $carve_text_html, 'a block theme page' => wptexturize($carve_text_html)] as $carve_place => $carve_html) {
+    $carve_check(
+        "a Carve block keeps its quotes and dashes in {$carve_place}",
+        str_contains(html_entity_decode($carve_html, ENT_QUOTES | ENT_HTML5), '<p>' . $carve_text . '</p>'),
+        $carve_snippet($carve_html),
+    );
+    $carve_check("another block keeps its typography in {$carve_place}", str_contains($carve_html, '&#8220;other&#8221;'), $carve_snippet($carve_html));
+}
+
+// --- [carve] in a classic post: tags in code samples, paragraphs, diagram scripts ---
+\WpCarve\Settings::update(['chart_enabled' => true]);
+$carve_code_source = "[carve]\none\n\ntwo\n\n```html\n<em>Hello</em>\n<div>x</div>\n```\n\n```chart\n{\"type\":\"bar\"}\n```\n[/carve]";
+$carve_code_html = (string)apply_filters('the_content', $carve_code_source);
+$carve_check(
+    'the shortcode keeps tags in a code sample',
+    str_contains($carve_code_html, "&lt;em&gt;Hello&lt;/em&gt;\n&lt;div&gt;x&lt;/div&gt;"),
+    $carve_code_html,
+);
+$carve_check('the shortcode keeps paragraphs apart', str_contains($carve_code_html, "<p>one</p>\n<p>two</p>"), $carve_code_html);
+$carve_code_post = wp_insert_post(wp_slash(['post_title' => 'Shortcode chart', 'post_content' => $carve_code_source, 'post_status' => 'publish']));
+$carve_code_query = $GLOBALS['wp_query'];
+$GLOBALS['wp_query'] = new WP_Query(['p' => $carve_code_post]);
+$GLOBALS['wp_query']->the_post();
+(new \WpCarve\Plugin())->enqueueFrontendAssets();
+$carve_check('a post with the shortcode loads the diagram scripts', wp_script_is('wpcarve-diagrams', 'enqueued'));
+$GLOBALS['wp_query'] = $carve_code_query;
+wp_reset_postdata();
+
+// --- Comments: an edit changes what readers see --------------------------------
+$carve_edits = new \WpCarve\CommentSource();
+if (has_filter('format_to_edit') === false) {
+    $carve_edits->register(true);
+}
+$carve_sample = "a < b `<div>`\n\n```html\n<div>Hi</div>\n```";
+$carve_comment = (int)wp_insert_comment([
+    'comment_post_ID' => $carve_code_post,
+    'comment_content' => wp_slash("*first* a &lt; b ``\n\n```html\nHi\n```"),
+    'comment_approved' => 1,
+    'comment_meta' => ['_wpcarve_raw' => "*first* {$carve_sample}", '_wpcarve_budget' => 'source_size'],
+]);
+$carve_raw = static fn (): string => (string)get_comment_meta($carve_comment, '_wpcarve_raw', true);
+wp_update_comment(['comment_ID' => $carve_comment, 'comment_author' => 'Someone']);
+$carve_check('an edit of the author keeps the comment source', $carve_raw() === "*first* {$carve_sample}", $carve_raw());
+
+require_once ABSPATH . 'wp-admin/includes/comment.php';
+$GLOBALS['comment'] = get_comment($carve_comment);
+$carve_check(
+    'the comment edit form shows the escaped source',
+    get_comment_to_edit($carve_comment)->comment_content === esc_textarea("*first* {$carve_sample}"),
+    get_comment_to_edit($carve_comment)->comment_content,
+);
+$carve_check(
+    'quick edit gets the source to escape itself',
+    apply_filters('comment_edit_pre', get_comment($carve_comment)->comment_content) === "*first* {$carve_sample}",
+);
+wp_update_comment(wp_slash(['comment_ID' => $carve_comment, 'comment_content' => "*second* \\* {$carve_sample}"]));
+$carve_check('an edited comment gets the new source with its tags', $carve_raw() === "*second* \\* {$carve_sample}", $carve_raw());
+$carve_check('an edit drops the budget note', get_comment_meta($carve_comment, '_wpcarve_budget', true) === '');
+
+$carve_rest_user = get_current_user_id();
+wp_set_current_user((int)get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID'])[0]);
+$carve_rest = new WP_REST_Request('PUT', "/wp/v2/comments/{$carve_comment}");
+$carve_rest->set_param('content', "*third* {$carve_sample}");
+$carve_rest_data = rest_do_request($carve_rest)->get_data();
+$carve_check('a REST edit changes the source', $carve_raw() === "*third* {$carve_sample}", $carve_raw());
+$carve_check('REST gives editors the source', ($carve_rest_data['content']['raw'] ?? '') === "*third* {$carve_sample}");
+wp_set_current_user($carve_rest_user);
+
+$carve_plain = (int)wp_insert_comment(['comment_post_ID' => $carve_code_post, 'comment_content' => 'old', 'comment_approved' => 1]);
+wp_update_comment(['comment_ID' => $carve_plain, 'comment_content' => 'new']);
+$carve_check('an edit does not turn a plain comment into Carve', !metadata_exists('comment', $carve_plain, '_wpcarve_raw'));
+unset($GLOBALS['comment']);
+wp_delete_post($carve_code_post, true);
+update_option(\WpCarve\Settings::OPTION, $carve_options);
+
 // --- Summary ------------------------------------------------------------------
 fwrite(STDOUT, "\n");
 if ($carve_failures !== []) {
