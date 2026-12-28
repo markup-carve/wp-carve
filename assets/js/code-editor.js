@@ -450,6 +450,9 @@
 		const range = selectionRange();
 		const next = window.wpCarveInlineToggle.toggle( value, range.start, range.end, open, close, '' );
 		applyEdit( next.value, next.start, next.end );
+		if ( toolbar ) {
+			window.wpCarveInlineToggle.report( toolbar, next );
+		}
 	}
 
 	function insertFootnote() {

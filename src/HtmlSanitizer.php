@@ -131,6 +131,10 @@ final class HtmlSanitizer
             // ungrouping the radios and breaking panel switching.
             'name' => true,
         ];
+        // Makes a scrolling code block reachable by keyboard.
+        foreach (['pre', 'figure'] as $tag) {
+            $allowed[$tag] = (array)($allowed[$tag] ?? []) + ['tabindex' => true];
+        }
         $allowed['label'] = [
             'for' => true,
             'class' => true,

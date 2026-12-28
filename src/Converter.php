@@ -824,6 +824,7 @@ class Converter
                 $node->syntax ?? '',
                 $attrs,
                 isset($diffBlocks[$key]),
+                $html,
             );
         };
     }

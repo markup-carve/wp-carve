@@ -10,6 +10,7 @@ if (!defined('ABSPATH')) {
 
 use WpCarve\Converter;
 use WpCarve\Includes\IncludePolicy;
+use WpCarve\LiteralText;
 use WpCarve\PartIds;
 use WpCarve\Plugin;
 
@@ -86,6 +87,6 @@ class CarveBlock
         // Escape the rendered markup at the block render callback's return, so
         // only allowlisted tags/attributes reach output (wp_kses is idempotent
         // over the already-sanitized converter output).
-        return sprintf('<div class="wpcarve">%s</div>', Converter::sanitizeHtml($html));
+        return sprintf('<div class="wpcarve">%s</div>', LiteralText::protect(Converter::sanitizeHtml($html)));
     }
 }

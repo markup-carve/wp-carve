@@ -112,7 +112,8 @@
 	// Innovation A: prefer the in-browser Carve engine for instant preview.
 	// `window.wpCarveEngine` is set by the optional carve-js module bundle
 	// (assets/js/vendor/carve.js). Falls back to the REST render endpoint.
-	function renderPreview( source, done, fail, profile, forceServer, context, bibliography, citationMode ) {
+	// `blockId` keeps the generated names and ids of two previews in one post apart.
+	function renderPreview( source, done, fail, profile, forceServer, context, bibliography, citationMode, blockId ) {
 		const engine = window.wpCarveEngine;
 		const ctx = context || 'post';
 		// The in-browser engine can't apply a WordPress content profile, nor the
@@ -123,7 +124,7 @@
 		const serverIncludes = cfg.includes && source.indexOf( '{{' ) !== -1;
 		if ( ctx === 'post' && ! forceServer && ! serverIncludes && ! profile && cfg.livePreview && engine && typeof engine.carveToHtml === 'function' ) {
 			try {
-				done( engine.carveToHtml( source, cfg.preview ) );
+				done( engine.carveToHtml( source, blockId ? { ...cfg.preview, idPrefix: 'block-' + blockId + '-' } : cfg.preview ) );
 				return;
 			} catch ( e ) {
 				// fall through to server render
@@ -137,7 +138,7 @@
 		wp.apiFetch( {
 			url: cfg.restRender,
 			method: 'POST',
-			data: { carve: source, context: ctx, profile: profile || '', post_id: postId, bibliography: bibliography || [], citation_mode: citationMode || 'numbered' },
+			data: { carve: source, context: ctx, profile: profile || '', post_id: postId, bibliography: bibliography || [], citation_mode: citationMode || 'numbered', block_id: blockId || '' },
 		} )
 			.then( ( res ) => done( res.html || '' ) )
 			.catch( ( error ) => fail( error.message || cfg.previewError || __( 'Preview failed.', 'carve-markup' ) ) );
@@ -770,7 +771,8 @@
 				true,
 				'post',
 				bibliography,
-				attributes.citationMode
+				attributes.citationMode,
+				clientId
 			);
 		};
 
@@ -887,6 +889,12 @@
 		function wrap( before, after, placeholder ) {
 			const { value, start, end } = sel();
 			const next = window.wpCarveInlineToggle.toggle( value, start, end, before, after, placeholder );
+			if ( next.refused ) {
+				const notices = wp.data.dispatch && wp.data.dispatch( 'core/notices' );
+				if ( notices && notices.createNotice ) {
+					notices.createNotice( 'info', next.refused, { id: 'wpcarve-inline-toggle', type: 'snackbar' } );
+				}
+			}
 			setVal( next.value, next.start, next.end );
 		}
 
@@ -1780,7 +1788,7 @@
 	} );
 
 	function NativeFragmentEdit( props ) {
-		const { attributes, setAttributes, name } = props;
+		const { attributes, setAttributes, name, clientId } = props;
 		const [ html, setHtml ] = useState( '' );
 		const timer = useRef( null );
 		const labels = {
@@ -1800,7 +1808,7 @@
 		};
 		useEffect( () => {
 			clearTimeout( timer.current );
-			timer.current = setTimeout( () => renderPreview( attributes.carve || '', setHtml ), 150 );
+			timer.current = setTimeout( () => renderPreview( attributes.carve || '', setHtml, undefined, '', false, 'post', [], '', clientId ), 150 );
 			return () => clearTimeout( timer.current );
 		}, [ attributes.carve ] );
 		return el(

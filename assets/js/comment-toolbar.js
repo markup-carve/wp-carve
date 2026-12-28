@@ -17,7 +17,7 @@
 
 	// A second click removes the mark: in Carve a doubled delimiter renders as
 	// literal text, so wrapping twice would break the markup.
-	function surround( ta, before, after ) {
+	function surround( ta, bar, before, after ) {
 		const next = window.wpCarveInlineToggle.toggle(
 			ta.value,
 			ta.selectionStart,
@@ -31,6 +31,7 @@
 		ta.selectionStart = next.start;
 		ta.selectionEnd = next.end;
 		ta.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+		window.wpCarveInlineToggle.report( bar, next );
 	}
 
 	function prefixLine( ta, prefix ) {
@@ -105,7 +106,7 @@
 				if ( b.action === 'link' ) {
 					insertLink( ta, cfg );
 				} else if ( b.wrap ) {
-					surround( ta, b.wrap[ 0 ], b.wrap[ 1 ] );
+					surround( ta, bar, b.wrap[ 0 ], b.wrap[ 1 ] );
 				} else if ( b.line ) {
 					prefixLine( ta, b.line );
 				}

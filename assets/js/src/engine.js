@@ -4,6 +4,7 @@
 // script; when it is absent the editor falls back to the REST endpoint.
 import { render, lint, parse, encodeTree, stringOffsetOfByte } from '@markup-carve/carve'
 import { codeGroup, details, imgFence, listTable, semanticSpan, smartQuotes, spoiler, tabNormalize, tabs } from '@markup-carve/carve/extensions'
+import { prefixGeneratedIds } from './generated-ids.js'
 import { analyzeDocument, semanticChanges } from './workbench.js'
 
 // The content extensions by the names of WpCarve\Extensions::CATALOG, so the
@@ -54,7 +55,12 @@ export function renderOptions(settings = {}) {
 
 export function carveToHtml(source, settings) {
   const { options } = renderOptions(settings)
-  return render(String(source ?? ''), options)
+  source = String(source ?? '')
+  if (settings?.idPrefix) {
+    const tree = parse(source, { extensions: options.extensions })
+    return prefixGeneratedIds(tree, String(settings.idPrefix), (idPrefix) => render(source, { ...options, idPrefix }))
+  }
+  return render(source, options)
 }
 
 // Resolves byte offsets to lines from one index: a long document can have

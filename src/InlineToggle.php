@@ -43,6 +43,9 @@ final class InlineToggle
                 $mtime ? (string)$mtime : WPCARVE_VERSION,
                 true,
             );
+            wp_localize_script(self::HANDLE, 'wpCarveInlineToggleL10n', [
+                'refused' => __('This format cannot start or end here. Select text inside one paragraph, without cutting other formatting in half.', 'carve-markup'),
+            ]);
         }
 
         return self::HANDLE;

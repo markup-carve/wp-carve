@@ -68,6 +68,8 @@ class Plugin
         // --- Rendering surfaces ---
         if (!empty($settings['enable_shortcode'])) {
             add_shortcode('carve', [$this, 'renderShortcode']);
+            // Before the embeds (8), blocks (9) and wpautop (10) of core.
+            add_filter('the_content', [self::class, 'protectShortcodeSource'], 7);
             add_filter('no_texturize_shortcodes', [$this, 'excludeShortcodeFromTexturize']);
         }
 
@@ -77,6 +79,7 @@ class Plugin
             add_action('manage_comments_custom_column', [$this, 'showCommentBudget'], 10, 2);
             add_filter('manage_edit-comments_columns', [$this, 'addCommentBudgetColumn']);
         }
+        (new CommentSource())->register(!empty($settings['enable_comments']));
 
         // Whole-post "render as Carve" mode (per-post meta toggle).
         (new PostMode())->register();
@@ -168,25 +171,72 @@ class Plugin
     }
 
     /**
+     * Writes tags and line breaks between `[carve]` and `[/carve]` as entities,
+     * which restoreShortcodeSource() decodes. wpautop would add its own `<p>` and
+     * `<br />`, which nobody can tell from those of a code sample afterwards.
+     *
+     * In a post of blocks only the Shortcode block holds typed source. The tags
+     * of other blocks come from the editor.
+     */
+    public static function protectShortcodeSource(string $content): string
+    {
+        if (!str_contains($content, '[carve')) {
+            return $content;
+        }
+        if (!has_blocks($content)) {
+            return self::encodeShortcodeSource($content);
+        }
+
+        return (string)preg_replace_callback(
+            '/(?<=<!-- wp:shortcode -->).*?(?=<!-- \/wp:shortcode -->)/s',
+            static fn (array $m): string => self::encodeShortcodeSource($m[0]),
+            $content,
+        );
+    }
+
+    private static function encodeShortcodeSource(string $content): string
+    {
+        return (string)preg_replace_callback(
+            '/' . get_shortcode_regex(['carve']) . '/s',
+            static function (array $m): string {
+                $source = (string)($m[5] ?? '');
+                // `[[carve]]` is text.
+                if ($source === '' || $m[1] === '[') {
+                    return $m[0];
+                }
+
+                return '[carve' . $m[3] . ']' . str_replace(["\r\n", "\n", '<', '>'], ['&#10;', '&#10;', '&lt;', '&gt;'], $source) . '[/carve]' . $m[6];
+            },
+            $content,
+        );
+    }
+
+    /**
      * Undo what the_content filters did to `[carve]` shortcode content before
-     * the shortcode ran: wpautop's tags, entity encoding, and - on fence
-     * opener lines only - typographic quotes. The no_texturize_shortcodes
-     * exclusion prevents the curling on this site, but content can still
-     * arrive pre-curled (widgets calling do_shortcode on texturized text, or
-     * quotes pasted from a word processor); on a `:::` line a typographic
-     * quote is never intended, so straightening is lossless there.
+     * the shortcode ran: tags, entity encoding, and - on fence opener lines
+     * only - typographic quotes. The no_texturize_shortcodes exclusion prevents
+     * the curling on this site, but content can still arrive pre-curled (widgets
+     * calling do_shortcode on texturized text, or quotes pasted from a word
+     * processor); on a `:::` line a typographic quote is never intended, so
+     * straightening is lossless there.
+     *
+     * Any tag left here did not pass protectShortcodeSource(), so WordPress or
+     * an editor wrote it. In a code block only paragraph tags and breaks are sure
+     * to be theirs, so the others stay.
      */
     public static function restoreShortcodeSource(string $content): string
     {
-        $raw = html_entity_decode(wp_strip_all_tags($content, false), ENT_QUOTES, 'UTF-8');
-
-        // Straighten quotes on `:::` lines outside fenced code blocks only -
-        // a code sample documenting a curly-quoted fence line must stay
-        // verbatim.
-        $lines = explode("\n", $raw);
+        $content = (string)preg_replace(
+            ['#</p>\s*<p(?:\s[^>]*)?>#', '#<br\s*/?>\n?#', '#</?p(?:\s[^>]*)?>#'],
+            ["\n\n", "\n", ''],
+            $content,
+        );
+        $source = [];
+        $text = [];
         $codeFence = null;
-        foreach ($lines as $i => $line) {
+        foreach (explode("\n", str_replace('&#10;', "\n", $content)) as $line) {
             if ($codeFence !== null) {
+                $source[] = html_entity_decode($line, ENT_QUOTES, 'UTF-8');
                 if (
                     preg_match('/^[ \t]*(`{3,}|~{3,})[ \t\r]*$/', $line, $m) === 1
                     && $m[1][0] === $codeFence[0]
@@ -197,17 +247,34 @@ class Plugin
 
                 continue;
             }
+            $text[] = $line;
             if (preg_match('/^[ \t]*(`{3,}|~{3,})/', $line, $m) === 1) {
                 $codeFence = $m[1];
-
-                continue;
-            }
-            if (preg_match('/^[ \t]*:{3,}/', $line) === 1) {
-                $lines[$i] = str_replace(['“', '”', '„'], '"', $line);
+                $source[] = self::restoreShortcodeText(implode("\n", $text));
+                $text = [];
             }
         }
+        if ($text !== []) {
+            $source[] = self::restoreShortcodeText(implode("\n", $text));
+        }
 
-        return implode("\n", $lines);
+        return trim(implode("\n", $source));
+    }
+
+    /**
+     * Text outside code blocks. A code sample documenting a curly-quoted fence
+     * line stays verbatim, so quotes are straightened only here.
+     */
+    private static function restoreShortcodeText(string $text): string
+    {
+        // wp_strip_all_tags() trims; the leading `|` keeps the indent of a list item.
+        $text = substr(wp_strip_all_tags('|' . $text), 1);
+
+        return (string)preg_replace_callback(
+            '/^[ \t]*:{3,}.*$/m',
+            static fn (array $m): string => str_replace(['“', '”', '„'], '"', $m[0]),
+            html_entity_decode($text, ENT_QUOTES, 'UTF-8'),
+        );
     }
 
     /**
@@ -219,7 +286,7 @@ class Plugin
      */
     private function wrap(string $html): string
     {
-        return $html === '' ? '' : '<div class="wpcarve">' . Converter::sanitizeHtml($html) . '</div>';
+        return $html === '' ? '' : '<div class="wpcarve">' . LiteralText::protect(Converter::sanitizeHtml($html)) . '</div>';
     }
 
     public function renderComment(string $text): string
@@ -429,6 +496,11 @@ class Plugin
         }
 
         return false;
+    }
+
+    private static function postHasShortcode(WP_Post $post): bool
+    {
+        return Settings::get('enable_shortcode') && has_shortcode((string)$post->post_content, 'carve');
     }
 
     public function maybeRenderPost(string $content): string
@@ -887,7 +959,6 @@ class Plugin
             return true;
         }
 
-        $shortcode = (bool)Settings::get('enable_shortcode');
         foreach ($this->queriedPosts() as $post) {
             if (
                 get_post_meta($post->ID, '_wpcarve_enabled', true)
@@ -900,7 +971,7 @@ class Plugin
             ) {
                 return true;
             }
-            if ($shortcode && has_shortcode((string)$post->post_content, 'carve')) {
+            if (self::postHasShortcode($post)) {
                 return true;
             }
         }
@@ -960,10 +1031,9 @@ class Plugin
         }
 
         $post = get_post();
-        // Carve is present either as whole-post mode (meta) or a Carve block;
-        // all such surfaces need the shared enhancements.
-        $hasCarveBlock = $post instanceof WP_Post && self::postHasCarveBlock($post);
-        if (!$post || (!get_post_meta($post->ID, '_wpcarve_enabled', true) && !$hasCarveBlock)) {
+        // Carve is present as whole-post mode (meta), a Carve block or the
+        // shortcode; all such surfaces need the shared enhancements.
+        if (!$post || (!get_post_meta($post->ID, '_wpcarve_enabled', true) && !self::postHasCarveBlock($post) && !self::postHasShortcode($post))) {
             return;
         }
         $content = (string)$post->post_content;

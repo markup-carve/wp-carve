@@ -285,4 +285,21 @@ class PartIdsTest extends TestCase
 
         $this->assertSame($converter->toHtml('A^[b]', 'editor'), $converter->toHtml('A^[b]', 'editor', idPrefix: 'P-'));
     }
+
+    public function testEqualBlocksHaveTheirOwnIdsInTheEditorPreview(): void
+    {
+        $names = [];
+        foreach (['0a1b-2', '3c4d-5'] as $blockId) {
+            $request = new WP_REST_Request();
+            $request->set_param('carve', "= Title\n\n" . sprintf(self::GROUP, 'x'));
+            $request->set_param('post_id', 42);
+            $request->set_param('block_id', $blockId);
+            $html = (string)(new RenderController(new Converter(Settings::defaults())))->render($request)->get_data()['html'];
+            $this->assertStringContainsString('id="Title"', $html);
+            preg_match('/<input\b[^>]* name="([^"]+)"/', $html, $m);
+            $names[] = $m[1];
+        }
+
+        $this->assertSame(['block-0a1b-2-codegroup-1', 'block-3c4d-5-codegroup-1'], $names);
+    }
 }

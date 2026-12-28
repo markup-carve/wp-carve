@@ -74,10 +74,11 @@ class TorchlightExtension
      * @param string $language The fence language.
      * @param array<string, mixed> $attrs Block attributes; `class` is a space-separated list.
      * @param bool $isDiff Whether the block or its figure carries the `diff` class.
+     * @param string $plain The engine's own block, whose other attributes are kept.
      *
      * @return string|null The highlighted HTML, or null to keep the engine's block.
      */
-    public function highlight(string $code, string $language, array $attrs = [], bool $isDiff = false): ?string
+    public function highlight(string $code, string $language, array $attrs = [], bool $isDiff = false, string $plain = ''): ?string
     {
         if ($this->engine === null) {
             return null;
@@ -138,12 +139,28 @@ class TorchlightExtension
                 $html = self::restoreDiffMarkers($html, $diffMarkers);
             }
             $html = self::highlightLines($html, (string)($attrs['data-highlight'] ?? ''));
+            $html = self::keepAttributes($html, $plain);
 
             return rtrim($this->reapplyPreAttributes($html, $language, $classes, $attrs, $diffMarkers !== [] ? ['has-diff'] : []), "\n") . "\n";
         } catch (Throwable) {
             // Unknown grammar / theme: keep the engine's plain output.
             return null;
         }
+    }
+
+    /**
+     * Copies `id`, `style`, `tabindex` and the like from the engine's `<pre>`,
+     * which has filtered and escaped them. `class`, `title` and `data-*` get
+     * their own treatment in reapplyPreAttributes().
+     */
+    private static function keepAttributes(string $html, string $plain): string
+    {
+        if (preg_match('/^\s*<pre\b([^>]*)>/', $plain, $pre) !== 1) {
+            return $html;
+        }
+        preg_match_all('/\s(?!(?:class|title|theme|data-[^\s=]*)=)[^\s="]+="[^"]*"/', $pre[1], $kept);
+
+        return str_starts_with($html, '<pre') ? '<pre' . implode('', $kept[0]) . substr($html, 4) : $html;
     }
 
     private static function highlightLines(string $html, string $value): string

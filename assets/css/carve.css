@@ -2038,6 +2038,21 @@ body[data-wpcarve-document-mode="split"] .wpcarve-scroll-sync {
 	background: #f3f4f6;
 }
 
+/* Why the last click on a format button changed nothing. */
+.wpcarve-toolbar-status {
+	margin: 0.4em 0;
+	font-size: 0.85em;
+}
+
+.wpcarve-toolbar-status:empty {
+	display: none;
+}
+
+.wpcarve-document-toolbar + .wpcarve-toolbar-status {
+	margin: 0;
+	padding: 0 10px 8px;
+}
+
 /* Write / Preview tabs above the comment field (parity with wp-djot). */
 .wpcarve-comment-tabs {
 	display: flex;

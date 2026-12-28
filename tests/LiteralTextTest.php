@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace WpCarve\Test;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use WpCarve\Blocks\CarveBlock;
+use WpCarve\Blocks\SlidesBlock;
+use WpCarve\Converter;
+use WpCarve\LiteralText;
+use WpCarve\Settings;
+
+class LiteralTextTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['smart_typography' => false];
+        $GLOBALS['shortcode_tags'] = ['gallery' => 'strlen'];
+        wpcarve_test_set_post(1, []);
+    }
+
+    protected function tearDown(): void
+    {
+        $GLOBALS['_wpcarve_test_options'] = [];
+        unset($GLOBALS['shortcode_tags'], $GLOBALS['_wpcarve_test_current_post']);
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function textProvider(): array
+    {
+        return [
+            'quotes' => ["<p>\"a\" 'b' ``</p>", '<p>&#34;a&#34; &#39;b&#39; &#96;&#96;</p>'],
+            'ellipsis and full stop' => ['<p>a... b.</p>', '<p>a&#46;.. b.</p>'],
+            'dashes' => ['<p>a -- b---c - d e-f</p>', '<p>a &#45;&#45; b&#45;&#45;&#45;c &#45; d e-f</p>'],
+            'dash next to a tag' => ['<b>a</b>- b', '<b>a</b>&#45; b'],
+            'dash next to a no-break space' => ["a\u{A0}- b", "a\u{A0}&#45; b"],
+            'times and trademark' => ['<p>9x9 ax9 (tm) (b)</p>', '<p>9&#120;9 ax9 &#40;tm) (b)</p>'],
+            'attributes and comments' => ['<a title="a -- b">x</a><!-- "c" -->', '<a title="a -- b">x</a><!-- "c" -->'],
+            'code' => ['<pre class="x"><code>"a"</code> "b"</pre>"c"', '<pre class="x"><code>"a"</code> "b"</pre>&#34;c&#34;'],
+            'shortcode' => ['[gallery ids="1,2"] [other a="b"]', '[gallery ids="1,2"] [other a=&#34;b&#34;]'],
+            'nothing to protect' => ['<p>ä &amp; b</p>', '<p>ä &amp; b</p>'],
+        ];
+    }
+
+    #[DataProvider('textProvider')]
+    public function testWritesTheCharactersOfWptexturizeAsEntities(string $html, string $expected): void
+    {
+        $this->assertSame($expected, LiteralText::protect($html));
+        $this->assertSame(html_entity_decode($html), html_entity_decode($expected));
+    }
+
+    public function testLeavesTheTextAloneWithSmartTypographyOn(): void
+    {
+        $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['smart_typography' => true];
+
+        $this->assertSame('<p>"a"</p>', LiteralText::protect('<p>"a"</p>'));
+    }
+
+    public function testBlocksAreProtected(): void
+    {
+        $converter = new Converter(Settings::all());
+        $attributes = ['carve' => '"hello" ... --'];
+
+        $this->assertSame('<div class="wpcarve"><p>&#34;hello&#34; &#46;.. &#45;&#45;</p></div>', (new CarveBlock($converter))->render($attributes));
+        $this->assertStringContainsString('<p>&#34;hello&#34; &#46;.. &#45;&#45;</p>', (new SlidesBlock($converter))->render($attributes));
+    }
+}

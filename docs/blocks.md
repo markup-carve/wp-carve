@@ -82,7 +82,8 @@ stripping a pair from it. With no selection, the caret inside a mark removes it
 and the caret anywhere else inserts a wrapped placeholder. Next to a letter or
 digit a bare `*` or `/` is text, so inside a word the buttons insert the braced
 form, as in `un{*believ*}able`. A selection that cuts across an existing mark of
-the same kind stays as it is, because no wrap around it would render.
+the same kind, or covers several paragraphs, stays as it is, because no wrap
+around it would render. The editor then shows a short message that says so.
 
 > [!NOTE]
 > Carve inline syntax differs from Markdown/Djot: `*strong*`, `/emphasis/`

@@ -17,7 +17,7 @@ function nodes(tree, type) {
 
 // The block's source textarea, driven through the real toolbar and keymap so
 // the assertions cover the plumbing as well as the arithmetic.
-function blockEditor(source, start, end) {
+function blockEditor(source, start, end, notices = []) {
   let edit;
   const hooks = [];
   let hookIndex = 0;
@@ -45,7 +45,11 @@ function blockEditor(source, start, end) {
       'RangeControl', 'TextControl', 'Modal', 'ToolbarGroup', 'ToolbarButton', 'ToolbarDropdownMenu',
     ].map(name => [name, name])),
     i18n: { __: text => text },
-    data: { select: () => null, useSelect: callback => callback(() => null) },
+    data: {
+      select: () => null,
+      useSelect: callback => callback(() => null),
+      dispatch: () => ({ createNotice: (status, text, options) => notices.push({ status, text, ...options }) }),
+    },
   };
   const window = { wp, wpCarve: {}, requestAnimationFrame: callback => callback() };
   runInNewContext(toggleSource, { window });
@@ -250,3 +254,64 @@ test('the comment Strong button removes the mark on a second click', () => {
   assert.equal(textarea.value, 'a text b');
   assert.deepEqual({ start: textarea.selectionStart, end: textarea.selectionEnd }, { start: 2, end: 6 });
 });
+
+// `*a` up to the middle of the mark, so no wrap can read back.
+const CUT = { source: 'a {_b c_} d', start: 0, end: 5 };
+
+test('the block editor says why a selection that cuts a mark gets no format', () => {
+  const notices = [];
+  const editor = blockEditor(CUT.source, CUT.start, CUT.end, notices).click('Strong (bold)');
+  assert.deepEqual(editor.state(), CUT);
+  assert.equal(notices.length, 1);
+  assert.match(notices[0].text, /cannot start or end here/);
+  assert.equal(notices[0].type, 'snackbar');
+  blockEditor('a b', 0, 1, notices).click('Strong (bold)');
+  assert.equal(notices.length, 1, 'a click that works says nothing');
+});
+
+test('the block editor says why a selection over two paragraphs gets no format', () => {
+  const notices = [];
+  assert.equal(blockEditor('a b\n\nc d', 0, 8, notices).click('Strong (bold)').state().source, 'a b\n\nc d');
+  assert.equal(notices.length, 1);
+});
+
+function page(html, script) {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML = html;
+  window.wp = {};
+  window.wpCarve = { codeEditor: null };
+  window.wpCarveComment = { previewUrl: '/preview' };
+  window.wpCarveInlineToggleL10n = { refused: 'Geht hier nicht.' };
+  runInNewContext(toggleSource, { window });
+  runInNewContext(script, { window, document, Event: window.Event, setTimeout, clearTimeout, fetch: () => new Promise(() => {}) });
+  document.dispatchEvent(new window.Event('DOMContentLoaded'));
+  return document;
+}
+
+for (const [name, html, script, id, button] of [
+  ['classic', '<div class="wpcarve-document-toolbar"><button data-wpcarve-action="wrap" data-wpcarve-open="*" data-wpcarve-close="*" data-wpcarve-insert="">B</button></div><textarea id="content"></textarea>', documentSource, 'content', '[data-wpcarve-action="wrap"]'],
+  ['comment', '<textarea id="comment"></textarea>', commentSource, 'comment', '.wpcarve-comment-toolbar button'],
+]) {
+  test(`the ${name} editor says below its toolbar why nothing changed, until a click works`, () => {
+    const document = page(html, script);
+    const textarea = document.getElementById(id);
+    const click = (value, start, end) => {
+      textarea.value = value;
+      textarea.setSelectionRange(start, end);
+      document.querySelector(button).click();
+    };
+    click('a b', 0, 1);
+    assert.equal(document.querySelector('[role="status"]'), null);
+    click(CUT.source, CUT.start, CUT.end);
+    assert.equal(textarea.value, CUT.source);
+    assert.equal(document.querySelector('[role="status"]').textContent, 'Geht hier nicht.');
+    click('a b', 0, 1);
+    assert.equal(textarea.value, '*a* b');
+    assert.equal(document.querySelectorAll('[role="status"]').length, 1);
+    assert.equal(document.querySelector('[role="status"]').textContent, '');
+    click(CUT.source, CUT.start, CUT.end);
+    document.body.click();
+    assert.equal(document.querySelector('[role="status"]').textContent, '', 'any other action clears it');
+  });
+}

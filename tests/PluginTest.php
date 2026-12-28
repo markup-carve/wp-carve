@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace WpCarve\Test;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
 use WpCarve\Converter;
@@ -230,6 +231,31 @@ class PluginTest extends TestCase
             "::: tab \"Overview\"\nBody.\n:::",
             Plugin::restoreShortcodeSource($texturized),
         );
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function autopSourceProvider(): array
+    {
+        // Real output of WordPress for the source next to it.
+        return [
+            'inline tag in a code sample' => ["<p>```html<br />\n<em>Hello</em><br />\n```</p>\n", "```html\n<em>Hello</em>\n```"],
+            'block tag in a code sample' => ["<p>```html</p>\n<div>x</div>\n<p>```</p>\n", "```html\n<div>x</div>\n```"],
+            'paragraphs' => ["<p>one</p>\n<p>two</p>\n", "one\n\ntwo"],
+            'paragraph blocks' => ["</p>\n\n\n<p class=\"wp-block-paragraph\">*a*<br>b</p>\n\n<h2 class=\"wp-block-heading\">T</h2>\n\n<p class=\"wp-block-paragraph\">c</p>\n<p>", "*a*\nb\n\nT\n\nc"],
+            'indented text after a code block' => ['- a&#10;&#10;  ```&#10;  x&#10;  ```&#10;&#10;  b', "- a\n\n  ```\n  x\n  ```\n\n  b"],
+            'indented text after a tag' => ["- a\n\n  ```\n  x\n  ```\n<!-- c -->\n  b", "- a\n\n  ```\n  x\n  ```\n\n  b"],
+            'link of an embed' => ['a <a href="https://e.test">https://e.test</a>', 'a https://e.test'],
+            'protected source' => ['&#10;`&lt;p&gt;`&#10;&#10;&#10;```&#10;&lt;br&gt;&#10;```&#10;', "`<p>`\n\n\n```\n<br>\n```"],
+            'escaped tag' => ['<p>`&lt;b&gt;`</p>', '`<b>`'],
+        ];
+    }
+
+    #[DataProvider('autopSourceProvider')]
+    public function testRestoreShortcodeSourceRemovesOnlyWhatWpautopWrote(string $content, string $source): void
+    {
+        $this->assertSame($source, Plugin::restoreShortcodeSource($content));
     }
 
     public function testRestoreShortcodeSourceKeepsProseQuotesCurly(): void

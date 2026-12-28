@@ -518,10 +518,10 @@ if (!function_exists('wp_strip_all_tags')) {
     {
         $text = strip_tags($text);
         if ($removeBreaks) {
-            $text = trim((string)preg_replace('/[\r\n\t ]+/', ' ', $text));
+            $text = (string)preg_replace('/[\r\n\t ]+/', ' ', $text);
         }
 
-        return $text;
+        return trim($text);
     }
 }
 
