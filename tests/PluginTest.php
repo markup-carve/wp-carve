@@ -238,12 +238,14 @@ class PluginTest extends TestCase
      */
     public static function autopSourceProvider(): array
     {
-        // Real wpautop output of the source next to it.
+        // Real output of WordPress for the source next to it.
         return [
             'inline tag in a code sample' => ["<p>```html<br />\n<em>Hello</em><br />\n```</p>\n", "```html\n<em>Hello</em>\n```"],
             'block tag in a code sample' => ["<p>```html</p>\n<div>x</div>\n<p>```</p>\n", "```html\n<div>x</div>\n```"],
             'paragraphs' => ["<p>one</p>\n<p>two</p>\n", "one\n\ntwo"],
-            'tags with attributes' => ["<p>`<p class=\"a\">` and `<br>`</p>\n", '`<p class="a">` and `<br>`'],
+            'paragraph blocks' => ["</p>\n\n\n<p class=\"wp-block-paragraph\">*a*<br>b</p>\n\n<h2 class=\"wp-block-heading\">T</h2>\n\n<p class=\"wp-block-paragraph\">c</p>\n<p>", "*a*\nb\n\nT\n\nc"],
+            'link of an embed' => ['a <a href="https://e.test">https://e.test</a>', 'a https://e.test'],
+            'protected source' => ['&#10;`&lt;p&gt;`&#10;&#10;&#10;```&#10;&lt;br&gt;&#10;```&#10;', "`<p>`\n\n\n```\n<br>\n```"],
             'escaped tag' => ['<p>`&lt;b&gt;`</p>', '`<b>`'],
         ];
     }

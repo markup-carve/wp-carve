@@ -26,6 +26,11 @@ final class CommentSource
     public const META = '_wpcarve_raw';
 
     /**
+     * Whether edit forms and REST clients were given the source.
+     */
+    private bool $rendered = false;
+
+    /**
      * The last comment text WordPress started to filter, slashed.
      */
     private string $submitted = '';
@@ -52,6 +57,7 @@ final class CommentSource
      */
     public function register(bool $rendered): void
     {
+        $this->rendered = $rendered;
         // Also with comments off: a later switch back on must not show an old source.
         add_filter('pre_comment_content', [$this, 'remember'], PHP_INT_MIN);
         add_filter('wp_update_comment_data', [$this, 'compare'], PHP_INT_MAX, 2);
@@ -97,7 +103,7 @@ final class CommentSource
         }
         $source = (string)wp_unslash($this->submitted);
         // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Compared only; core has checked the request.
-        $explicit = $this->submitted === $this->requested || $this->submitted === ($_POST['content'] ?? null);
+        $explicit = $this->rendered && ($this->submitted === $this->requested || $this->submitted === ($_POST['content'] ?? null));
         $before = get_comment($id);
         if ($before !== null && ($explicit || self::lines($source) !== self::lines((string)$before->comment_content))) {
             $this->edited[$id] = $source;

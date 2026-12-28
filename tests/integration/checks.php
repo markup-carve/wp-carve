@@ -903,7 +903,15 @@ $carve_check(
 $carve_check('the shortcode keeps a URL on its own line', str_contains($carve_code_html, 'https://example.test/page'), $carve_code_html);
 $carve_check('an escaped shortcode stays text', str_contains((string)apply_filters('the_content', '[[carve]*a*[/carve]]'), '[carve]*a*[/carve]'));
 $carve_split = "<!-- wp:paragraph -->\n<p>[carve]</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>*split*</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>[/carve]</p>\n<!-- /wp:paragraph -->";
-$carve_check('a shortcode spread over blocks renders', str_contains((string)apply_filters('the_content', $carve_split), '<strong>split</strong>'));
+$carve_check('a shortcode spread over blocks renders', str_contains((string)apply_filters('the_content', $carve_split), '<div class="wpcarve"><p><strong>split</strong></p></div>'));
+$carve_check(
+    'the Shortcode block keeps paragraph tags in a code sample',
+    str_contains((string)apply_filters('the_content', "<!-- wp:shortcode -->\n[carve]\n```html\n<p>a</p>\n\n<p>b</p>\n```\n[/carve]\n<!-- /wp:shortcode -->"), "&lt;p&gt;a&lt;/p&gt;\n\n&lt;p&gt;b&lt;/p&gt;\n</code>"),
+);
+$carve_check(
+    'the shortcode in a block attribute leaves the block alone',
+    str_contains((string)apply_filters('the_content', '<!-- wp:search {"label":"[carve]"} /-->' . "\n\n<p>close [/carve]</p>"), '<form'),
+);
 $carve_fence = (new \WpCarve\Converter(['torchlight_enabled' => true] + \WpCarve\Settings::all()))->toHtml("{#s tabindex=0 style=\"color:red\"}\n``` php\nx\n```\n");
 $carve_check(
     'a fence keeps its tabindex through wp_kses',
@@ -972,6 +980,15 @@ $_POST['content'] = wp_slash($carve_stripped);
 wp_update_comment(['comment_ID' => $carve_comment, 'comment_content' => $_POST['content']]);
 unset($_POST['content']);
 $carve_check('a form edit may remove the same tags as WordPress', $carve_raw() === $carve_stripped, $carve_raw());
+
+update_comment_meta($carve_comment, '_wpcarve_raw', wp_slash("*third* {$carve_sample}"));
+$carve_off = new \WpCarve\CommentSource();
+$carve_off->remember(wp_slash($carve_stripped));
+$_POST['content'] = wp_slash($carve_stripped);
+$carve_off->compare(['comment_content' => $carve_stripped], ['comment_ID' => $carve_comment]);
+unset($_POST['content']);
+$carve_off->store($carve_comment);
+$carve_check('with Carve comments off, an unchanged form keeps the source', $carve_raw() === "*third* {$carve_sample}", $carve_raw());
 
 $carve_plain = (int)wp_insert_comment(['comment_post_ID' => $carve_code_post, 'comment_content' => 'old', 'comment_approved' => 1]);
 wp_update_comment(['comment_ID' => $carve_plain, 'comment_content' => 'new']);

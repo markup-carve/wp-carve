@@ -174,19 +174,34 @@ class Plugin
      * Writes tags and line breaks between `[carve]` and `[/carve]` as entities,
      * which restoreShortcodeSource() decodes. wpautop would add its own `<p>` and
      * `<br />`, which nobody can tell from those of a code sample afterwards.
+     *
+     * In a post of blocks only the Shortcode block holds typed source. The tags
+     * of other blocks come from the editor.
      */
     public static function protectShortcodeSource(string $content): string
     {
         if (!str_contains($content, '[carve')) {
             return $content;
         }
+        if (!has_blocks($content)) {
+            return self::encodeShortcodeSource($content);
+        }
 
+        return (string)preg_replace_callback(
+            '/(?<=<!-- wp:shortcode -->).*?(?=<!-- \/wp:shortcode -->)/s',
+            static fn (array $m): string => self::encodeShortcodeSource($m[0]),
+            $content,
+        );
+    }
+
+    private static function encodeShortcodeSource(string $content): string
+    {
         return (string)preg_replace_callback(
             '/' . get_shortcode_regex(['carve']) . '/s',
             static function (array $m): string {
                 $source = (string)($m[5] ?? '');
-                // `[[carve]]` is text, and a source spread over blocks needs their comments.
-                if ($source === '' || $m[1] === '[' || str_contains($source, '<!-- wp:') || str_contains($source, '<!-- /wp:')) {
+                // `[[carve]]` is text.
+                if ($source === '' || $m[1] === '[') {
                     return $m[0];
                 }
 
@@ -198,27 +213,30 @@ class Plugin
 
     /**
      * Undo what the_content filters did to `[carve]` shortcode content before
-     * the shortcode ran: wpautop's tags, entity encoding, and - on fence
-     * opener lines only - typographic quotes. The no_texturize_shortcodes
-     * exclusion prevents the curling on this site, but content can still
-     * arrive pre-curled (widgets calling do_shortcode on texturized text, or
-     * quotes pasted from a word processor); on a `:::` line a typographic
-     * quote is never intended, so straightening is lossless there.
+     * the shortcode ran: tags, entity encoding, and - on fence opener lines
+     * only - typographic quotes. The no_texturize_shortcodes exclusion prevents
+     * the curling on this site, but content can still arrive pre-curled (widgets
+     * calling do_shortcode on texturized text, or quotes pasted from a word
+     * processor); on a `:::` line a typographic quote is never intended, so
+     * straightening is lossless there.
+     *
+     * Any tag left here did not pass protectShortcodeSource(), so WordPress or
+     * an editor wrote it. In a code block only paragraph tags and breaks are sure
+     * to be theirs, so the others stay.
      */
     public static function restoreShortcodeSource(string $content): string
     {
-        // Only what wpautop writes: every other tag is part of the source. Content
-        // that did not pass protectShortcodeSource() arrives here with its tags.
-        $raw = (string)preg_replace(['#</p>\s*<p>#', '#<br />\n?#', '#</?p>#'], ["\n\n", "\n", ''], $content);
-        $raw = trim(html_entity_decode($raw, ENT_QUOTES, 'UTF-8'));
-
-        // Straighten quotes on `:::` lines outside fenced code blocks only -
-        // a code sample documenting a curly-quoted fence line must stay
-        // verbatim.
-        $lines = explode("\n", $raw);
+        $content = (string)preg_replace(
+            ['#</p>\s*<p(?:\s[^>]*)?>#', '#<br\s*/?>\n?#', '#</?p(?:\s[^>]*)?>#'],
+            ["\n\n", "\n", ''],
+            $content,
+        );
+        $source = [];
+        $text = [];
         $codeFence = null;
-        foreach ($lines as $i => $line) {
+        foreach (explode("\n", str_replace('&#10;', "\n", $content)) as $line) {
             if ($codeFence !== null) {
+                $source[] = html_entity_decode($line, ENT_QUOTES, 'UTF-8');
                 if (
                     preg_match('/^[ \t]*(`{3,}|~{3,})[ \t\r]*$/', $line, $m) === 1
                     && $m[1][0] === $codeFence[0]
@@ -229,17 +247,33 @@ class Plugin
 
                 continue;
             }
+            $text[] = $line;
             if (preg_match('/^[ \t]*(`{3,}|~{3,})/', $line, $m) === 1) {
                 $codeFence = $m[1];
-
-                continue;
-            }
-            if (preg_match('/^[ \t]*:{3,}/', $line) === 1) {
-                $lines[$i] = str_replace(['“', '”', '„'], '"', $line);
+                $source[] = self::restoreShortcodeText(implode("\n", $text));
+                $text = [];
             }
         }
+        if ($text !== []) {
+            $source[] = self::restoreShortcodeText(implode("\n", $text));
+        }
 
-        return implode("\n", $lines);
+        return trim(implode("\n", $source));
+    }
+
+    /**
+     * Text outside code blocks. A code sample documenting a curly-quoted fence
+     * line stays verbatim, so quotes are straightened only here.
+     */
+    private static function restoreShortcodeText(string $text): string
+    {
+        $text = (string)preg_replace('@<(script|style)[^>]*?>.*?</\1>@si', '', $text);
+
+        return (string)preg_replace_callback(
+            '/^[ \t]*:{3,}.*$/m',
+            static fn (array $m): string => str_replace(['“', '”', '„'], '"', $m[0]),
+            html_entity_decode(strip_tags($text), ENT_QUOTES, 'UTF-8'),
+        );
     }
 
     /**
