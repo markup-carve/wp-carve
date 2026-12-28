@@ -220,7 +220,7 @@ class Plugin
      */
     private function wrap(string $html): string
     {
-        return $html === '' ? '' : '<div class="wpcarve">' . Converter::sanitizeHtml($html) . '</div>';
+        return $html === '' ? '' : '<div class="wpcarve">' . LiteralText::protect(Converter::sanitizeHtml($html)) . '</div>';
     }
 
     public function renderComment(string $text): string
