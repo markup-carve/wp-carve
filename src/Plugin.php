@@ -77,6 +77,7 @@ class Plugin
             add_action('manage_comments_custom_column', [$this, 'showCommentBudget'], 10, 2);
             add_filter('manage_edit-comments_columns', [$this, 'addCommentBudgetColumn']);
         }
+        (new CommentSource())->register(!empty($settings['enable_comments']));
 
         // Whole-post "render as Carve" mode (per-post meta toggle).
         (new PostMode())->register();
