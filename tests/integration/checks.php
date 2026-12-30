@@ -1,17 +1,7 @@
 <?php
 
 // No declare(strict_types) here: this file is executed via `wp eval-file`, which
-
-use Torchlight\Engine\Engine;
-use WpCarve\Admin\PostEditor;
-use WpCarve\Admin\RevisionDiff;
-use WpCarve\Blocks\CarveBlock;
-use WpCarve\Blocks\DeactivationConverter;
-use WpCarve\CommentSource;
-use WpCarve\Converter;
-use WpCarve\Migration\Migrator;
-use WpCarve\Plugin;
-use WpCarve\Settings;// wraps it in eval() where a strict_types declaration is illegal.
+// wraps it in eval() where a strict_types declaration is illegal.
 
 /**
  * Integration checks for Carve Markup (wpcarve).
@@ -113,32 +103,30 @@ $native_post_id = wp_insert_post([
 $native_post = get_post($native_post_id);
 $carve_check(
     'native-only posts are detected as Carve',
-    $native_post instanceof WP_Post && Plugin::postHasCarveBlock($native_post),
+    $native_post instanceof WP_Post && \WpCarve\Plugin::postHasCarveBlock($native_post),
 );
 wp_delete_post($native_post_id, true);
 $carve_check(
     'native source extraction is lossless',
-    Plugin::carveFromBlocks($native_serialized) === "::: tip\nKept source\n:::",
+    \WpCarve\Plugin::carveFromBlocks($native_serialized) === "::: tip\nKept source\n:::",
 );
 $nested_native = serialize_block([
     'blockName' => 'core/group',
     'attrs' => [],
-    'innerBlocks' => [
-        [
-            'blockName' => 'carve/admonition',
-            'attrs' => ['carve' => "::: warning\nNested source\n:::\n"],
-            'innerBlocks' => [],
-            'innerHTML' => '',
-            'innerContent' => [],
-        ],
-    ],
+    'innerBlocks' => [[
+        'blockName' => 'carve/admonition',
+        'attrs' => ['carve' => "::: warning\nNested source\n:::\n"],
+        'innerBlocks' => [],
+        'innerHTML' => '',
+        'innerContent' => [],
+    ]],
     'innerHTML' => '',
     'innerContent' => [null],
 ]);
 $mixed_nested = $native_serialized . "\n" . $nested_native;
 $carve_check(
     'source extraction includes nested native blocks',
-    str_contains(Plugin::carveFromBlocks($mixed_nested), 'Nested source'),
+    str_contains(\WpCarve\Plugin::carveFromBlocks($mixed_nested), 'Nested source'),
 );
 
 // --- REST routes registered ---------------------------------------------------
@@ -150,14 +138,14 @@ $carve_check('REST comment-preview route registered', isset($routes['/carve/v1/p
 // --- Public comment preview: gated on the comment setting ---------------------
 // With Carve comment rendering off (the default), the unauthenticated endpoint
 // refuses instead of running the renderer for anyone.
-update_option(Settings::OPTION, ['enable_comments' => false]);
+update_option(\WpCarve\Settings::OPTION, ['enable_comments' => false]);
 $disabled_request = new WP_REST_Request('POST', '/carve/v1/preview-comment');
 $disabled_request->set_param('carve', '*strong*');
 $disabled_response = rest_get_server()->dispatch($disabled_request);
 $carve_check('comment preview refuses when comments disabled', $disabled_response->get_status() === 403);
 
 // Enable Carve comment rendering for the remaining preview checks.
-update_option(Settings::OPTION, ['enable_comments' => true]);
+update_option(\WpCarve\Settings::OPTION, ['enable_comments' => true]);
 
 // --- Public comment preview renders with the comment pipeline ------------------
 $preview_request = new WP_REST_Request('POST', '/carve/v1/preview-comment');
@@ -268,7 +256,7 @@ $postId = wp_insert_post([
 ]);
 update_post_meta($postId, '_wpcarve_enabled', '1');
 $GLOBALS['post'] = get_post($postId);
-$documentEditor = new PostEditor(new Converter([]));
+$documentEditor = new \WpCarve\Admin\PostEditor(new \WpCarve\Converter([]));
 $carve_check('Carve Documents use the dedicated source editor', $documentEditor->forceClassic(true, get_post($postId)) === false);
 $content = apply_filters('the_content', get_post($postId)->post_content);
 $carve_check(
@@ -337,7 +325,7 @@ $breakId = wp_insert_post([
     'post_content' => "First Carve section.\n\n{.page-break}\n***\n\nSecond Carve section.",
 ]);
 update_post_meta($breakId, '_wpcarve_enabled', '1');
-Settings::update(['split_page_breaks' => true]);
+\WpCarve\Settings::update(['split_page_breaks' => true]);
 $renderBreak = static function (int $page, bool $blockOutput) use ($breakId): string {
     set_query_var('page', $page);
     $GLOBALS['post'] = get_post($breakId);
@@ -388,7 +376,7 @@ $carve_check(
     !str_contains($classicBreak, 'post-nav-links') && str_contains((string)wp_link_pages(['echo' => 0]), 'post-nav-links'),
     $carve_snippet($classicBreak),
 );
-Settings::update(['split_page_breaks' => false]);
+\WpCarve\Settings::update(['split_page_breaks' => false]);
 $unsplitBreak = $renderBreak(1, true);
 $carve_check(
     'disabled page splitting keeps the break and adds no links',
@@ -400,8 +388,8 @@ set_query_var('page', '');
 wp_delete_post($breakId, true);
 
 // --- Comment safe mode strips dangerous HTML ---------------------------------
-if (class_exists(Converter::class)) {
-    $converter = new Converter([]);
+if (class_exists(\WpCarve\Converter::class)) {
+    $converter = new \WpCarve\Converter([]);
     $commentHtml = $converter->toHtml('Hello <script>alert(1)</script> there', 'comment');
     $carve_check(
         'comment context does not emit a raw <script>',
@@ -411,8 +399,8 @@ if (class_exists(Converter::class)) {
 }
 
 // --- Sanitization wp_kses layer ------------------------------------------------
-if (class_exists(Converter::class)) {
-    $converter = new Converter([]);
+if (class_exists(\WpCarve\Converter::class)) {
+    $converter = new \WpCarve\Converter([]);
 
     // Generated markup the allowlist must keep: task-list checkboxes.
     $taskHtml = $converter->toHtml("- [x] done\n- [ ] open\n- [/] Review");
@@ -427,7 +415,7 @@ if (class_exists(Converter::class)) {
     // Raw HTML is a Full-profile capability, written with Djot's `=html` raw
     // block. There the engine emits author raw HTML verbatim (RAW_HTML_ALLOW), so
     // wp_kses is the authoritative gate that must drop scripts and event handlers.
-    $fullConverter = new Converter(['post_profile' => 'full']);
+    $fullConverter = new \WpCarve\Converter(['post_profile' => 'full']);
     $evilHtml = $fullConverter->toHtml("```=html\n<div onclick=\"alert(1)\">x</div><script>alert(2)</script>\n```");
     $carve_check(
         'full profile: wp_kses drops script tags and event-handler attributes',
@@ -456,7 +444,7 @@ if (class_exists(Converter::class)) {
     // wp_kses runs inside toHtml, so cached/pre-filter output is already clean.
     $carve_check(
         'Converter::sanitizeHtml drops disallowed attributes',
-        !str_contains(Converter::sanitizeHtml('<p onclick="x()">hi</p>'), 'onclick'),
+        !str_contains(\WpCarve\Converter::sanitizeHtml('<p onclick="x()">hi</p>'), 'onclick'),
     );
 }
 
@@ -468,21 +456,21 @@ if (class_exists(Converter::class)) {
 // so a future allowlist change that regresses them fails here.
 $carve_check(
     'kses keeps the radio group name (tab / code-group panel switching)',
-    str_contains(Converter::sanitizeHtml('<input type="radio" name="grp" class="c" checked>'), 'name="grp"'),
+    str_contains(\WpCarve\Converter::sanitizeHtml('<input type="radio" name="grp" class="c" checked>'), 'name="grp"'),
 );
 $carve_check(
     'kses keeps label for/class',
-    str_contains(Converter::sanitizeHtml('<label for="x" class="c">t</label>'), 'for="x"'),
+    str_contains(\WpCarve\Converter::sanitizeHtml('<label for="x" class="c">t</label>'), 'for="x"'),
 );
 $carve_check(
     'kses keeps a media-embed iframe with allow/loading',
     (static function (): bool {
-        $h = Converter::sanitizeHtml('<iframe src="https://example.com/e" allow="fullscreen" loading="lazy"></iframe>');
+        $h = \WpCarve\Converter::sanitizeHtml('<iframe src="https://example.com/e" allow="fullscreen" loading="lazy"></iframe>');
 
         return str_contains($h, '<iframe') && str_contains($h, 'allow="fullscreen"') && str_contains($h, 'loading="lazy"');
     })(),
 );
-$carve_media_html = (new Converter(['media_embed_enabled' => true]))->toHtml("Watch :youtube[dQw4w9WgXcQ]\n");
+$carve_media_html = (new \WpCarve\Converter(['media_embed_enabled' => true]))->toHtml("Watch :youtube[dQw4w9WgXcQ]\n");
 $carve_check(
     'a media embed renders a sanitized youtube iframe when the setting is on',
     str_contains($carve_media_html, '<iframe') && str_contains($carve_media_html, 'src="//www.youtube.com/embed/dQw4w9WgXcQ') && str_contains($carve_media_html, 'allowfullscreen'),
@@ -490,14 +478,14 @@ $carve_check(
 );
 $carve_check(
     'kses keeps the data-carve-json diagram config attribute',
-    str_contains(Converter::sanitizeHtml('<div class="chart" data-carve-json="{&quot;a&quot;:1}"></div>'), 'data-carve-json'),
+    str_contains(\WpCarve\Converter::sanitizeHtml('<div class="chart" data-carve-json="{&quot;a&quot;:1}"></div>'), 'data-carve-json'),
 );
 
 // End-to-end: a highlighted `{.diff}` fence must keep BOTH the token spans and
 // the diff row classes through wp_kses. toHtml() sanitizes on the way out, so
 // anything missing here was dropped by the real filter, not by the extension.
-if (class_exists(Engine::class)) {
-    $carve_diff_converter = new Converter([
+if (class_exists(\Torchlight\Engine\Engine::class)) {
+    $carve_diff_converter = new \WpCarve\Converter([
         'torchlight_enabled' => true,
         'torchlight_theme' => 'github-light',
     ]);
@@ -515,7 +503,7 @@ if (class_exists(Engine::class)) {
 
 // End-to-end: a ```chart fence must survive wp_kses as a data attribute (the
 // <script> carrier is stripped) and ship the accessible data-table fallback.
-$chartConverter = new Converter(['chart_enabled' => true]);
+$chartConverter = new \WpCarve\Converter(['chart_enabled' => true]);
 $chartHtml = $chartConverter->toHtml("```chart\n{\"type\":\"bar\",\"data\":{\"labels\":[\"A\"],\"datasets\":[{\"label\":\"S\",\"data\":[1]}]}}\n```");
 $carve_check(
     'chart config survives kses as a data attribute, not a script',
@@ -573,8 +561,8 @@ $carve_inc_root = $carve_inc_base . '/root';
 wp_mkdir_p($carve_inc_root);
 file_put_contents($carve_inc_root . '/chapter.crv', "Included chapter text.\n");
 file_put_contents($carve_inc_base . '/secret.crv', "Secret outside the root.\n");
-$carve_inc_settings = get_option(Settings::OPTION, []);
-update_option(Settings::OPTION, ['include_root' => $carve_inc_root] + (is_array($carve_inc_settings) ? $carve_inc_settings : []));
+$carve_inc_settings = get_option(\WpCarve\Settings::OPTION, []);
+update_option(\WpCarve\Settings::OPTION, ['include_root' => $carve_inc_root] + (is_array($carve_inc_settings) ? $carve_inc_settings : []));
 $carve_inc_prev_user = get_current_user_id();
 $carve_inc_author = wp_insert_user([
     'user_login' => 'carve-inc-author-' . wp_generate_password(6, false),
@@ -670,7 +658,7 @@ if ($carve_inc_rest_id > 0) {
 }
 require_once ABSPATH . 'wp-admin/includes/user.php';
 wp_delete_user((int)$carve_inc_author);
-update_option(Settings::OPTION, $carve_inc_settings);
+update_option(\WpCarve\Settings::OPTION, $carve_inc_settings);
 wp_set_current_user($carve_inc_prev_user);
 
 // --- Generated ids stay apart between the parts of a page ---------------------
@@ -707,7 +695,7 @@ $carve_check('heading ids carry no prefix', str_contains($carve_ids_html, 'id="S
 preg_match_all('/ id="(p\d+-[^"]*)"/', $GLOBALS['post']->post_content, $carve_ids_saved);
 $carve_check('the saved fallback HTML has the ids of the page', $carve_ids_saved[1] === $carve_ids_found[1]);
 $GLOBALS['post'] = $carve_ids_previous;
-(new DeactivationConverter())->convertPost($carve_ids_post);
+(new \WpCarve\Blocks\DeactivationConverter())->convertPost($carve_ids_post);
 preg_match_all('/ id="(p\d+-[^"]*)"/', get_post($carve_ids_post)->post_content, $carve_ids_static);
 $carve_check(
     'the conversion to static HTML writes the ids of the page',
@@ -754,7 +742,7 @@ $carve_check(
 
 // The mask is anchored to <img>. An iframe pointed at the same URI WOULD run
 // script in the SVG document, so it must keep being stripped.
-$carve_svg_iframe = Converter::sanitizeHtml(
+$carve_svg_iframe = \WpCarve\Converter::sanitizeHtml(
     '<iframe src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3C%2Fsvg%3E"></iframe>',
 );
 $carve_check(
@@ -764,7 +752,7 @@ $carve_check(
 );
 
 // Same for a link: nothing but an <img> src is unmasked.
-$carve_svg_link = Converter::sanitizeHtml(
+$carve_svg_link = \WpCarve\Converter::sanitizeHtml(
     '<a href="data:image/svg+xml,%3Csvg%3E%3C%2Fsvg%3E">x</a>',
 );
 $carve_check(
@@ -780,7 +768,7 @@ $carve_check(
 // short-circuits when the input holds no svg data URI at all, so without it the
 // media-type pattern would never be the thing deciding and this check could not
 // see a loosened one.
-$carve_svg_other_type = Converter::sanitizeHtml(
+$carve_svg_other_type = \WpCarve\Converter::sanitizeHtml(
     '<img src="data:image/svg+xml,%3Csvg%3E%3C%2Fsvg%3E" alt="ok">'
     . '<img src="data:text/html,%3Cb%3Ex%3C%2Fb%3E" alt="x">',
 );
@@ -796,7 +784,7 @@ $carve_check(
 // value charset alone does not let it through. So the charset restriction is
 // redundant defense here rather than the thing doing the work, and this check
 // pins the outcome, not that one clause.
-$carve_svg_raw_value = Converter::sanitizeHtml(
+$carve_svg_raw_value = \WpCarve\Converter::sanitizeHtml(
     '<img src="data:image/svg+xml,%3Csvg%3E%3C%2Fsvg%3E" alt="ok">'
     . '<img src="data:image/svg+xml,<svg onload=alert(1)></svg>" alt="x">',
 );
@@ -829,7 +817,7 @@ $carve_revision_from->post_content = '<!-- wp:paragraph --><p>Old intro</p><!-- 
     . '<!-- wp:carve/markup ' . wp_json_encode(['carve' => "## Status\n\n- [ ] Draft"]) . ' /-->';
 $carve_revision_to->post_content = '<!-- wp:paragraph --><p>New intro</p><!-- /wp:paragraph -->'
     . '<!-- wp:carve/markup ' . wp_json_encode(['carve' => "## Status\n\n- [x] Draft\n- [/] Review"]) . ' /-->';
-$carve_revision_fields = (new RevisionDiff())->filter(
+$carve_revision_fields = (new \WpCarve\Admin\RevisionDiff())->filter(
     [['id' => 'post_content', 'name' => 'Content', 'diff' => 'raw serialized block']],
     $carve_revision_from,
     $carve_revision_to,
@@ -856,8 +844,8 @@ $carve_check(
 wp_delete_post($carve_revision_post_id, true);
 
 // --- Lint rules: setting and `wp carve lint --rules` ----------------------------
-$carve_lint_saved = Settings::get('lint_rules');
-Settings::update(['lint_rules' => '']);
+$carve_lint_saved = \WpCarve\Settings::get('lint_rules');
+\WpCarve\Settings::update(['lint_rules' => '']);
 $carve_lint_id = wp_insert_post([
     'post_title' => 'Carve lint rules',
     'post_status' => 'draft',
@@ -877,21 +865,21 @@ $carve_lint_off = $carve_lint();
 $carve_check('style rule off by default in wp carve lint', $carve_lint_off !== null && !str_contains($carve_lint_off, 'heading-marker-mixed'), (string)$carve_lint_off);
 $carve_lint_on = $carve_lint(' --rules=heading-marker-mixed:on');
 $carve_check('wp carve lint --rules turns a style rule on', $carve_lint_on !== null && str_contains($carve_lint_on, 'heading-marker-mixed'), (string)$carve_lint_on);
-Settings::update(['lint_rules' => "heading-marker-mixed: on\n"]);
+\WpCarve\Settings::update(['lint_rules' => "heading-marker-mixed: on\n"]);
 $carve_lint_setting = $carve_lint();
 $carve_check('lint_rules setting turns a style rule on', $carve_lint_setting !== null && str_contains($carve_lint_setting, 'heading-marker-mixed'), (string)$carve_lint_setting);
 $carve_lint_replaced = $carve_lint(' --rules=heading-marker-mixed:off');
 $carve_check('wp carve lint --rules replaces the setting', $carve_lint_replaced !== null && !str_contains($carve_lint_replaced, 'heading-marker-mixed'), (string)$carve_lint_replaced);
 $carve_check('wp carve lint refuses an empty --rules', $carve_lint(' --rules=') === null);
-Settings::update(['lint_rules' => (string)$carve_lint_saved]);
+\WpCarve\Settings::update(['lint_rules' => (string)$carve_lint_saved]);
 wp_delete_post($carve_lint_id, true);
 
 // --- Typography off: WordPress leaves Carve text alone, other blocks keep theirs ---
-$carve_options = get_option(Settings::OPTION);
-Settings::update(['smart_typography' => false, 'enable_shortcode' => true]);
+$carve_options = get_option(\WpCarve\Settings::OPTION);
+\WpCarve\Settings::update(['smart_typography' => false, 'enable_shortcode' => true]);
 $carve_text = "\"hello\" ... -- 'x' - 9x9 (tm)";
 // The registered block keeps the settings of the start of the request.
-$carve_text_render = (new CarveBlock(new Converter(Settings::all())))->render(['carve' => $carve_text]);
+$carve_text_render = (new \WpCarve\Blocks\CarveBlock(new \WpCarve\Converter(\WpCarve\Settings::all())))->render(['carve' => $carve_text]);
 $carve_text_html = wptexturize($carve_text_render . "\n<p>\"other\"</p>");
 // A block theme texturizes the finished page once more.
 foreach (['the content' => $carve_text_html, 'a block theme page' => wptexturize($carve_text_html)] as $carve_place => $carve_html) {
@@ -904,7 +892,7 @@ foreach (['the content' => $carve_text_html, 'a block theme page' => wptexturize
 }
 
 // --- [carve] in a classic post: tags in code samples, paragraphs, diagram scripts ---
-Settings::update(['chart_enabled' => true]);
+\WpCarve\Settings::update(['chart_enabled' => true]);
 $carve_code_source = "[carve]\none\n\ntwo\n\n```html\n<em>Hello</em>\n<div>x</div>\n\n\n<p class=\"a\">y</p><br />\n<p>z</p>\n```\n\nhttps://example.test/page\n\n```chart\n{\"type\":\"bar\"}\n```\n[/carve]";
 $carve_code_html = (string)apply_filters('the_content', $carve_code_source);
 $carve_check(
@@ -924,7 +912,7 @@ $carve_check(
     'the shortcode in a block attribute leaves the block alone',
     str_contains((string)apply_filters('the_content', '<!-- wp:search {"label":"[carve]"} /-->' . "\n\n<p>close [/carve]</p>"), '<form'),
 );
-$carve_fence = (new Converter(['torchlight_enabled' => true] + Settings::all()))->toHtml("{#s tabindex=0 style=\"color:red\"}\n``` php\nx\n```\n");
+$carve_fence = (new \WpCarve\Converter(['torchlight_enabled' => true] + \WpCarve\Settings::all()))->toHtml("{#s tabindex=0 style=\"color:red\"}\n``` php\nx\n```\n");
 $carve_check(
     'a fence keeps its tabindex through wp_kses',
     preg_match('/<pre(?=[^>]* id="s")(?=[^>]* style="color:\s?red)[^>]* tabindex="0"/', $carve_fence) === 1,
@@ -935,7 +923,7 @@ $carve_code_post = wp_insert_post(wp_slash(['post_title' => 'Shortcode chart', '
 $carve_code_query = $GLOBALS['wp_query'];
 $GLOBALS['wp_query'] = new WP_Query(['p' => $carve_code_post]);
 $GLOBALS['wp_query']->the_post();
-(new Plugin())->enqueueFrontendAssets();
+(new \WpCarve\Plugin())->enqueueFrontendAssets();
 $carve_check('a post with the shortcode loads the diagram scripts', wp_script_is('wpcarve-diagrams', 'enqueued'));
 $GLOBALS['wp_query'] = $carve_code_query;
 wp_reset_postdata();
@@ -946,7 +934,7 @@ $carve_migrated = wp_insert_post(wp_slash([
     'post_status' => 'publish',
     'post_content' => "First <b>one</b>.\n\nSecond.\n\n[carve]\n= Sub\n\nA *b* /c/\n\n- item\n[/carve]\n\nInline [carve]*x*[/carve] end.",
 ]));
-(new Migrator())->migrate($carve_migrated);
+(new \WpCarve\Migration\Migrator())->migrate($carve_migrated);
 $carve_migrated_source = get_post($carve_migrated)->post_content;
 $carve_check(
     'migration keeps paragraphs and [carve] source',
@@ -965,7 +953,7 @@ $carve_check(
 wp_reset_postdata();
 
 // --- Comments: an edit changes what readers see --------------------------------
-$carve_edits = new CommentSource();
+$carve_edits = new \WpCarve\CommentSource();
 if (has_filter('format_to_edit') === false) {
     $carve_edits->register(true);
 }
@@ -1018,7 +1006,7 @@ unset($_POST['content']);
 $carve_check('a form edit may remove the same tags as WordPress', $carve_raw() === $carve_stripped, $carve_raw());
 
 update_comment_meta($carve_comment, '_wpcarve_raw', wp_slash("*third* {$carve_sample}"));
-$carve_off = new CommentSource();
+$carve_off = new \WpCarve\CommentSource();
 $carve_off->remember(wp_slash($carve_stripped));
 $_POST['content'] = wp_slash($carve_stripped);
 $carve_off->compare(['comment_content' => $carve_stripped], ['comment_ID' => $carve_comment]);
@@ -1031,7 +1019,7 @@ wp_update_comment(['comment_ID' => $carve_plain, 'comment_content' => 'new']);
 $carve_check('an edit does not turn a plain comment into Carve', !metadata_exists('comment', $carve_plain, '_wpcarve_raw'));
 unset($GLOBALS['comment']);
 wp_delete_post($carve_code_post, true);
-update_option(Settings::OPTION, $carve_options);
+update_option(\WpCarve\Settings::OPTION, $carve_options);
 
 // --- Summary ------------------------------------------------------------------
 fwrite(STDOUT, "\n");

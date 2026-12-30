@@ -14,6 +14,7 @@ use WpCarve\Ingest\PasteController;
  * pasted blob when `from=auto`. A wrong guess silently converts with the wrong
  * grammar, so the detection order (bbcode, html, markdown, then djot) is worth
  * pinning.
+ *
  */
 #[UsesClass(PasteController::class)]
 class PasteControllerTest extends TestCase
@@ -48,7 +49,7 @@ class PasteControllerTest extends TestCase
     public function testFallsBackToDjot(): void
     {
         // Single-asterisk strong is Djot, not Markdown; no HTML/BBCode markers.
-        $this->assertSame('djot', $this->sniff('A line with *strong* and _emphasis_.'));
+        $this->assertSame('djot', $this->sniff("A line with *strong* and _emphasis_."));
     }
 
     public function testBbcodeWinsOverHtmlWhenBothPresent(): void

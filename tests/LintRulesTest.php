@@ -18,9 +18,6 @@ use WpCarve\Settings;
 #[UsesClass(Settings::class)]
 class LintRulesTest extends TestCase
 {
-    /**
-     * @var string
-     */
     private const MIXED_HEADINGS = "# One\n\n== Two\n";
 
     protected function tearDown(): void
@@ -43,7 +40,7 @@ class LintRulesTest extends TestCase
             'namespaced id' => ['a11y/image-alt: off', ['a11y/image-alt' => 'off'], []],
             'unknown rule' => ['no-such-rule: on', [], ['no-such-rule: on']],
             'bad state' => ['plus-attach: maybe', [], ['plus-attach: maybe']],
-            'non-ascii comment stays a comment' => ['# ✅ heading-marker-mixed: on', [], []],
+            'non-ascii comment stays a comment' => ["# ✅ heading-marker-mixed: on", [], []],
             'platform rule needs platforms' => ['platform-issue-reference: on', [], ['platform-issue-reference: on']],
             'void rule' => ['table-row-without-closing-pipe: on', [], ['table-row-without-closing-pipe: on']],
             'windows newlines' => ["plus-attach: on\r\nbare-html-tag: off", ['plus-attach' => 'on', 'bare-html-tag' => 'off'], []],
@@ -51,7 +48,6 @@ class LintRulesTest extends TestCase
     }
 
     /**
-     * @param string $text
      * @param array<string, string> $rules
      * @param array<int, string> $invalid
      */

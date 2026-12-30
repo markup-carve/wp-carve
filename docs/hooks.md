@@ -182,6 +182,15 @@ add_filter('wpcarve_lint_rules', function (array $rules): array {
 });
 ```
 
+### `wpcarve_upgrade_command`
+
+The command `wp carve upgrade` runs, as a list of the program and its leading
+arguments. Defaults to the `--carve` value or `carve`.
+
+```php
+add_filter('wpcarve_upgrade_command', fn (array $command): array => ['/opt/carve/bin/carve']);
+```
+
 ### `wpcarve_internal_hosts`
 
 Hosts that count as this site, so everything else is external. Used when

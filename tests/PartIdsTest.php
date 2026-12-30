@@ -19,7 +19,6 @@ use WpCarve\PartIds;
 use WpCarve\Plugin;
 use WpCarve\Rest\RenderController;
 use WpCarve\Settings;
-use function update_comment_meta;
 
 /**
  * Parts of one page are rendered on their own, so the ids the engine numbers
@@ -172,13 +171,11 @@ class PartIdsTest extends TestCase
         $html = (new Converter(Settings::all()))->toHtml($source, idPrefix: 'P-');
 
         foreach (
-            [
-                '<h1 id="Setup">', '<h2 id="Über-uns">', '<a href="#Über-uns">', 'class="permalink" href="#Setup"',
-                '<span id="fn1">', '<a href="#fn1">to span</a>', '<a href="#Setup">to heading</a>', '<a href="#other">elsewhere</a>',
-                '<p id="codegroup-1">', ' name="tabs-1"', ' id="ref"', '<p id="inner">',
+            ['<h1 id="Setup">', '<h2 id="Über-uns">', '<a href="#Über-uns">', 'class="permalink" href="#Setup"',
+            '<span id="fn1">', '<a href="#fn1">to span</a>', '<a href="#Setup">to heading</a>', '<a href="#other">elsewhere</a>',
+            '<p id="codegroup-1">', ' name="tabs-1"', ' id="ref"', '<p id="inner">',
             // The engine moves its own id out of the way of the authored one.
-                '<a id="P-fnref1" href="#P-fn1-2" role="doc-noteref">', '<li id="P-fn1-2">',
-            ] as $expected
+            '<a id="P-fnref1" href="#P-fn1-2" role="doc-noteref">', '<li id="P-fn1-2">'] as $expected
         ) {
             $this->assertStringContainsString($expected, $html);
         }
@@ -266,7 +263,7 @@ class PartIdsTest extends TestCase
         $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['enable_comments' => true, 'comment_profile' => 'article'];
         $source = "# Setup\n\n[own]{#respond} [up](#Setup) Note[^a]\n\n[^a]: One\n";
         $GLOBALS['_wpcarve_budget_comment'] = (object)['comment_ID' => 19];
-        update_comment_meta(19, '_wpcarve_raw', $source);
+        \update_comment_meta(19, '_wpcarve_raw', $source);
         $html = $this->plugin()->renderComment('');
 
         $this->assertStringContainsString('<h1 id="comment-19-Setup">', $html);

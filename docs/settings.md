@@ -77,6 +77,7 @@ Each diagram renderer is off by default; its JavaScript loads only on pages that
 
 With `diagram_export` enabled (off by default), hovering a rendered diagram on the front end reveals a **Download** control (and, for the SVG renderers - Mermaid, Graphviz, WaveDrom, ABC, PlantUML - a **Copy SVG**). SVG diagrams export as `.svg`; canvas renderers (Chart.js, Vega-Lite) export as `.png`. The block-editor preview stays chrome-free.
 | `torchlight_theme` | `github-light` | Default Torchlight theme name (override per block with a `{theme=...}` attribute line). |
+| `torchlight_theme_dark` | `''` | Second theme for visitors who prefer a dark color scheme. Empty uses one theme. |
 | `torchlight_line_numbers` | `false` | Show Torchlight line numbers for every highlighted code block. |
 | `normalize_tabs` | `false` | Replace each tab in code blocks and code spans with spaces (the engine's tab-normalize transform). The visual-editor seed keeps the tabs. |
 | `tab_width` | `2` | Spaces per tab when normalizing, `0` to `16`. |
