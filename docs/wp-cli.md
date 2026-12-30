@@ -100,9 +100,8 @@ The HTML importer reads only `data-carve-*` carrier attributes; the older
 `data-djot-*` prefix is treated as an ordinary `data-*` attribute.
 
 The plugin's own `[carve]` shortcode does **not** count as a blocking
-shortcode. Its tags stay in the post and the Carve source between them is not
-converted; a source of several lines gets blank lines around it. A shortcode in
-a place without room for that, such as a table cell, is flagged for review.
+shortcode. It stays in the post exactly as written and renders as before. A
+shortcode in a place the import drops, such as a script, is flagged for review.
 
 The blank lines of a classic post are its paragraphs, and single line breaks
 become hard breaks, as WordPress shows them. Migrated posts get `_wpcarve_enabled = 1` so the `the_content`

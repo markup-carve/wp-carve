@@ -11,7 +11,7 @@ if (!defined('ABSPATH')) {
 use WP_Post;
 use WpCarve\Ingest\Importer;
 use WpCarve\Ingest\ImporterUnavailable;
-use WpCarve\Settings;
+use WpCarve\ShortcodeRegions;
 
 /**
  * Migrate existing post content into Carve, with a safety analysis first.
@@ -178,11 +178,10 @@ class Migrator
      */
     private function import(string $source, string $content): array
     {
-        $regions = Settings::get('enable_shortcode') ? new ShortcodeRegions($content) : null;
-        $result = Importer::import($source, self::withParagraphs($source, $regions->masked ?? $content));
-        $restored = $regions === null ? $result['value'] : $regions->restore($result['value']);
-        if ($restored !== null) {
-            $result['value'] = $restored;
+        $regions = new ShortcodeRegions($content);
+        $result = Importer::import($source, self::withParagraphs($source, $regions->masked));
+        if ($regions->keptIn($result['value'])) {
+            $result['value'] = $regions->restore($result['value']);
 
             return $result;
         }
@@ -190,7 +189,7 @@ class Migrator
         $result = Importer::import($source, self::withParagraphs($source, $content));
         $result['report']['diagnostics'][] = [
             'code' => 'carve-shortcode-rewritten',
-            'message' => 'A [carve] shortcode stands where its source cannot stay as written.',
+            'message' => 'A [carve] shortcode stands where the import does not keep text.',
             'severity' => 'warning',
             'fidelity' => 'approximated',
             'element' => 'carve',
@@ -208,9 +207,7 @@ class Migrator
     private function sourceFormat(string $content): string
     {
         // Carve inside the shortcode says nothing about the text around it.
-        $text = Settings::get('enable_shortcode') ? (new ShortcodeRegions($content))->masked : $content;
-
-        return $this->detectMarkdown($text) ? 'markdown' : 'html';
+        return $this->detectMarkdown((new ShortcodeRegions($content))->masked) ? 'markdown' : 'html';
     }
 
     private function detectMarkdown(string $content): bool
@@ -222,20 +219,24 @@ class Migrator
 
     private function hasComplexShortcodes(string $content): bool
     {
+        // The source in our own shortcode is not run again.
+        $content = (new ShortcodeRegions($content))->masked;
         // Text such as `[gallery](2025)` still runs a registered shortcode.
         $registered = array_diff(array_keys((array)($GLOBALS['shortcode_tags'] ?? [])), ['carve']);
         if (preg_match_all('#\[/?([^<>&/\[\]\x00-\x20=]++)#', $content, $m) > 0 && array_intersect($registered, $m[1]) !== []) {
             return true;
         }
-        // Our own [carve] tag is fine; Markdown links and `[x]` tasks are no shortcodes.
-        if (!preg_match_all('/\[(?!x\])([a-z][a-z0-9_-]*)(?:\/?\]|\s[^\[\]]*+\])(?![(\[:])/i', $content, $m)) {
+        if (!preg_match_all('/\[(?!x\])([a-z][a-z0-9_-]*)(\/?|\s[^\[\]]*+)\](?=(\(|\[[^\[\]]*+\])?)/i', $content, $m, PREG_SET_ORDER)) {
             return false;
         }
-        // `[label]` of a link definition is a Markdown reference.
-        preg_match_all('/^ {0,3}\[([a-z][a-z0-9_-]*)\]:' . self::TARGET . '/im', $content, $labels);
-        $known = ['carve', ...array_map('strtolower', $labels[1])];
-        foreach ($m[1] as $tag) {
-            if (!in_array(strtolower($tag), $known, true)) {
+        // Markdown links are no shortcodes, but `[a][b]` is one only with a definition of `[b]`.
+        preg_match_all('/^ {0,3}\[([^\[\]]+)\]:' . self::TARGET . '/m', $content, $labels);
+        $labels = array_map('strtolower', $labels[1]);
+        foreach ($m as $match) {
+            $label = strtolower($match[1] . $match[2]);
+            $after = strtolower($match[3] ?? '');
+            $link = ($after === '(' && !str_contains($match[2], '=')) || in_array($after === '' || $after === '[]' ? $label : trim($after, '[]'), $labels, true);
+            if (!$link && strtolower($match[1]) !== 'carve') {
                 return true;
             }
         }

@@ -928,28 +928,35 @@ $carve_check('a post with the shortcode loads the diagram scripts', wp_script_is
 $GLOBALS['wp_query'] = $carve_code_query;
 wp_reset_postdata();
 
-// --- Migration of a classic post with a [carve] shortcode ----------------------
-$carve_migrated = wp_insert_post(wp_slash([
-    'post_title' => 'Migrated',
-    'post_status' => 'publish',
-    'post_content' => "First <b>one</b>.\n\nSecond.\n\n[carve]\n= Sub\n\nA *b* /c/\n\n- item\n[/carve]\n\nInline [carve]*x*[/carve] end.",
-]));
+// --- Migration of a classic post with [carve] shortcodes -----------------------
+$carve_regions = "[carve]\n= Sub\n\nA *b* /c/[^1]\n\n```html\n<em>\"x\"</em> &amp;\n```\n\n[^1]: one\n[/carve]\n\nInline [carve]*x*[/carve] and/ or.\n\n[carve]Second[^1]\n\n[^1]: two\n[/carve]";
+$carve_migrated = wp_insert_post(wp_slash(['post_title' => 'Migrated', 'post_status' => 'publish', 'post_content' => "First <b>one</b>.\n\nSecond.\n\n" . $carve_regions]));
+$carve_parts = static function () use ($carve_migrated): array {
+    $GLOBALS['post'] = get_post($carve_migrated);
+    $html = (string)apply_filters('the_content', $GLOBALS['post']->post_content);
+    preg_match_all('#<div class="wpcarve">((?:(?!<div class="wpcarve">).)*?)</div>#s', $html, $m);
+
+    return [$html, array_map(static fn (string $part): string => html_entity_decode($part, ENT_QUOTES | ENT_HTML5), $m[1])];
+};
+[$carve_classic_html, $carve_classic_parts] = $carve_parts();
 (new \WpCarve\Migration\Migrator())->migrate($carve_migrated);
 $carve_migrated_source = get_post($carve_migrated)->post_content;
 $carve_check(
     'migration keeps paragraphs and [carve] source',
-    $carve_migrated_source === "First *one*.\n\nSecond.\n\n[carve]\n\n= Sub\n\nA *b* /c/\n\n- item\n\n[/carve]\n\nInline [carve]*x*[/carve] end.\n",
+    $carve_migrated_source === "First *one*.\n\nSecond.\n\n" . $carve_regions . "\n",
     $carve_migrated_source,
 );
-$GLOBALS['post'] = get_post($carve_migrated);
-$carve_migrated_html = (string)apply_filters('the_content', $carve_migrated_source);
-$carve_check(
-    'a migrated [carve] shortcode renders once, with its formatting',
-    str_contains($carve_migrated_html, '>Sub</h1>') && str_contains($carve_migrated_html, '<p>A <strong>b</strong> <em>c</em></p>')
-        && str_contains($carve_migrated_html, '<p>Inline <strong>x</strong> end.</p>')
-        && substr_count($carve_migrated_html, 'class="wpcarve"') === 1 && !str_contains($carve_migrated_html, 'carve]'),
-    $carve_migrated_html,
-);
+foreach ([false, true] as $carve_cache) {
+    \WpCarve\Settings::update(['render_cache' => $carve_cache]);
+    wp_update_post(['ID' => $carve_migrated, 'post_title' => 'Migrated again']);
+    [$carve_migrated_html, $carve_migrated_parts] = $carve_parts();
+    $carve_check(
+        'a migrated post renders its [carve] shortcodes as before' . ($carve_cache ? ' from the cache' : ''),
+        count($carve_classic_parts) === 3 && array_slice($carve_migrated_parts, -3) === $carve_classic_parts
+            && str_contains($carve_migrated_html, "<p>First <strong>one</strong>.</p>\n<p>Second.</p>") && !str_contains($carve_migrated_html, 'carve]'),
+        $carve_classic_html . "\n---\n" . $carve_migrated_html,
+    );
+}
 wp_reset_postdata();
 
 // --- Comments: an edit changes what readers see --------------------------------

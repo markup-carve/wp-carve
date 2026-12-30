@@ -16,6 +16,7 @@ use WpCarve\Includes\IncludePolicy;
 use WpCarve\PartIds;
 use WpCarve\Plugin;
 use WpCarve\Settings;
+use WpCarve\ShortcodeRegions;
 
 /**
  * Innovation E: render Carve to HTML at save time and cache it in post meta, so
@@ -83,13 +84,15 @@ class RenderCache
         $safe = Plugin::safeForAuthor((int)$post->post_author);
         $includes = IncludePolicy::reportForPost($post);
         try {
-            $html = $this->converter->toHtml($post->post_content, 'post', null, $safe, [], includes: $includes, idPrefix: PartIds::forPost($postId, $post->post_content));
+            $regions = new ShortcodeRegions($post->post_content);
+            $html = $this->converter->toHtml($regions->masked, 'post', null, $safe, [], includes: $includes, idPrefix: PartIds::forPost($postId, $post->post_content));
         } catch (LengthException) {
             // Over the profile's length limit: the post is saved, there is just nothing to cache.
             delete_post_meta($postId, self::META_KEY);
 
             return;
         }
+        $html = $regions->restoreInHtml($html);
         // update_post_meta() expects slashed input and unslashes once when
         // storing; without wp_slash a single backslash (e.g. the `\(` math
         // delimiters carve-php emits) would be eaten. wp_slash protects them.

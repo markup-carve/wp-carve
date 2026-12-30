@@ -168,8 +168,7 @@ class Converter
         // editor seed must not carry them: they render <abbr> spans that serialize
         // back into per-post source (freezing a global setting into the post). So
         // the editor context renders the source alone.
-        $visible = in_array($context, ['post', 'feed'], true) ? ShortcodeTags::hide($carve) : $carve;
-        $source = $context === 'editor' ? $carve : (new HostPresentation($this->settings))->withAbbreviations($visible);
+        $source = $context === 'editor' ? $carve : (new HostPresentation($this->settings))->withAbbreviations($carve);
         $options = $this->optionsFor($context, $profileOverride);
         $citationTransforms = [];
         $generatedIds = null;
@@ -197,7 +196,7 @@ class Converter
                 throw new LengthException('Input length exceeds the profile limit');
             }
 
-            return (string)apply_filters('wpcarve_rendered_html', ShortcodeTags::clean($this->simpleHtml($visible, $context), $carve), $carve, $context);
+            return (string)apply_filters('wpcarve_rendered_html', $this->simpleHtml($carve, $context), $carve, $context);
         }
 
         $html = $generatedIds?->apply($html) ?? $html;
@@ -229,7 +228,7 @@ class Converter
         // profile and `rawHtml` both allow it, and the generated markup
         // additionally passes through wp_kses so only allowlisted
         // tags/attributes ever reach output.
-        $html = ShortcodeTags::clean(self::sanitizeHtml($html), $carve);
+        $html = self::sanitizeHtml($html);
 
         /**
          * Filter the rendered HTML before it is returned to WordPress.
@@ -245,6 +244,7 @@ class Converter
      * toHtml() for stored content: a source over the length limit of its
      * profile shows with reduced formatting, since a page view must not fail.
      * Not as source, which would publish comments and front matter.
+     * WordPress renders `[carve]` shortcodes in it, so they stay as written.
      *
      * @param string $carve
      * @param string $context
@@ -265,7 +265,9 @@ class Converter
         ?IncludeReport $includes = null,
         string $idPrefix = '',
     ): string {
-        return $this->toHtml($carve, $context, $profileOverride, $safe, $bibliography, $citationMode, $includes, null, self::$lengthFallback, $idPrefix);
+        $regions = new ShortcodeRegions($carve);
+
+        return $regions->restoreInHtml($this->toHtml($regions->masked, $context, $profileOverride, $safe, $bibliography, $citationMode, $includes, null, self::$lengthFallback, $idPrefix));
     }
 
     /**

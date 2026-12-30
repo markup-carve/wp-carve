@@ -414,7 +414,7 @@ class Plugin
         } elseif ($isDocument) {
             $src = self::frontmatterExcerpt((string)$post->post_content);
             if ($src === '') {
-                $src = ShortcodeTags::hide(Pagination::withoutMarkers((string)$post->post_content));
+                $src = Pagination::withoutMarkers((string)$post->post_content);
             }
         } else {
             // Block posts previously fell through to core, which drops the
@@ -427,7 +427,11 @@ class Plugin
         if (trim($src) === '') {
             return $excerpt;
         }
-        $text = $this->converter->toText($src, 'post');
+        $regions = new ShortcodeRegions($src);
+        $text = $regions->replace(
+            $this->converter->toText($regions->masked, 'post'),
+            fn (string $tag, string $source): string => $this->converter->toText($source, 'post'),
+        );
         // Plain-text blocks are deliberately separated by newlines. Collapse
         // them here so archive excerpts remain a single readable line.
         $text = trim((string)preg_replace('/\s+/u', ' ', $text));

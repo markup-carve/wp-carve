@@ -356,9 +356,9 @@ class PluginTest extends TestCase
      * @param string $expected
      */
     #[DataProvider('documentsWithTags')]
-    public function testACarveDocumentRendersTheSourceInAShortcodeOnce(string $source, string $expected): void
+    public function testACarveDocumentLeavesTheSourceInAShortcodeToWordPress(string $source, string $expected): void
     {
-        $this->assertSame($expected, trim((new Converter(Settings::defaults()))->toHtml($source)));
+        $this->assertSame($expected, trim((new Converter(Settings::defaults()))->toStoredHtml($source)));
     }
 
     /**
@@ -366,14 +366,15 @@ class PluginTest extends TestCase
      */
     public static function documentsWithTags(): iterable
     {
-        yield 'blocks' => ["[carve]\n\n= T\n\nA *b*\n\n[/carve]\n", "<h1 id=\"T\">T</h1>\n<p>A <strong>b</strong></p>"];
-        yield 'paragraphs' => ["[carve]a[/carve]\n\n[carve]b[/carve]\n", "<p>a</p>\n<p>b</p>"];
-        yield 'a link after the tag' => ["[carve][l](/u)[/carve]\n", '<p><a href="/u">l</a></p>'];
-        yield 'a slash after the tag' => ["[carve]*b*[/carve] and/ or\n", '<p><strong>b</strong> and/ or</p>'];
-        yield 'a closing tag as the writers escape it' => ["[carve]*b*[\\/carve]\n", '<p><strong>b</strong></p>'];
-        yield 'a code span' => ["`[carve]b[/carve]`\n", '<p><code>b</code></p>'];
-        yield 'escaped shortcode' => ["[[carve]*b*[/carve]]\n", '<p>[[carve]<strong>b</strong>[/carve]]</p>'];
-        yield 'an unpaired tag' => ["[carve] x\n", '<p>[carve] x</p>'];
+        yield 'blocks' => ["*a*\n\n[carve]\n= T\n\nA *b* <i>\n[/carve]\n", "<p><strong>a</strong></p>\n<p>[carve]\n= T\n\nA *b* &lt;i&gt;\n[/carve]</p>"];
+        yield 'a slash after the tag' => ["[carve]*b*[/carve] and/ or\n", '<p>[carve]*b*[/carve] and/ or</p>'];
+        yield 'a closing tag as the writers escape it' => ["[carve]*b*[\\/carve]\n", '<p>[carve]*b*[/carve]</p>'];
+        yield 'source that opens a comment' => ["[carve]x %% y[/carve] z\n", '<p>[carve]x %% y[/carve] z</p>'];
+        yield 'inside a comment' => ["A {% secret [carve]x[/carve] hidden %} b\n", '<p>A  b</p>'];
+        yield 'a whole link' => ["[[carve]*b*[/carve]](/x)\n", '<p><a href="/x">[carve]*b*[/carve]</a></p>'];
+        yield 'an attribute' => ["[l](/[carve]\" onclick=\"x[/carve])\n", '<p><a href="/[carve]&quot; onclick=&quot;x[/carve]">l</a></p>'];
+        yield 'an escaped shortcode' => ["[[carve]*b*[/carve]]\n", '<p>[[carve]<strong>b</strong>[/carve]]</p>'];
+        yield 'an unpaired tag' => ["[carve] *x*\n", '<p>[carve] <strong>x</strong></p>'];
     }
 
     public function testTheExcerptOfACarveDocumentHasNoShortcodeTags(): void

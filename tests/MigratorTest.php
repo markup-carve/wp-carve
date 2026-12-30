@@ -216,44 +216,27 @@ class MigratorTest extends TestCase
             "# T\n\nA [carve]*b* /c/[/carve] and [carve]`d`[/carve] **e**\n",
             "= T\n\nA [carve]*b* /c/[/carve] and [carve]`d`[/carve] *e*\n",
         ];
-
         yield 'inline in HTML' => ['<p>A [carve]*b* a_b[/carve] <b>c</b></p>', "A [carve]*b* a_b[/carve] *c*\n"];
         yield 'blocks in Markdown' => [
             "# T\n\n[carve]\n= Sub\n\nA *b*\n\n- c\n[/carve]\n\n**e**\n",
-            "= T\n\n[carve]\n\n= Sub\n\nA *b*\n\n- c\n\n[/carve]\n\n*e*\n",
+            "= T\n\n[carve]\n= Sub\n\nA *b*\n\n- c\n[/carve]\n\n*e*\n",
         ];
-
-        yield 'blocks between lines of a paragraph' => [
-            "# T\n\nbefore\n[carve]\n- a\n- b\n[/carve]\nafter\n",
-            "= T\n\nbefore\n\n[carve]\n\n- a\n- b\n\n[/carve]\n\nafter\n",
+        yield 'blocks between lines of a paragraph' => ["# T\n\na\n[carve]\n- b\n[/carve]\nc\n", "= T\n\na\n[carve]\n- b\n[/carve]\nc\n"];
+        yield 'blocks in a table cell' => [
+            '<table><tr><th>h</th></tr><tr><td>[carve]- a|b' . "\n" . '- c[/carve]</td></tr></table>',
+            "|= h |\n| [carve]- a|b\n- c[/carve] |\n",
         ];
-
-        yield 'blocks after an HTML line break' => [
-            "<p>before<br>[carve]\n- a\n- b\n[/carve]<br>after</p>",
-            "before\n\n[carve]\n\n- a\n- b\n\n[/carve]\n\nafter\n",
-        ];
-
-        yield 'blocks in a quote' => [
-            "# T\n\n> [carve]= Sub[/carve]\n>\n> more\n",
-            "= T\n\n> [carve]\n>\n> = Sub\n>\n> [/carve]\n>\n> more\n",
-        ];
-
-        yield 'blocks in a list item' => ['<ul><li>[carve]= Sub[/carve]</li></ul>', "- [carve]\n\n  = Sub\n\n  [/carve]\n"];
-        yield 'lines that repeat their quote marker' => [
-            "# T\n\n> [carve]\n> - a\n> - b\n> [/carve]\n",
-            "= T\n\n> [carve]\n>\n> - a\n> - b\n>\n> [/carve]\n",
-        ];
-
-        yield 'a later slash that would close emphasis' => ["# T\n\n[carve]*b*[/carve] and/ or\n", "= T\n\n[carve]*b*[/carve] and/ or\n"];
-        yield 'attributes and CRLF' => ["<p>[carve id=\"a\"]\r\n*b*\r\n\r\nc\r\n[/carve]</p>", "[carve id=\"a\"]\n\n*b*\n\nc\n\n[/carve]\n"];
-        yield 'tags in a code sample' => ["<p>[carve]\n```\n<p>x</p>\n```\n[/carve]</p>", "[carve]\n\n```\n<p>x</p>\n```\n\n[/carve]\n"];
-        yield 'Carve lists do not make an HTML post Markdown' => ["Text <b>x</b>\n[carve]\n- a\n[/carve]", "Text *x*\n\n[carve]\n\n- a\n\n[/carve]\n"];
+        yield 'a code sample' => ["# T\n\n```\n[carve]\n- a\n[/carve]\n```\n", "= T\n\n```\n[carve]\n- a\n[/carve]\n```\n"];
+        yield 'attributes, tags and CRLF' => ["<p>[carve id=\"a\"]\r\n<b>x</b>\r\n[/carve]</p>", "[carve id=\"a\"]\r\n<b>x</b>\r\n[/carve]\n"];
+        yield 'a whole link' => ['<p><a href="/x">[carve]*b*[/carve]</a></p>', "[[carve]*b*[/carve]](/x)\n"];
+        yield 'other shortcodes in the source' => ["# T\n\n[carve][gallery x][/carve]\n", "= T\n\n[carve][gallery x][/carve]\n"];
+        yield 'Carve lists do not make an HTML post Markdown' => ["Text <b>x</b>\n[carve]\n- a\n[/carve]", "Text *x*\n[carve]\n- a\n[/carve]\n"];
         yield 'a word like the placeholder' => ['<p>wpcarveregion0z [carve]*b*[/carve]</p>', "wpcarveregion0z [carve]*b*[/carve]\n"];
     }
 
-    public function testAShortcodeWithoutRoomForItsSourceNeedsReview(): void
+    public function testAShortcodeTheImportDropsNeedsReview(): void
     {
-        wpcarve_test_set_post(31, ['post_content' => "<table><tr><td>[carve]\n- a\n- b\n[/carve]</td></tr></table>"]);
+        wpcarve_test_set_post(31, ['post_content' => '<p>Text</p><script>var a = "[carve]x[/carve]";</script>']);
 
         $migrator = new Migrator();
         $analysis = $migrator->analyze(31);
@@ -263,6 +246,16 @@ class MigratorTest extends TestCase
         $this->assertNull($migrator->migrate(31));
         $this->assertNotNull($migrator->migrate(31, true));
         $this->assertStringNotContainsString('wpcarveregion', get_post(31)->post_content);
+    }
+
+    public function testAPostOverTheImportLimitIsReported(): void
+    {
+        wpcarve_test_set_post(38, ['post_content' => "# T\n\n" . str_repeat("[a](b) text\n", 40000)]);
+
+        $migrator = new Migrator();
+
+        $this->assertFalse($migrator->analyze(38)['can_auto_migrate']);
+        $this->assertNull($migrator->migrate(38, true));
     }
 
     public function testMarkdownLinksAndTasksAreNoShortcodes(): void
@@ -312,7 +305,8 @@ class MigratorTest extends TestCase
      */
     public static function regionsToReview(): iterable
     {
-        yield 'a pipe in a table cell' => ['<table><tr><td>[carve]a|b[/carve]</td></tr></table>'];
+        yield 'shortcodes of a plugin that is off' => ["# T\n\n[vc_row][vc_column]x[/vc_column][/vc_row]"];
+        yield 'attributes before a parenthesis' => ["# T\n\n[foo id=1](bar)"];
         yield 'a registered shortcode that looks like a link' => ["# T\n\n[gallery ids=\"1,2\"](2025)"];
     }
 
@@ -331,6 +325,6 @@ class MigratorTest extends TestCase
         wpcarve_test_set_post(37, ['post_content' => "<p>[carve]{$source}[/carve] Bye!</p>"]);
         (new Migrator())->migrate(37);
 
-        $this->assertSame('[carve]' . trim($source) . "[/carve] Bye!\n", get_post(37)->post_content);
+        $this->assertSame('[carve]' . $source . "[/carve] Bye!\n", get_post(37)->post_content);
     }
 }
