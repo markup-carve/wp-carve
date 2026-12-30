@@ -11,6 +11,7 @@ if (!defined('ABSPATH')) {
 use WP_Post;
 use WpCarve\Ingest\Importer;
 use WpCarve\Ingest\ImporterUnavailable;
+use WpCarve\ShortcodeRegions;
 
 /**
  * Migrate existing post content into Carve, with a safety analysis first.
@@ -22,6 +23,13 @@ use WpCarve\Ingest\ImporterUnavailable;
  */
 class Migrator
 {
+    /**
+     * The address of a Markdown link definition.
+     *
+     * @var string
+     */
+    private const TARGET = '\s*<?(?:[a-zA-Z][a-zA-Z0-9+.-]*:|[\/#.])\S';
+
     /**
      * Reuse the assessed conversion when a batch immediately migrates it.
      *
@@ -61,10 +69,10 @@ class Migrator
             return ['post_id' => $postId, 'source' => 'shortcodes', 'can_auto_migrate' => false, 'reason' => 'Contains shortcodes; convert manually.'];
         }
 
-        $source = $this->detectMarkdown($content) ? 'markdown' : 'html';
+        $source = $this->sourceFormat($content);
 
         try {
-            $result = Importer::import($source, $content);
+            $result = $this->import($source, $content);
         } catch (ImporterUnavailable $e) {
             return ['post_id' => $postId, 'source' => $source, 'can_auto_migrate' => false, 'reason' => $e->getMessage()];
         }
@@ -115,7 +123,7 @@ class Migrator
         }
 
         try {
-            $result = $this->assessments[$postId] ?? Importer::import($analysis['source'] === 'markdown' ? 'markdown' : 'html', (string)$post->post_content);
+            $result = $this->assessments[$postId] ?? $this->import($analysis['source'] === 'markdown' ? 'markdown' : 'html', (string)$post->post_content);
         } catch (ImporterUnavailable) {
             $this->forgetAnalysis($postId);
 
@@ -162,21 +170,77 @@ class Migrator
         unset($this->analyses[$postId], $this->assessments[$postId]);
     }
 
+    /**
+     * Import a post as its readers see it: `[carve]` regions keep their source,
+     * and the blank lines of a classic post are its paragraphs.
+     *
+     * @return array{value: string, report: array<string, mixed>}
+     */
+    private function import(string $source, string $content): array
+    {
+        $regions = new ShortcodeRegions($content);
+        $result = Importer::import($source, self::withParagraphs($source, $regions->masked));
+        if ($regions->keptIn($result['value'])) {
+            $restored = $regions->restore($result['value']);
+            // `[carve](text)` is a link in a Carve Document.
+            if (ShortcodeRegions::inDocument($restored)->count() === $regions->count()) {
+                $result['value'] = $restored;
+
+                return $result;
+            }
+        }
+
+        $result = Importer::import($source, self::withParagraphs($source, $content));
+        $result['report']['diagnostics'][] = [
+            'code' => 'carve-shortcode-rewritten',
+            'message' => 'A [carve] shortcode stands where the import does not keep text.',
+            'severity' => 'warning',
+            'fidelity' => 'approximated',
+            'element' => 'carve',
+            'channel' => 'import',
+        ];
+
+        return $result;
+    }
+
+    private static function withParagraphs(string $source, string $content): string
+    {
+        return $source === 'html' && has_filter('the_content', 'wpautop') !== false ? wpautop($content) : $content;
+    }
+
+    private function sourceFormat(string $content): string
+    {
+        // Carve inside the shortcode says nothing about the text around it.
+        return $this->detectMarkdown((new ShortcodeRegions($content))->masked) ? 'markdown' : 'html';
+    }
+
     private function detectMarkdown(string $content): bool
     {
         // Strong Markdown signals that are not valid HTML.
-        return (bool)preg_match('/^#{1,6}\s|\*\*[^*]+\*\*|^[-*+]\s|\[[^\]]+\]\([^)]+\)|^>\s/m', $content)
+        return (bool)preg_match('/^ {0,3}\[[^\[\]]+\]:' . self::TARGET . '|^#{1,6}\s|\*\*[^*]+\*\*|^[-*+]\s|\[[^\]]+\]\([^)]+\)|^>\s/m', $content)
             && !preg_match('/^\s*<[a-z]/i', $content);
     }
 
     private function hasComplexShortcodes(string $content): bool
     {
-        // Ignore our own [carve] tag; any other registered shortcode is "complex".
-        if (!preg_match_all('/\[([a-z][a-z0-9_-]*)[\s\]]/i', $content, $m)) {
+        // The source in our own shortcode is not run again.
+        $content = (new ShortcodeRegions($content))->masked;
+        // Text such as `[gallery](2025)` still runs a registered shortcode.
+        $registered = array_diff(array_keys((array)($GLOBALS['shortcode_tags'] ?? [])), ['carve']);
+        if (preg_match_all('#\[/?([^<>&/\[\]\x00-\x20=]++)#', $content, $m) > 0 && array_intersect($registered, $m[1]) !== []) {
+            return true;
+        }
+        if (!preg_match_all('/\[(?!x\])([a-z][a-z0-9_-]*)(\/?|\s[^\[\]]*+)\](?=(\(|\[[^\[\]]*+\])?)/i', $content, $m, PREG_SET_ORDER)) {
             return false;
         }
-        foreach ($m[1] as $tag) {
-            if (strtolower($tag) !== 'carve') {
+        // Markdown links are no shortcodes, but `[a][b]` is one only with a definition of `[b]`.
+        preg_match_all('/^ {0,3}\[([^\[\]]+)\]:' . self::TARGET . '/m', $content, $labels);
+        $labels = array_fill_keys(array_map('strtolower', $labels[1]), true);
+        foreach ($m as $match) {
+            $label = strtolower($match[1] . $match[2]);
+            $after = strtolower($match[3] ?? '');
+            $link = ($after === '(' && !str_contains($match[2], '=')) || isset($labels[$after === '' || $after === '[]' ? $label : trim($after, '[]')]);
+            if (!$link && strtolower($match[1]) !== 'carve') {
                 return true;
             }
         }

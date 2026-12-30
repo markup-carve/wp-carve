@@ -10,6 +10,7 @@ if (!defined('ABSPATH')) {
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Option\ImportFormat;
 use MarkupCarve\Carve\Option\PhpImport;
 use MarkupCarve\Carve\Options;
@@ -42,7 +43,11 @@ final class Importer
 
         // WordPress authors use GitHub Markdown alerts and task lists.
         $format = $from === 'markdown' ? ImportFormat::Gfm : ImportFormat::from($from);
-        $result = Carve::importDocument($source, new Options(), new PhpImport($format));
+        try {
+            $result = Carve::importDocument($source, new Options(), new PhpImport($format));
+        } catch (ImportInputError $error) {
+            throw new ImporterUnavailable(esc_html($from), esc_html($error->getMessage()));
+        }
 
         return [
             'value' => $result->source,

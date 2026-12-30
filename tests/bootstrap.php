@@ -571,7 +571,7 @@ if (!function_exists('remove_filter')) {
 
     function wpautop(string $text): string
     {
-        return $text;
+        return isset($GLOBALS['_wpcarve_test_wpautop']) ? $GLOBALS['_wpcarve_test_wpautop']($text) : $text;
     }
 
     function shortcode_unautop(string $text): string

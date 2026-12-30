@@ -427,7 +427,11 @@ class Plugin
         if (trim($src) === '') {
             return $excerpt;
         }
-        $text = $this->converter->toText($src, 'post');
+        $regions = ShortcodeRegions::inDocument($src);
+        $text = $regions->replace(
+            $this->converter->toText($regions->masked, 'post'),
+            fn (string $tag, string $source): string => $this->converter->toText($source, 'post'),
+        );
         // Plain-text blocks are deliberately separated by newlines. Collapse
         // them here so archive excerpts remain a single readable line.
         $text = trim((string)preg_replace('/\s+/u', ' ', $text));

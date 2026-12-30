@@ -11,7 +11,8 @@
 ( function () {
 	'use strict';
 
-	const WORD_BEFORE = /[\p{L}\p{N}]$/u;
+	// Not `[\p{L}\p{N}]$`: V8 14 misses letters outside the BMP there.
+	const WORD_BEFORE = /(?:\p{L}|\p{N})$/u;
 	const WORD_AFTER = /^[\p{L}\p{N}]/u;
 	const TYPES = {
 		strong: '*',

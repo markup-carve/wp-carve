@@ -44,7 +44,7 @@ release approval, then tags and deploys to the WordPress.org plugin SVN.
      (Rector via `rector.php`, plus manual patches for trait constants and
      `enum->value` in const expressions),
    - strips dev dependencies and re-dumps the autoloader,
-   - deploys to WordPress.org via `10up/action-wordpress-plugin-deploy`,
+   - deploys to WordPress.org with `scripts/deploy-wordpress-svn.py`,
    - attaches the built zip to the GitHub release.
 
 `.distignore` controls what is excluded from the deployed SVN tree (tests,
@@ -71,9 +71,9 @@ rather than from scratch.
 2. **Plugin Check passes**, and does not rely on anyone remembering to run it:
    the `plugin-check` job in `ci.yml` runs it on every push.
 3. **License.** MIT, which is GPL-compatible and was accepted.
-4. **SVN secrets.** `SVN_USERNAME` and `SVN_PASSWORD` are set; `deploy.yml`
+4. **SVN secrets.** `SVN_USERNAME` and `SVN_PASSWORD` are set; `release.yml`
    reads both and fails loudly rather than skipping when either is missing.
-5. **Directory assets** are in `.wordpress-org/`, which the 10up action syncs to
+5. **Directory assets** are in `.wordpress-org/`, which that script syncs to
    the SVN `assets/` directory: `icon-128x128.png`, `icon-256x256.png`,
    `banner-772x250.png`, `banner-1544x500.png`, and `screenshot-1.png` through
    `screenshot-4.png` matched to `== Screenshots ==` in `readme.txt`.

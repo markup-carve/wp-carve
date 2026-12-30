@@ -244,6 +244,7 @@ class Converter
      * toHtml() for stored content: a source over the length limit of its
      * profile shows with reduced formatting, since a page view must not fail.
      * Not as source, which would publish comments and front matter.
+     * WordPress renders `[carve]` shortcodes in it, so they stay as written.
      *
      * @param string $carve
      * @param string $context
@@ -264,7 +265,9 @@ class Converter
         ?IncludeReport $includes = null,
         string $idPrefix = '',
     ): string {
-        return $this->toHtml($carve, $context, $profileOverride, $safe, $bibliography, $citationMode, $includes, null, self::$lengthFallback, $idPrefix);
+        $regions = ShortcodeRegions::inDocument($carve);
+
+        return $regions->restoreInHtml($this->toHtml($regions->masked, $context, $profileOverride, $safe, $bibliography, $citationMode, $includes, null, self::$lengthFallback, $idPrefix));
     }
 
     /**

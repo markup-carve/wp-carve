@@ -100,7 +100,11 @@ The HTML importer reads only `data-carve-*` carrier attributes; the older
 `data-djot-*` prefix is treated as an ordinary `data-*` attribute.
 
 The plugin's own `[carve]` shortcode does **not** count as a blocking
-shortcode. Migrated posts get `_wpcarve_enabled = 1` so the `the_content`
+shortcode. It stays in the post exactly as written and renders as before. A
+shortcode in a place the import drops, such as a script, is flagged for review.
+
+The blank lines of a classic post are its paragraphs, and single line breaks
+become hard breaks, as WordPress shows them. Migrated posts get `_wpcarve_enabled = 1` so the `the_content`
 filter renders them as Carve.
 
 ### Bulk migrate without WP-CLI (Tools → Carve Migrate)
