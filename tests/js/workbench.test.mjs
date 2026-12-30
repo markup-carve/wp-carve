@@ -84,6 +84,11 @@ test('columns count characters after non-ASCII text on earlier lines', () => {
 	assert.deepEqual(findings.map((d) => [d.line, d.column])[0], [3, 4])
 })
 
+test('the slash of a closing carve tag is no unclosed emphasis', () => {
+	const findings = lintCarve('🌳 [carve]a[/carve]\n\nb [carve]c[/carve] and /d e\n')
+	assert.deepEqual(findings.map((d) => [d.line, d.column, d.rule]), [[3, 24, 'unclosed-inline-emphasis']])
+})
+
 test('nextpage gets a hint outside a code fence', () => {
 	const findings = lintCarve('First.\n\n<!--nextpage-->\n\n```carve\n<!--nextpage-->\n```\n')
 	const hints = findings.filter((d) => d.rule === 'nextpage-portability')

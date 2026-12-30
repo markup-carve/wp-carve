@@ -561,7 +561,8 @@ class Converter
         }
 
         $options = $this->optionsFor($context);
-        $diagnostics = Carve::lint($carve, new Options(
+        // The slash of a closing [carve] tag opens no emphasis; the columns stay.
+        $diagnostics = Carve::lint(str_replace('[/carve]', '[xcarve]', $carve), new Options(
             extensions: $options['extensions'] ?? [],
             rules: LintRules::toEngine($this->lintRules ?? LintRules::configured(
                 isset($this->settings['lint_rules']) ? (string)$this->settings['lint_rules'] : null,

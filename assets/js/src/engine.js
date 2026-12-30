@@ -92,7 +92,8 @@ export function lintCarve(source, rules) {
   const options = rules && typeof rules === 'object' && Object.keys(rules).length ? { rules } : undefined
   const locate = lineIndex(source)
   const findings = []
-  for (const d of lint(source, options)) {
+  // The slash of a closing [carve] tag opens no emphasis; the columns stay.
+  for (const d of lint(source.replaceAll('[/carve]', '[xcarve]'), options)) {
     const { line, column, text } = d.range && !d.file ? locate(d.range.startOffset) : { line: 1, column: 1 }
     if (d.code === 'html-comment-renders-as-text' && text === '<!--nextpage-->') continue
     findings.push({ line, column, rule: d.code, message: d.message, severity: d.severity })
