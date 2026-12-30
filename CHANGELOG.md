@@ -7,6 +7,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-12-30
+
+### Breaking
+
+- Generated ids of footnotes, tabs and code groups start with the post id and a hash of the source, for example `p42-a3f9c1d2-fn1`, and ids in comments start with `comment-<id>-`. Update links that point to a single footnote such as `#fn1`. Heading ids in posts and ids you wrote keep their names (#300).
+- In a whole Carve post, the source in a `[carve]` shortcode is read as written. Posts migrated with an older version may hold extra backslashes there, such as `[carve]\*b*[/carve]`. Remove them (#307).
+
+### Fixes
+
+**Posts and the block editor**
+
+- Opening a post in the block editor no longer drops the blocks between two Carve blocks. Carve blocks inside groups and columns keep their saved HTML, so they stay visible when the plugin is inactive. A Carve Document that shows block comments in a code sample is saved as written (#290).
+- A post over the length limit of its content profile shows its text with reduced formatting, and its editor opens again. Before, every view ended in the critical error page. `/carve/v1/render` answers such a source with HTTP 413 (#296).
+- Citations in a whole Carve post are numbered and linked to their entries, as in the preview. Before, the page showed the bare key (#299).
+- Footnotes, tabs and code groups in separate blocks, slides, shortcodes, posts and comments on one page no longer share ids, so footnote links and tab switches reach the right one (#300).
+- With smart typography off, WordPress no longer curls the quotes of Carve posts, blocks, comments and slides, block themes included (#293, #306).
+- Rendering a Carve post no longer turns off `wpautop` for the posts after it. Saving with the render cache off removes the stored HTML, so an old version cannot come back. Site abbreviations no longer turn frontmatter into visible text (#293).
+- Content tabs show one panel at a time, follow dark mode and work with the arrow keys (#294).
+- Code groups in separate blocks of the editor preview switch independently (#306).
+
+**`[carve]` shortcode**
+
+- Tags in code samples stay, two paragraphs stay two paragraphs, and the scripts for diagrams, math and code load for posts with the shortcode. In classic posts a tag typed outside a code sample now shows as text (#306).
+- In a whole Carve post the shortcode is a document of its own, so its footnotes and link definitions no longer mix with the text around it (#307).
+
+**Migration and WP-CLI**
+
+- `wp carve migrate` leaves `[carve]` shortcodes as written and keeps the paragraphs and line breaks of classic posts. Markdown tasks and reference links no longer count as unknown shortcodes, and a post over the import limits is reported instead of ending the run (#307).
+- `wp carve migrate` skips posts that are Carve Documents already, `--force` included. A migration or `wp carve upgrade --write` whose save or backup fails leaves the post alone and is reported as failed (#291).
+- `wp carve lint` and the block health panel no longer report the closing `[/carve]` tag as unclosed emphasis (#309).
+
+**Comments**
+
+- Editing a comment in the admin, over REST or with WP-CLI updates the comment on the page. The edit form shows the original Carve source (#306).
+- Submitted comments keep their backslashes, and the preview keeps tags in code samples and percent escapes in URLs (#292).
+
+**Editors**
+
+- The toolbars, shortcuts, menus and the syntax sheet insert the Carve 0.2 forms for underline, strike, highlight, dividers and citations. Before, some inserted 0.1 markup that shows as plain text (#295, #297).
+- Bold and Italic work on part of a word and between two marked words. A second click restores the text, and a button that cannot apply says why (#298, #306, #307).
+- The workbench finds citation keys in the parsed document, so it no longer warns about valid citations. Linting a document with thousands of findings is several times faster (#295).
+
+**Uninstall and highlighting**
+
+- Uninstalling removes all plugin data except the copies of original sources (#294).
+- With Torchlight on, a code fence keeps its `id`, `style` and other attributes (#306).
+
+### Improvements
+
+- The visual editor uses Tiptap 3.35.3, and imports use league/commonmark 2.12.2 (#307).
+
 ## [0.2.4] - 2026-12-19
 
 ### Fixes
@@ -625,6 +676,7 @@ Initial release.
 - WP-CLI migration command.
 
 [Unreleased]: https://github.com/markup-carve/wp-carve/compare/0.2.4...HEAD
+[0.2.5]: https://github.com/markup-carve/wp-carve/compare/0.2.4...0.2.5
 [0.2.4]: https://github.com/markup-carve/wp-carve/compare/0.2.3...0.2.4
 [0.2.3]: https://github.com/markup-carve/wp-carve/compare/0.2.2...0.2.3
 [0.2.2]: https://github.com/markup-carve/wp-carve/compare/0.2.1...0.2.2

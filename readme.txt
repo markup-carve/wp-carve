@@ -4,7 +4,7 @@ Tags: carve, markup, markdown, djot, editor
 Requires at least: 6.3
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.2.4
+Stable tag: 0.2.5
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -45,6 +45,16 @@ Installing from source (GitHub) instead? Run `composer install --no-dev`, option
 4. The Carve Markup settings screen.
 
 == Changelog ==
+
+= 0.2.5 =
+* Fixed: opening a post no longer drops blocks between two Carve blocks.
+* Fixed: a post over its length limit shows its text instead of the critical error page.
+* Fixed: editing a comment updates the comment on the page.
+* Fixed: the toolbars and shortcuts insert Carve 0.2 markup, also inside words.
+* Fixed: migration keeps `[carve]` shortcodes, paragraphs and line breaks of classic posts.
+* Fixed: content tabs show one panel at a time and work with the keyboard.
+* Changed: generated footnote and tab ids are unique per page. Links to `#fn1` stop working; heading links stay the same.
+* Changed: citations in a whole Carve post are numbered and linked to their entries.
 
 = 0.2.4 =
 * Fixed: the block's Visual tab loads every time instead of sometimes staying blank on the first switch.
