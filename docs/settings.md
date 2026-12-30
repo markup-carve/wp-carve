@@ -68,6 +68,11 @@ See [Profiles & rendering](profiles.md) for what each profile means.
 | `diagram_export` | `false` | Show hover **Copy SVG** / **Download** controls on rendered diagrams (front end). |
 | `media_embed_enabled` | `false` | Render `:youtube[ID]` / `:vimeo[ID]` / `:media[URL]`, inline or as a leaf extension line such as `::youtube[ID]`, as responsive embeds (falls back to a sanitized `<a>` link). Feeds get the link. When off, the oEmbed fallback runs. |
 | `torchlight_enabled` | `false` | Server-side syntax highlighting (bundled `torchlight/engine`; just toggle on), through the engine's `codeBlockRenderer` option. |
+| `torchlight_theme` | `github-light` | Default Torchlight theme name (override per block with a `{theme=...}` attribute line). |
+| `torchlight_theme_dark` | `''` | Second theme for visitors who prefer a dark color scheme. Empty uses one theme. |
+| `torchlight_line_numbers` | `false` | Show Torchlight line numbers for every highlighted code block. |
+| `normalize_tabs` | `false` | Replace each tab in code blocks and code spans with spaces (the engine's tab-normalize transform). The visual-editor seed keeps the tabs. |
+| `tab_width` | `2` | Spaces per tab when normalizing, `0` to `16`. |
 
 Each diagram renderer is off by default; its JavaScript loads only on pages that both enable and use it. Custom renderers (registered via `wpcarve_diagram_renderers`) add their own `{name}_enabled` key automatically. See [hooks.md](hooks.md).
 
@@ -76,11 +81,6 @@ Each diagram renderer is off by default; its JavaScript loads only on pages that
 > ⚠️ **Privacy / GDPR:** the default `https://kroki.io` is a **third-party service outside your domain**, so enabling PlantUML sends the diagram source there on render. For confidential content, or under a strict privacy/GDPR posture, point the `wpcarve_kroki_server` filter (see [hooks.md](hooks.md)) at a **self-hosted or localhost Kroki** so no data leaves your site, and disclose the external call in your privacy policy where required.
 
 With `diagram_export` enabled (off by default), hovering a rendered diagram on the front end reveals a **Download** control (and, for the SVG renderers - Mermaid, Graphviz, WaveDrom, ABC, PlantUML - a **Copy SVG**). SVG diagrams export as `.svg`; canvas renderers (Chart.js, Vega-Lite) export as `.png`. The block-editor preview stays chrome-free.
-| `torchlight_theme` | `github-light` | Default Torchlight theme name (override per block with a `{theme=...}` attribute line). |
-| `torchlight_theme_dark` | `''` | Second theme for visitors who prefer a dark color scheme. Empty uses one theme. |
-| `torchlight_line_numbers` | `false` | Show Torchlight line numbers for every highlighted code block. |
-| `normalize_tabs` | `false` | Replace each tab in code blocks and code spans with spaces (the engine's tab-normalize transform). The visual-editor seed keeps the tabs. |
-| `tab_width` | `2` | Spaces per tab when normalizing, `0` to `16`. |
 
 ## Innovations
 
