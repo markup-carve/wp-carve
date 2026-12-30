@@ -245,7 +245,7 @@ class MigratorTest extends TestCase
         $this->assertContains('carve-shortcode-rewritten', array_column($analysis['report']['diagnostics'], 'code'));
         $this->assertNull($migrator->migrate(31));
         $this->assertNotNull($migrator->migrate(31, true));
-        $this->assertStringNotContainsString('wpcarveregion', get_post(31)->post_content);
+        $this->assertDoesNotMatchRegularExpression('/wpcarve[0-9a-f]{16}n/', get_post(31)->post_content);
     }
 
     public function testAPostOverTheImportLimitIsReported(): void

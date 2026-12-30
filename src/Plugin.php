@@ -427,7 +427,7 @@ class Plugin
         if (trim($src) === '') {
             return $excerpt;
         }
-        $regions = new ShortcodeRegions($src);
+        $regions = ShortcodeRegions::inDocument($src);
         $text = $regions->replace(
             $this->converter->toText($regions->masked, 'post'),
             fn (string $tag, string $source): string => $this->converter->toText($source, 'post'),

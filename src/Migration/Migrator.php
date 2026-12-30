@@ -181,9 +181,13 @@ class Migrator
         $regions = new ShortcodeRegions($content);
         $result = Importer::import($source, self::withParagraphs($source, $regions->masked));
         if ($regions->keptIn($result['value'])) {
-            $result['value'] = $regions->restore($result['value']);
+            $restored = $regions->restore($result['value']);
+            // `[carve](text)` is a link in a Carve Document.
+            if (ShortcodeRegions::inDocument($restored)->count() === $regions->count()) {
+                $result['value'] = $restored;
 
-            return $result;
+                return $result;
+            }
         }
 
         $result = Importer::import($source, self::withParagraphs($source, $content));
@@ -231,11 +235,11 @@ class Migrator
         }
         // Markdown links are no shortcodes, but `[a][b]` is one only with a definition of `[b]`.
         preg_match_all('/^ {0,3}\[([^\[\]]+)\]:' . self::TARGET . '/m', $content, $labels);
-        $labels = array_map('strtolower', $labels[1]);
+        $labels = array_fill_keys(array_map('strtolower', $labels[1]), true);
         foreach ($m as $match) {
             $label = strtolower($match[1] . $match[2]);
             $after = strtolower($match[3] ?? '');
-            $link = ($after === '(' && !str_contains($match[2], '=')) || in_array($after === '' || $after === '[]' ? $label : trim($after, '[]'), $labels, true);
+            $link = ($after === '(' && !str_contains($match[2], '=')) || isset($labels[$after === '' || $after === '[]' ? $label : trim($after, '[]')]);
             if (!$link && strtolower($match[1]) !== 'carve') {
                 return true;
             }

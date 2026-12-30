@@ -4,6 +4,13 @@ declare(strict_types=1);
 
 namespace WpCarve;
 
+use MarkupCarve\Carve\Ast\Node\Code;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Options;
+use Throwable;
+
 if (!defined('ABSPATH')) {
     exit;
 }
@@ -23,16 +30,48 @@ final class ShortcodeRegions
      */
     private array $regions = [];
 
-    private string $word = 'wpcarveregion';
+    private readonly string $word;
 
     public readonly string $masked;
 
-    public function __construct(string $content)
+    /**
+     * @param string $content
+     * @param array<int, true>|null $shown Offsets of the opening tags that count; null for all.
+     * @param bool $mark Whether to mark the other opening tags with their offset.
+     */
+    public function __construct(string $content, ?array $shown = null, bool $mark = false)
     {
-        while (stripos($content, $this->word) !== false) {
-            $this->word .= 'x';
+        // Hashed, so the content cannot hold the word.
+        $this->word = 'wpcarve' . substr(hash('sha256', $content), 0, 16) . 'n';
+        $this->masked = Settings::get('enable_shortcode') ? $this->mask($content, $shown, $mark) : $content;
+    }
+
+    /**
+     * The regions of a Carve Document. WordPress looks for shortcodes in the
+     * rendered page, so a tag in a comment, front matter or link opens none.
+     */
+    public static function inDocument(string $carve): self
+    {
+        $regions = new self($carve);
+        if ($regions->regions === []) {
+            return $regions;
         }
-        $this->masked = Settings::get('enable_shortcode') ? $this->mask($content) : $content;
+        $shown = [];
+        // A region can hide the tags after it, so look again with it masked.
+        for ($round = 0; $round < 3; $round++) {
+            $found = (new self($carve, $shown, true))->shownTags();
+            if ($found === []) {
+                break;
+            }
+            $shown += $found;
+        }
+
+        return new self($carve, $shown);
+    }
+
+    public function count(): int
+    {
+        return count($this->regions);
     }
 
     /**
@@ -49,6 +88,16 @@ final class ShortcodeRegions
      */
     public function restoreInHtml(string $html): string
     {
+        // A heading id is made from the text, tags included.
+        $html = $this->regions === [] ? $html : (string)preg_replace_callback(
+            '/\b(?:id|for|name|aria-[a-z]+)="[^"]*+"|\bhref="#[^"]*+"/',
+            fn (array $m): string => $this->replace($m[0], static fn (string $tag, string $source): string => trim(
+                (string)preg_replace('/[^\p{L}\p{N}_]+/u', '-', $tag . $source . '[/carve]'),
+                '-',
+            )),
+            $html,
+        );
+
         return $this->replace($html, static fn (string $tag, string $source): string => str_replace(
             ['<', '>', '"', "'"],
             ['&lt;', '&gt;', '&quot;', '&#039;'],
@@ -78,6 +127,9 @@ final class ShortcodeRegions
      */
     public function keptIn(string $text): bool
     {
+        if ($this->regions === []) {
+            return true;
+        }
         preg_match_all('/' . $this->word . '\d+z/', $text, $m);
 
         return count($m[0]) === count($this->regions) && array_diff(array_keys($this->regions), $m[0]) === [];
@@ -86,8 +138,12 @@ final class ShortcodeRegions
     /**
      * A scan instead of one pattern: a long source would exceed the backtrack
      * limit of PCRE. The engine writers escape the slash of the closing tag.
+     *
+     * @param string $content
+     * @param array<int, true>|null $shown
+     * @param bool $mark
      */
-    private function mask(string $content): string
+    private function mask(string $content, ?array $shown, bool $mark): string
     {
         if (
             preg_match_all('#\[\\\\?/carve\]#', $content, $closing, PREG_OFFSET_CAPTURE) < 1
@@ -103,6 +159,14 @@ final class ShortcodeRegions
                 continue;
             }
             $start = $offset + strlen($tag);
+            if ($shown !== null && !isset($shown[$offset])) {
+                if ($mark && !self::isEscapedOrDefinition($content, $offset, $start)) {
+                    $out .= substr($content, $end, $offset - $end) . '[' . $this->word . $offset . 't]';
+                    $end = $start;
+                }
+
+                continue;
+            }
             while (isset($closing[0][$next]) && $closing[0][$next][1] < $start) {
                 $next++;
             }
@@ -125,5 +189,51 @@ final class ShortcodeRegions
         }
 
         return $out . substr($content, $end);
+    }
+
+    /**
+     * Offsets of the marked opening tags that the text of a document shows.
+     *
+     * @return array<int, true>
+     */
+    private function shownTags(): array
+    {
+        $mark = '/\[' . $this->word . '(\d+)t\]/';
+        try {
+            $tree = Carve::parse($this->masked);
+            $text = Carve::writeTo('plain', $tree, new Options());
+        } catch (Throwable) {
+            // The render reports what is wrong with the document.
+            return [];
+        }
+        preg_match_all($mark, $text, $m);
+
+        $shown = [];
+        foreach ($m[1] as $offset) {
+            $shown[(int)$offset] = true;
+        }
+        // A tag named in a code sample must not run on into the text after it.
+        foreach ((new NodeWalker($tree))->walk() as $node) {
+            if ($node instanceof Code || $node instanceof CodeBlock) {
+                $parts = preg_split('#\[\\\\?/carve\]#', $node->value) ?: [''];
+                preg_match_all($mark, (string)end($parts), $m);
+                $shown = array_diff_key($shown, array_flip($m[1]));
+            }
+        }
+
+        return $shown;
+    }
+
+    /**
+     * An escaped tag, or the start of a link definition.
+     */
+    private static function isEscapedOrDefinition(string $content, int $offset, int $after): bool
+    {
+        $slashes = 0;
+        while ($offset > $slashes && $content[$offset - $slashes - 1] === '\\') {
+            $slashes++;
+        }
+
+        return $slashes % 2 === 1 || (preg_match('/\G:\s/', $content, $m, 0, $after) === 1 && ($offset === 0 || $content[$offset - 1] === "\n"));
     }
 }

@@ -265,7 +265,7 @@ class Converter
         ?IncludeReport $includes = null,
         string $idPrefix = '',
     ): string {
-        $regions = new ShortcodeRegions($carve);
+        $regions = ShortcodeRegions::inDocument($carve);
 
         return $regions->restoreInHtml($this->toHtml($regions->masked, $context, $profileOverride, $safe, $bibliography, $citationMode, $includes, null, self::$lengthFallback, $idPrefix));
     }

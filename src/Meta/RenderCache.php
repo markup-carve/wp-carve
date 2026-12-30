@@ -84,7 +84,7 @@ class RenderCache
         $safe = Plugin::safeForAuthor((int)$post->post_author);
         $includes = IncludePolicy::reportForPost($post);
         try {
-            $regions = new ShortcodeRegions($post->post_content);
+            $regions = ShortcodeRegions::inDocument($post->post_content);
             $html = $this->converter->toHtml($regions->masked, 'post', null, $safe, [], includes: $includes, idPrefix: PartIds::forPost($postId, $post->post_content));
         } catch (LengthException) {
             // Over the profile's length limit: the post is saved, there is just nothing to cache.

@@ -374,12 +374,22 @@ class PluginTest extends TestCase
         yield 'a whole link' => ["[[carve]*b*[/carve]](/x)\n", '<p><a href="/x">[carve]*b*[/carve]</a></p>'];
         yield 'an attribute' => ["[l](/[carve]\" onclick=\"x[/carve])\n", '<p><a href="/[carve]&quot; onclick=&quot;x[/carve]">l</a></p>'];
         yield 'an escaped shortcode' => ["[[carve]*b*[/carve]]\n", '<p>[[carve]<strong>b</strong>[/carve]]</p>'];
+        yield 'a tag in front matter' => ["---\ntitle: Use [carve]\n---\n\nA\n\n[carve]*x*[/carve]\n", "<p>A</p>\n<p>[carve]*x*[/carve]</p>"];
+        yield 'a tag in a line comment' => ["%% see [carve]\n\nA\n\n[carve]*x*[/carve]\n", "<p>A</p>\n<p>[carve]*x*[/carve]</p>"];
+        yield 'a tag in an inline comment' => ["A{% secret [carve] %}\n\nB [carve]*x*[/carve]\n", "<p>A</p>\n<p>B [carve]*x*[/carve]</p>"];
+        yield 'a tag that is a link' => ["[carve](/x) *a* [carve]*x*[/carve]\n", '<p><a href="/x">carve</a> <strong>a</strong> [carve]*x*[/carve]</p>'];
+        yield 'an escaped tag' => ["\\[carve] *a* [carve]*x*[/carve]\n", '<p>[carve] <strong>a</strong> [carve]*x*[/carve]</p>'];
+        yield 'a tag that defines a link' => ["[carve]: /x\n\n*a* [carve]*x*[/carve]\n", '<p><strong>a</strong> [carve]*x*[/carve]</p>'];
+        yield 'a tag after source that hides it' => ["[carve]{% a[/carve] [carve]*x*[/carve] %}\n", '<p>[carve]{% a[/carve] [carve]*x*[/carve] %}</p>'];
+        yield 'a tag named in code' => ["`[carve]` *a*\n\n%% secret\n\n[carve]*x*[/carve]\n", "<p><code>[carve]</code> <strong>a</strong></p>\n<p>[carve]*x*[/carve]</p>"];
+        yield 'a heading' => ["= P [carve]*5*[/carve]\n", '<h1 id="P-carve-5-carve">P [carve]*5*[/carve]</h1>'];
         yield 'an unpaired tag' => ["[carve] *x*\n", '<p>[carve] <strong>x</strong></p>'];
     }
 
     public function testTheExcerptOfACarveDocumentHasNoShortcodeTags(): void
     {
         $this->assertSame('T A b', $this->excerptFor("[carve]\n\n= T\n\nA *b*\n\n[/carve]\n"));
+        $this->assertSame('A b', $this->excerptFor("A {% secret [carve] %}\n\n[carve]*b*[/carve]\n"));
         $this->assertSame('b carve', $this->excerptFor("[carve]*b*[\\/carve] [carve](https://example.org)\n"));
     }
 }
