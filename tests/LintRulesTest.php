@@ -101,6 +101,12 @@ class LintRulesTest extends TestCase
         $this->assertSame([], $findings);
     }
 
+    public function testTheClosingShortcodeTagIsNoUnclosedEmphasis(): void
+    {
+        $findings = (new Converter([]))->lint("🌳 [carve]a[/carve]\n\nb [carve]c[/carve] and /d e\n");
+        $this->assertSame([[3, 'unclosed-inline-emphasis']], array_map(static fn ($f): array => [$f->line, $f->rule], $findings));
+    }
+
     public function testRulesOptionReadsACommaList(): void
     {
         $this->assertSame(
