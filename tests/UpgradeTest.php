@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace WpCarve\Test;
 
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use WpCarve\Upgrade\BlockSources;
@@ -11,6 +12,13 @@ use WpCarve\Upgrade\CarveCliRunner;
 use WpCarve\Upgrade\ContentUpgrader;
 use WpCarve\Upgrade\UpgradeResult;
 use WpCarve\Upgrade\UpgradeRunner;
+use function add_filter;
+use function get_comment_meta;
+use function get_post;
+use function get_post_meta;
+use function update_post_meta;
+use function wpcarve_test_reset_hooks;
+use function wpcarve_test_set_post;
 
 final class UpgradeTest extends TestCase
 {
@@ -30,8 +38,8 @@ final class UpgradeTest extends TestCase
     {
         $GLOBALS['_wpcarve_test_posts'] = [];
         $GLOBALS['_wpcarve_test_meta'] = [];
-        \wpcarve_test_set_post(10, ['post_content' => 'old']);
-        \update_post_meta(10, '_wpcarve_enabled', 1);
+        wpcarve_test_set_post(10, ['post_content' => 'old']);
+        update_post_meta(10, '_wpcarve_enabled', 1);
         $runner = new class implements UpgradeRunner {
             public function run(array $sources): array
             {
@@ -40,20 +48,20 @@ final class UpgradeTest extends TestCase
         };
         $upgrader = new ContentUpgrader($runner);
         self::assertFalse($upgrader->run(['post' => 10])['post:10']['written']);
-        self::assertSame('old', \get_post(10)->post_content);
+        self::assertSame('old', get_post(10)->post_content);
         self::assertTrue($upgrader->run(['post' => 10, 'write' => true])['post:10']['written']);
-        self::assertSame('new', \get_post(10)->post_content);
-        self::assertSame('old', \get_post_meta(10, '_wpcarve_pre02_content', true));
+        self::assertSame('new', get_post(10)->post_content);
+        self::assertSame('old', get_post_meta(10, '_wpcarve_pre02_content', true));
         self::assertSame([], $upgrader->run(['post' => 10, 'write' => true]));
         self::assertSame(['post 10' => 'already upgraded'], $upgrader->skipped());
-        self::assertSame('old', \get_post_meta(10, '_wpcarve_pre02_content', true));
+        self::assertSame('old', get_post_meta(10, '_wpcarve_pre02_content', true));
     }
 
     public function testARerunUpgradesOnlyTheBlocksLeftOver(): void
     {
         $GLOBALS['_wpcarve_test_posts'] = [];
         $GLOBALS['_wpcarve_test_meta'] = [];
-        \wpcarve_test_set_post(10, ['post_content' => '<!-- wp:carve/markup {"carve":"a"} /--><!-- wp:carve/slides {"carve":"b"} /-->']);
+        wpcarve_test_set_post(10, ['post_content' => '<!-- wp:carve/markup {"carve":"a"} /--><!-- wp:carve/slides {"carve":"b"} /-->']);
         $runner = new class implements UpgradeRunner {
             public string $check = 'mismatch';
 
@@ -68,14 +76,14 @@ final class UpgradeTest extends TestCase
         self::assertFalse($rows['block:10:1']['written']);
         $runner->check = 'pass';
         $GLOBALS['_wpcarve_test_options'][ContentUpgrader::SINCE_OPTION] = '2026-12-01 00:00:00';
-        \get_post(10)->post_modified_gmt = '2026-12-02 00:00:00';
-        \update_post_meta(10, '_wpcarve_02_upgraded_at', '2026-12-02 00:00:00');
+        get_post(10)->post_modified_gmt = '2026-12-02 00:00:00';
+        update_post_meta(10, '_wpcarve_02_upgraded_at', '2026-12-02 00:00:00');
         try {
             self::assertSame(['block:10:1'], array_keys($upgrader->run(['write' => true])));
         } finally {
             unset($GLOBALS['_wpcarve_test_options'][ContentUpgrader::SINCE_OPTION]);
         }
-        self::assertSame([0 => 'a2', 1 => 'b2'], BlockSources::extract(\get_post(10)->post_content));
+        self::assertSame([0 => 'a2', 1 => 'b2'], BlockSources::extract(get_post(10)->post_content));
         self::assertSame([], $upgrader->run(['post' => 10, 'write' => true]));
         self::assertSame(['post 10' => 'already upgraded'], $upgrader->skipped());
     }
@@ -91,12 +99,12 @@ final class UpgradeTest extends TestCase
     {
         $GLOBALS['_wpcarve_test_posts'] = [];
         $GLOBALS['_wpcarve_test_meta'] = [];
-        \wpcarve_test_set_post(10, ['post_content' => 'old']);
-        \update_post_meta(10, '_wpcarve_enabled', 1);
+        wpcarve_test_set_post(10, ['post_content' => 'old']);
+        update_post_meta(10, '_wpcarve_enabled', 1);
         $runner = new class implements UpgradeRunner {
             public function run(array $sources): array
             {
-                \get_post(10)->post_content = 'edited';
+                get_post(10)->post_content = 'edited';
 
                 return ['post:10' => new UpgradeResult('old', 'new', true, 'pass', [])];
             }
@@ -104,7 +112,7 @@ final class UpgradeTest extends TestCase
         $row = (new ContentUpgrader($runner))->run(['post' => 10, 'write' => true])['post:10'];
         self::assertFalse($row['written']);
         self::assertNotNull($row['error']);
-        self::assertSame('edited', \get_post(10)->post_content);
+        self::assertSame('edited', get_post(10)->post_content);
     }
 
     /**
@@ -118,7 +126,7 @@ final class UpgradeTest extends TestCase
     #[DataProvider('invalidPostIds')]
     public function testAnInvalidPostIdIsRefused(string $id): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidArgumentException::class);
         (new ContentUpgrader(new class implements UpgradeRunner {
             public function run(array $sources): array
             {
@@ -131,8 +139,8 @@ final class UpgradeTest extends TestCase
     {
         $GLOBALS['_wpcarve_test_posts'] = [];
         $GLOBALS['_wpcarve_test_meta'] = [];
-        \wpcarve_test_set_post(10, ['post_content' => 'old']);
-        \update_post_meta(10, '_wpcarve_enabled', 1);
+        wpcarve_test_set_post(10, ['post_content' => 'old']);
+        update_post_meta(10, '_wpcarve_enabled', 1);
         $mismatch = new class implements UpgradeRunner {
             public function run(array $sources): array
             {
@@ -140,7 +148,7 @@ final class UpgradeTest extends TestCase
             }
         };
         self::assertFalse((new ContentUpgrader($mismatch))->run(['post' => 10, 'write' => true])['post:10']['written']);
-        self::assertSame('old', \get_post(10)->post_content);
+        self::assertSame('old', get_post(10)->post_content);
     }
 
     public function testBroadRunsSkipContentSavedSinceThe02UpdateAndScanSyncedPatterns(): void
@@ -149,11 +157,11 @@ final class UpgradeTest extends TestCase
         $GLOBALS['_wpcarve_test_meta'] = [];
         $GLOBALS['_wpcarve_test_comments'] = [];
         $GLOBALS['_wpcarve_test_options'][ContentUpgrader::SINCE_OPTION] = '2026-12-01 00:00:00';
-        \wpcarve_test_set_post(10, ['post_content' => '<!-- wp:carve/markup {"carve":"old"} /-->']);
-        \wpcarve_test_set_post(11, ['post_content' => '<!-- wp:carve/markup {"carve":"= Title"} /-->', 'post_modified_gmt' => '2026-12-02 00:00:00']);
-        \wpcarve_test_set_post(12, ['post_content' => '<!-- wp:carve/markup {"carve":"pattern"} /-->', 'post_type' => 'wp_block']);
-        \wpcarve_test_set_post(13, ['post_content' => '<!-- wp:carve/markup {"carve":"history"} /-->', 'post_type' => 'revision']);
-        \wpcarve_test_set_post(14, ['post_content' => 'plain', 'post_modified_gmt' => '2026-12-02 00:00:00']);
+        wpcarve_test_set_post(10, ['post_content' => '<!-- wp:carve/markup {"carve":"old"} /-->']);
+        wpcarve_test_set_post(11, ['post_content' => '<!-- wp:carve/markup {"carve":"= Title"} /-->', 'post_modified_gmt' => '2026-12-02 00:00:00']);
+        wpcarve_test_set_post(12, ['post_content' => '<!-- wp:carve/markup {"carve":"pattern"} /-->', 'post_type' => 'wp_block']);
+        wpcarve_test_set_post(13, ['post_content' => '<!-- wp:carve/markup {"carve":"history"} /-->', 'post_type' => 'revision']);
+        wpcarve_test_set_post(14, ['post_content' => 'plain', 'post_modified_gmt' => '2026-12-02 00:00:00']);
         $runner = new class implements UpgradeRunner {
             public function run(array $sources): array
             {
@@ -192,11 +200,11 @@ final class UpgradeTest extends TestCase
         };
         $upgrader = new ContentUpgrader($runner);
         self::assertSame(['comment:21', 'comment:23'], array_keys($upgrader->run(['comments' => true])));
-        self::assertSame('old', \get_comment_meta(21, '_wpcarve_raw', true));
+        self::assertSame('old', get_comment_meta(21, '_wpcarve_raw', true));
         self::assertSame(['comment:21', 'comment:22'], array_keys($upgrader->run(['post' => 5, 'comments' => true, 'all_comments' => true, 'write' => true])));
-        self::assertSame('new', \get_comment_meta(21, '_wpcarve_raw', true));
-        self::assertSame('old', \get_comment_meta(21, '_wpcarve_raw_pre02', true));
-        self::assertSame('old', \get_comment_meta(23, '_wpcarve_raw', true));
+        self::assertSame('new', get_comment_meta(21, '_wpcarve_raw', true));
+        self::assertSame('old', get_comment_meta(21, '_wpcarve_raw_pre02', true));
+        self::assertSame('old', get_comment_meta(23, '_wpcarve_raw', true));
         self::assertSame(['comment:23'], array_keys($upgrader->run(['comments' => true])));
         self::assertSame(['comment 21' => 'already upgraded'], $upgrader->skipped());
     }
@@ -206,8 +214,8 @@ final class UpgradeTest extends TestCase
         $GLOBALS['_wpcarve_test_posts'] = [];
         $GLOBALS['_wpcarve_test_meta'] = [];
         unset($GLOBALS['_wpcarve_budget_comment']);
-        \wpcarve_test_set_post(10, ['post_content' => 'old']);
-        \update_post_meta(10, '_wpcarve_enabled', 1);
+        wpcarve_test_set_post(10, ['post_content' => 'old']);
+        update_post_meta(10, '_wpcarve_enabled', 1);
         $GLOBALS['_wpcarve_test_comments'] = [(object)['comment_ID' => 21, 'comment_approved' => '1', 'comment_post_ID' => 10]];
         $GLOBALS['_wpcarve_budget_meta'] = [21 => ['_wpcarve_raw' => 'old']];
         $runner = new class implements UpgradeRunner {
@@ -216,23 +224,23 @@ final class UpgradeTest extends TestCase
                 return array_map(static fn ($source) => new UpgradeResult($source, 'new', true, 'pass', []), $sources);
             }
         };
-        \wpcarve_test_reset_hooks();
+        wpcarve_test_reset_hooks();
         $refuse = static fn (mixed $check, int $id, string $key): mixed => in_array($key, ['_wpcarve_pre02_content', '_wpcarve_raw_pre02'], true) ? false : $check;
-        \add_filter('update_post_metadata', $refuse, 10, 3);
-        \add_filter('update_comment_metadata', $refuse, 10, 3);
+        add_filter('update_post_metadata', $refuse, 10, 3);
+        add_filter('update_comment_metadata', $refuse, 10, 3);
 
         try {
             $rows = (new ContentUpgrader($runner))->run(['post' => 10, 'comments' => true, 'write' => true]);
         } finally {
-            \wpcarve_test_reset_hooks();
+            wpcarve_test_reset_hooks();
         }
         self::assertSame(['post:10', 'comment:21'], array_keys($rows));
         foreach ($rows as $row) {
             self::assertFalse($row['written']);
             self::assertStringContainsString('could not be backed up', (string)$row['error']);
         }
-        self::assertSame('old', \get_post(10)->post_content);
-        self::assertSame('old', \get_comment_meta(21, '_wpcarve_raw', true));
+        self::assertSame('old', get_post(10)->post_content);
+        self::assertSame('old', get_comment_meta(21, '_wpcarve_raw', true));
     }
 
     /**
@@ -263,7 +271,7 @@ final class UpgradeTest extends TestCase
     {
         $GLOBALS['_wpcarve_test_posts'] = [];
         $GLOBALS['_wpcarve_test_meta'] = [];
-        \wpcarve_test_set_post(30, ['post_content' => '<!-- wp:carve/markup {"carve":"a"} /--><!-- wp:carve/markup {"carve":"b"} /-->']);
+        wpcarve_test_set_post(30, ['post_content' => '<!-- wp:carve/markup {"carve":"a"} /--><!-- wp:carve/markup {"carve":"b"} /-->']);
         $runner = new class implements UpgradeRunner {
             public function run(array $sources): array
             {
@@ -278,7 +286,7 @@ final class UpgradeTest extends TestCase
 
         self::assertTrue($rows['block:30:0']['written']);
         self::assertFalse($rows['block:30:1']['written']);
-        self::assertSame([0 => 'A', 1 => 'b'], BlockSources::extract(\get_post(30)->post_content));
+        self::assertSame([0 => 'A', 1 => 'b'], BlockSources::extract(get_post(30)->post_content));
     }
 
     public function testEveryCarveSourceBlockTypeIsUpgraded(): void

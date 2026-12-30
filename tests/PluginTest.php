@@ -350,4 +350,26 @@ class PluginTest extends TestCase
             (new Plugin())->oembedBridge('<div class="ext-youtube">abc_1</div>', '', 'feed'),
         );
     }
+
+    public function testTheShortcodeInACarveDocumentKeepsTheRenderedSource(): void
+    {
+        wpcarve_test_set_post(70, ['post_content' => "[carve]\n\n= T\n\nA *b*\n\n[/carve]\n"]);
+        update_post_meta(70, '_wpcarve_enabled', 1);
+        $plugin = new Plugin();
+        // What do_shortcode() passes after shortcode_unautop().
+        $between = "</p>\n<h1 id=\"T\">T</h1>\n<p>A <strong>b</strong></p>\n<p>";
+        $GLOBALS['wpcarve_test_doing_filter'] = 'the_content';
+
+        try {
+            $this->assertSame("<h1 id=\"T\">T</h1>\n<p>A <strong>b</strong></p>", $plugin->renderShortcode([], $between));
+            $this->assertSame('<strong>b</strong>', $plugin->renderShortcode([], '<strong>b</strong>'));
+        } finally {
+            unset($GLOBALS['wpcarve_test_doing_filter']);
+        }
+    }
+
+    public function testTheExcerptOfACarveDocumentHasNoShortcodeTags(): void
+    {
+        $this->assertSame('T A b', $this->excerptFor("[carve]\n\n= T\n\nA *b*\n\n[/carve]\n"));
+    }
 }

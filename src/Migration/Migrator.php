@@ -11,6 +11,7 @@ if (!defined('ABSPATH')) {
 use WP_Post;
 use WpCarve\Ingest\Importer;
 use WpCarve\Ingest\ImporterUnavailable;
+use WpCarve\Settings;
 
 /**
  * Migrate existing post content into Carve, with a safety analysis first.
@@ -61,10 +62,10 @@ class Migrator
             return ['post_id' => $postId, 'source' => 'shortcodes', 'can_auto_migrate' => false, 'reason' => 'Contains shortcodes; convert manually.'];
         }
 
-        $source = $this->detectMarkdown($content) ? 'markdown' : 'html';
+        $source = $this->sourceFormat($content);
 
         try {
-            $result = Importer::import($source, $content);
+            $result = $this->import($source, $content);
         } catch (ImporterUnavailable $e) {
             return ['post_id' => $postId, 'source' => $source, 'can_auto_migrate' => false, 'reason' => $e->getMessage()];
         }
@@ -115,7 +116,7 @@ class Migrator
         }
 
         try {
-            $result = $this->assessments[$postId] ?? Importer::import($analysis['source'] === 'markdown' ? 'markdown' : 'html', (string)$post->post_content);
+            $result = $this->assessments[$postId] ?? $this->import($analysis['source'] === 'markdown' ? 'markdown' : 'html', (string)$post->post_content);
         } catch (ImporterUnavailable) {
             $this->forgetAnalysis($postId);
 
@@ -162,6 +163,49 @@ class Migrator
         unset($this->analyses[$postId], $this->assessments[$postId]);
     }
 
+    /**
+     * Import a post as its readers see it: `[carve]` regions keep their source,
+     * and the blank lines of a classic post are its paragraphs.
+     *
+     * @return array{value: string, report: array<string, mixed>}
+     */
+    private function import(string $source, string $content): array
+    {
+        $regions = Settings::get('enable_shortcode') ? new ShortcodeRegions($content) : null;
+        $result = Importer::import($source, self::withParagraphs($source, $regions->masked ?? $content));
+        $restored = $regions === null ? $result['value'] : $regions->restore($result['value']);
+        if ($restored !== null) {
+            $result['value'] = $restored;
+
+            return $result;
+        }
+
+        $result = Importer::import($source, self::withParagraphs($source, $content));
+        $result['report']['diagnostics'][] = [
+            'code' => 'carve-shortcode-rewritten',
+            'message' => 'A [carve] shortcode stands where its source cannot stay as written.',
+            'severity' => 'warning',
+            'fidelity' => 'approximated',
+            'element' => 'carve',
+            'channel' => 'import',
+        ];
+
+        return $result;
+    }
+
+    private static function withParagraphs(string $source, string $content): string
+    {
+        return $source === 'html' && has_filter('the_content', 'wpautop') !== false ? wpautop($content) : $content;
+    }
+
+    private function sourceFormat(string $content): string
+    {
+        // Carve inside the shortcode says nothing about the text around it.
+        $text = Settings::get('enable_shortcode') ? (new ShortcodeRegions($content))->masked : $content;
+
+        return $this->detectMarkdown($text) ? 'markdown' : 'html';
+    }
+
     private function detectMarkdown(string $content): bool
     {
         // Strong Markdown signals that are not valid HTML.
@@ -171,12 +215,15 @@ class Migrator
 
     private function hasComplexShortcodes(string $content): bool
     {
-        // Ignore our own [carve] tag; any other registered shortcode is "complex".
-        if (!preg_match_all('/\[([a-z][a-z0-9_-]*)[\s\]]/i', $content, $m)) {
+        // Our own [carve] tag is fine; Markdown links and `[x]` tasks are no shortcodes.
+        if (!preg_match_all('/\[(?!x\])([a-z][a-z0-9_-]*)(?:\/?\]|\s[^\[\]]*+\])(?![(\[:])/i', $content, $m)) {
             return false;
         }
+        // `[label]` of a link definition is a Markdown reference.
+        preg_match_all('/^ {0,3}\[([a-z][a-z0-9_-]*)\]:/im', $content, $labels);
+        $known = ['carve', ...array_map('strtolower', $labels[1])];
         foreach ($m[1] as $tag) {
-            if (strtolower($tag) !== 'carve') {
+            if (!in_array(strtolower($tag), $known, true)) {
                 return true;
             }
         }

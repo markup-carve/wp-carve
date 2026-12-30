@@ -1,6 +1,9 @@
 <?php
 
 // Run with wp eval-file against an active Carve plugin.
+
+use WpCarve\Blocks\DeactivationConverter;
+
 $firstSource = "# First source\nBackslash \\ value";
 $id = wp_insert_post([
     'post_title' => 'Carve detach fixture',
@@ -10,7 +13,7 @@ $id = wp_insert_post([
         ['blockName' => 'carve/admonition', 'attrs' => ['carve' => "::: note\nSecond source\n:::"], 'innerBlocks' => [], 'innerHTML' => '', 'innerContent' => []],
     ])),
 ]);
-$result = (new \WpCarve\Blocks\DeactivationConverter())->convertPost($id);
+$result = (new DeactivationConverter())->convertPost($id);
 if ($result['blocks'] !== 2 || count($result['archives']) !== 2) {
     throw new RuntimeException('Expected two converted blocks and two source files');
 }
@@ -29,7 +32,7 @@ if ($stored[0]['source'] !== $firstSource || $stored[1]['source'] !== "::: note\
 if ($stored[0]['filename'] !== $result['archives'][0]['filename'] || !str_ends_with($stored[0]['filename'], '.crv')) {
     throw new RuntimeException('Source copy name is not downloadable as Carve');
 }
-if ((new \WpCarve\Blocks\DeactivationConverter())->convertPost($id)['blocks'] !== 0) {
+if ((new DeactivationConverter())->convertPost($id)['blocks'] !== 0) {
     throw new RuntimeException('Conversion is not idempotent');
 }
 wp_delete_post($id, true);

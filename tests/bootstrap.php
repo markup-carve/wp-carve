@@ -74,7 +74,9 @@ if (!class_exists('WP_Post')) {
 if (!class_exists('WP_Block')) {
     class WP_Block
     {
-        /** @var array<string, mixed> */
+        /**
+         * @var array<string, mixed>
+         */
         public array $context = [];
     }
 }
@@ -93,7 +95,9 @@ if (!class_exists('WP_Block')) {
  * this into one.
  */
 if (!function_exists('wpcarve_test_reset_hooks')) {
-    /** @var array<string, array<int, array<int, callable>>> */
+    /**
+     * @var array<string, array<int, array<int, callable>>>
+     */
     $GLOBALS['wpcarve_test_hooks'] = [];
 
     function wpcarve_test_reset_hooks(): void
@@ -150,7 +154,9 @@ if (!function_exists('wpcarve_test_reset_hooks')) {
  * `wpcarve_test_set_pages()` is how a test says which pages exist.
  */
 if (!function_exists('home_url')) {
-    /** @var array<string, \WP_Post> */
+    /**
+     * @var array<string, \WP_Post>
+     */
     $GLOBALS['wpcarve_test_pages'] = [];
 
     /**
@@ -265,7 +271,6 @@ if (!function_exists('update_post_meta')) {
         return true;
     }
 }
-
 
 if (!function_exists('get_current_user_id')) {
     function get_current_user_id(): int
@@ -551,7 +556,7 @@ if (!function_exists('remove_filter')) {
         return false;
     }
 
-    function has_filter(string $tag, mixed $callback = false): bool|int
+    function has_filter(string $tag, mixed $callback = false): int|bool
     {
         foreach ($GLOBALS['wpcarve_test_hooks'][$tag] ?? [] as $priority => $callbacks) {
             foreach ($callbacks as [$registered]) {
@@ -571,7 +576,7 @@ if (!function_exists('remove_filter')) {
 
     function wpautop(string $text): string
     {
-        return $text;
+        return isset($GLOBALS['_wpcarve_test_wpautop']) ? $GLOBALS['_wpcarve_test_wpautop']($text) : $text;
     }
 
     function shortcode_unautop(string $text): string
@@ -667,7 +672,7 @@ if (!function_exists('wp_enqueue_script')) {
         string $src = '',
         array $deps = [],
         $ver = false,
-        $args = []
+        $args = [],
     ): void {
         $GLOBALS['wpcarve_test_enqueued']['scripts'][$handle] = ['src' => $src, 'deps' => $deps, 'ver' => $ver];
     }
@@ -753,6 +758,7 @@ if (!function_exists('metadata_exists')) {
     function metadata_exists(string $type, int $id, string $key): bool
     {
         $store = $type === 'post' ? '_wpcarve_test_meta' : '_wpcarve_budget_meta';
+
         return array_key_exists($key, $GLOBALS[$store][$id] ?? []);
     }
 }

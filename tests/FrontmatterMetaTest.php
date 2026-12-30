@@ -14,7 +14,6 @@ use WpCarve\Meta\FrontmatterMeta;
  * fills the excerpt only when the post has none, and records SEO description and
  * canonical, without ever clobbering author-set fields. It also clears its meta
  * when the frontmatter is removed.
- *
  */
 #[UsesClass(FrontmatterMeta::class)]
 class FrontmatterMetaTest extends TestCase

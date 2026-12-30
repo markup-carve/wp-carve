@@ -66,10 +66,12 @@ class SourceFooterTest extends TestCase
 
     public function testProtectedOrUnpublishedPostsNeverExposeSource(): void
     {
-        foreach ([
-            ['post_status' => 'draft'],
-            ['post_password' => 'secret'],
-        ] as $fields) {
+        foreach (
+            [
+                ['post_status' => 'draft'],
+                ['post_password' => 'secret'],
+            ] as $fields
+        ) {
             wpcarve_test_set_post(3, ['post_content' => '# Hidden'] + $fields);
             update_post_meta(3, '_wpcarve_enabled', true);
             update_post_meta(3, '_wpcarve_source_access', 'both');

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace WpCarve\Test;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use WpCarve\Migration\Migrator;
@@ -188,5 +189,105 @@ class MigratorTest extends TestCase
         wpcarve_test_set_post(8, ['post_content' => '<!-- wp:paragraph --><p>x</p><!-- /wp:paragraph -->']);
 
         $this->assertNull((new Migrator())->migrate(8));
+    }
+
+    /**
+     * @param string $content
+     * @param string $expected
+     */
+    #[DataProvider('shortcodeRegions')]
+    public function testTheSourceInACarveShortcodeStaysAsWritten(string $content, string $expected): void
+    {
+        wpcarve_test_set_post(30, ['post_content' => $content]);
+
+        $migrator = new Migrator();
+        $this->assertTrue($migrator->analyze(30)['can_auto_migrate']);
+        $migrator->migrate(30);
+
+        $this->assertSame($expected, get_post(30)->post_content);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function shortcodeRegions(): iterable
+    {
+        yield 'inline in Markdown' => [
+            "# T\n\nA [carve]*b* /c/[/carve] and [carve]`d`[/carve] **e**\n",
+            "= T\n\nA [carve]*b* /c/[/carve] and [carve]`d`[/carve] *e*\n",
+        ];
+
+        yield 'inline in HTML' => ['<p>A [carve]*b* a_b[/carve] <b>c</b></p>', "A [carve]*b* a_b[/carve] *c*\n"];
+        yield 'blocks in Markdown' => [
+            "# T\n\n[carve]\n= Sub\n\nA *b*\n\n- c\n[/carve]\n\n**e**\n",
+            "= T\n\n[carve]\n\n= Sub\n\nA *b*\n\n- c\n\n[/carve]\n\n*e*\n",
+        ];
+
+        yield 'blocks between lines of a paragraph' => [
+            "# T\n\nbefore\n[carve]\n- a\n- b\n[/carve]\nafter\n",
+            "= T\n\nbefore\n\n[carve]\n\n- a\n- b\n\n[/carve]\n\nafter\n",
+        ];
+
+        yield 'blocks after an HTML line break' => [
+            "<p>before<br>[carve]\n- a\n- b\n[/carve]<br>after</p>",
+            "before\n\n[carve]\n\n- a\n- b\n\n[/carve]\n\nafter\n",
+        ];
+
+        yield 'blocks in a quote' => [
+            "# T\n\n> [carve]= Sub[/carve]\n>\n> more\n",
+            "= T\n\n> [carve]\n>\n> = Sub\n>\n> [/carve]\n>\n> more\n",
+        ];
+
+        yield 'blocks in a list item' => ['<ul><li>[carve]= Sub[/carve]</li></ul>', "- [carve]\n\n  = Sub\n\n  [/carve]\n"];
+        yield 'lines that repeat their quote marker' => [
+            "# T\n\n> [carve]\n> - a\n> - b\n> [/carve]\n",
+            "= T\n\n> [carve]\n>\n> - a\n> - b\n>\n> [/carve]\n",
+        ];
+
+        yield 'a later slash that would close emphasis' => ["# T\n\n[carve]*b*[/carve] and/ or\n", "= T\n\n[carve]*b*[\\/carve] and/ or\n"];
+        yield 'attributes and CRLF' => ["<p>[carve id=\"a\"]\r\n*b*\r\n\r\nc\r\n[/carve]</p>", "[carve id=\"a\"]\n\n*b*\n\nc\n\n[/carve]\n"];
+        yield 'tags in a code sample' => ["<p>[carve]\n```\n<p>x</p>\n```\n[/carve]</p>", "[carve]\n\n```\n<p>x</p>\n```\n\n[/carve]\n"];
+        yield 'Carve lists do not make an HTML post Markdown' => ["Text <b>x</b>\n[carve]\n- a\n[/carve]", "Text *x*\n\n[carve]\n\n- a\n\n[/carve]\n"];
+        yield 'a word like the placeholder' => ['<p>wpcarveregion0z [carve]*b*[/carve]</p>', "wpcarveregion0z [carve]*b*[/carve]\n"];
+    }
+
+    public function testAShortcodeWithoutRoomForItsSourceNeedsReview(): void
+    {
+        wpcarve_test_set_post(31, ['post_content' => "<table><tr><td>[carve]\n- a\n- b\n[/carve]</td></tr></table>"]);
+
+        $migrator = new Migrator();
+        $analysis = $migrator->analyze(31);
+
+        $this->assertFalse($analysis['can_auto_migrate']);
+        $this->assertContains('carve-shortcode-rewritten', array_column($analysis['report']['diagnostics'], 'code'));
+        $this->assertNull($migrator->migrate(31));
+        $this->assertNotNull($migrator->migrate(31, true));
+        $this->assertStringNotContainsString('wpcarveregion', get_post(31)->post_content);
+    }
+
+    public function testMarkdownLinksAndTasksAreNoShortcodes(): void
+    {
+        wpcarve_test_set_post(32, ['post_content' => "# T\n\n- [x] See [docs](https://example.test) and [the guide][g].\n\n[g]: https://example.test/g\n"]);
+        wpcarve_test_set_post(33, ['post_content' => "# T\n\n[gallery/]\n"]);
+
+        $this->assertSame('markdown', (new Migrator())->analyze(32)['source']);
+        $this->assertSame('shortcodes', (new Migrator())->analyze(33)['source']);
+    }
+
+    public function testAClassicPostKeepsItsParagraphs(): void
+    {
+        wpcarve_test_reset_hooks();
+        add_filter('the_content', 'wpautop');
+        $GLOBALS['_wpcarve_test_wpautop'] = static fn (string $text): string => '<p>' . str_replace(["\n\n", "\n"], ['</p><p>', '<br />'], $text) . '</p>';
+        wpcarve_test_set_post(34, ['post_content' => "One <b>x</b>.\n\nTwo.\nThree."]);
+
+        try {
+            (new Migrator())->migrate(34);
+        } finally {
+            unset($GLOBALS['_wpcarve_test_wpautop']);
+            wpcarve_test_reset_hooks();
+        }
+
+        $this->assertSame("One *x*.\n\nTwo.\\\nThree.\n", get_post(34)->post_content);
     }
 }
