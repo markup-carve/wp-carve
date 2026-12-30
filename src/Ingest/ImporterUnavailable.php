@@ -8,7 +8,6 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-use MarkupCarve\Carve\Import\ImportInputError;
 use RuntimeException;
 
 /**
@@ -16,11 +15,11 @@ use RuntimeException;
  */
 final class ImporterUnavailable extends RuntimeException
 {
-    public function __construct(public string $format, ?ImportInputError $refused = null)
+    public function __construct(public string $format, ?string $refused = null)
     {
-        parent::__construct($refused?->getMessage() ?? ($format === 'bbcode'
+        parent::__construct($refused ?? ($format === 'bbcode'
             ? 'BBCode is converted in the block editor in Carve 0.2; the server does not import it.'
-            : sprintf('Importing %s is not supported.', $format)), 0, $refused);
+            : sprintf('Importing %s is not supported.', $format)));
     }
 
     /**

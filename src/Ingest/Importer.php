@@ -46,7 +46,7 @@ final class Importer
         try {
             $result = Carve::importDocument($source, new Options(), new PhpImport($format));
         } catch (ImportInputError $error) {
-            throw new ImporterUnavailable(esc_html($from), $error);
+            throw new ImporterUnavailable(esc_html($from), esc_html($error->getMessage()));
         }
 
         return [

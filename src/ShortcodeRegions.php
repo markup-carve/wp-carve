@@ -30,9 +30,9 @@ final class ShortcodeRegions
      */
     private array $regions = [];
 
-    private readonly string $word;
+    private string $word;
 
-    public readonly string $masked;
+    public string $masked;
 
     /**
      * @param string $content
