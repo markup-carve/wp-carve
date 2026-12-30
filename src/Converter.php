@@ -168,7 +168,8 @@ class Converter
         // editor seed must not carry them: they render <abbr> spans that serialize
         // back into per-post source (freezing a global setting into the post). So
         // the editor context renders the source alone.
-        $source = $context === 'editor' ? $carve : (new HostPresentation($this->settings))->withAbbreviations($carve);
+        $visible = in_array($context, ['post', 'feed'], true) ? ShortcodeTags::hide($carve) : $carve;
+        $source = $context === 'editor' ? $carve : (new HostPresentation($this->settings))->withAbbreviations($visible);
         $options = $this->optionsFor($context, $profileOverride);
         $citationTransforms = [];
         $generatedIds = null;
@@ -196,7 +197,7 @@ class Converter
                 throw new LengthException('Input length exceeds the profile limit');
             }
 
-            return (string)apply_filters('wpcarve_rendered_html', $this->simpleHtml($carve, $context), $carve, $context);
+            return (string)apply_filters('wpcarve_rendered_html', ShortcodeTags::clean($this->simpleHtml($visible, $context), $carve), $carve, $context);
         }
 
         $html = $generatedIds?->apply($html) ?? $html;
@@ -228,7 +229,7 @@ class Converter
         // profile and `rawHtml` both allow it, and the generated markup
         // additionally passes through wp_kses so only allowlisted
         // tags/attributes ever reach output.
-        $html = self::sanitizeHtml($html);
+        $html = ShortcodeTags::clean(self::sanitizeHtml($html), $carve);
 
         /**
          * Filter the rendered HTML before it is returned to WordPress.

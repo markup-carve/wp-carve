@@ -147,12 +147,6 @@ class Plugin
         if ($content === null) {
             return '';
         }
-        $post = get_post();
-        if ($post && doing_filter('the_content') && get_post_meta($post->ID, '_wpcarve_enabled', true) && $this->typeEnabled($post)) {
-            // A Carve Document: maybeRenderPost() rendered the source between the tags
-            // too. `</p>` and `<p>` at its ends belong to the paragraphs of the tags.
-            return (string)preg_replace(['#^\s*</p>\s*#', '#\s*<p>\s*$#'], '', $content);
-        }
         $raw = self::restoreShortcodeSource($content);
         $safe = self::safeForAuthor((int)get_post_field('post_author', get_the_ID()));
 
@@ -420,11 +414,7 @@ class Plugin
         } elseif ($isDocument) {
             $src = self::frontmatterExcerpt((string)$post->post_content);
             if ($src === '') {
-                $src = Pagination::withoutMarkers((string)$post->post_content);
-                if (Settings::get('enable_shortcode')) {
-                    // The page drops these tags as well, and its text is Carve either way.
-                    $src = (string)preg_replace('#(?<!\[)\[/?carve(?:\s[^\[\]]*)?\](?!\])#', '', $src);
-                }
+                $src = ShortcodeTags::hide(Pagination::withoutMarkers((string)$post->post_content));
             }
         } else {
             // Block posts previously fell through to core, which drops the

@@ -351,25 +351,34 @@ class PluginTest extends TestCase
         );
     }
 
-    public function testTheShortcodeInACarveDocumentKeepsTheRenderedSource(): void
+    /**
+     * @param string $source
+     * @param string $expected
+     */
+    #[DataProvider('documentsWithTags')]
+    public function testACarveDocumentRendersTheSourceInAShortcodeOnce(string $source, string $expected): void
     {
-        wpcarve_test_set_post(70, ['post_content' => "[carve]\n\n= T\n\nA *b*\n\n[/carve]\n"]);
-        update_post_meta(70, '_wpcarve_enabled', 1);
-        $plugin = new Plugin();
-        // What do_shortcode() passes after shortcode_unautop().
-        $between = "</p>\n<h1 id=\"T\">T</h1>\n<p>A <strong>b</strong></p>\n<p>";
-        $GLOBALS['wpcarve_test_doing_filter'] = 'the_content';
+        $this->assertSame($expected, trim((new Converter(Settings::defaults()))->toHtml($source)));
+    }
 
-        try {
-            $this->assertSame("<h1 id=\"T\">T</h1>\n<p>A <strong>b</strong></p>", $plugin->renderShortcode([], $between));
-            $this->assertSame('<strong>b</strong>', $plugin->renderShortcode([], '<strong>b</strong>'));
-        } finally {
-            unset($GLOBALS['wpcarve_test_doing_filter']);
-        }
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function documentsWithTags(): iterable
+    {
+        yield 'blocks' => ["[carve]\n\n= T\n\nA *b*\n\n[/carve]\n", "<h1 id=\"T\">T</h1>\n<p>A <strong>b</strong></p>"];
+        yield 'paragraphs' => ["[carve]a[/carve]\n\n[carve]b[/carve]\n", "<p>a</p>\n<p>b</p>"];
+        yield 'a link after the tag' => ["[carve][l](/u)[/carve]\n", '<p><a href="/u">l</a></p>'];
+        yield 'a slash after the tag' => ["[carve]*b*[/carve] and/ or\n", '<p><strong>b</strong> and/ or</p>'];
+        yield 'a closing tag as the writers escape it' => ["[carve]*b*[\\/carve]\n", '<p><strong>b</strong></p>'];
+        yield 'a code span' => ["`[carve]b[/carve]`\n", '<p><code>b</code></p>'];
+        yield 'escaped shortcode' => ["[[carve]*b*[/carve]]\n", '<p>[[carve]<strong>b</strong>[/carve]]</p>'];
+        yield 'an unpaired tag' => ["[carve] x\n", '<p>[carve] x</p>'];
     }
 
     public function testTheExcerptOfACarveDocumentHasNoShortcodeTags(): void
     {
         $this->assertSame('T A b', $this->excerptFor("[carve]\n\n= T\n\nA *b*\n\n[/carve]\n"));
+        $this->assertSame('b carve', $this->excerptFor("[carve]*b*[\\/carve] [carve](https://example.org)\n"));
     }
 }

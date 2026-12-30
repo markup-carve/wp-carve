@@ -9,6 +9,7 @@ if (!defined('ABSPATH')) {
 }
 
 use WpCarve\Plugin;
+use WpCarve\ShortcodeTags;
 
 /**
  * Keeps `[carve]…[/carve]` out of an import.
@@ -18,13 +19,6 @@ use WpCarve\Plugin;
  */
 final class ShortcodeRegions
 {
-    /**
-     * The regions a shortcode run replaces; `[[carve]…[/carve]]` is text.
-     *
-     * @var string
-     */
-    private const REGION = '#(?<!\[)\[carve((?:\s[^\[\]]*)?)(?<!/)\](.*?)\[/carve\](?!\])#s';
-
     /**
      * Source that is no plain paragraph and needs lines of its own.
      *
@@ -40,6 +34,11 @@ final class ShortcodeRegions
     private const CONTAINER = '#^(?:[ \t]*(?:>|[-*+]|(?:\d{1,9}|[a-zA-Z])[.)])(?=[ \t]))*[ \t]*$#';
 
     /**
+     * @var string
+     */
+    private const TABLE_ROW = '#^(?:[ \t]*(?:>|[-*+]|(?:\d{1,9}|[a-zA-Z])[.)])(?=[ \t]))*[ \t]*\|#';
+
+    /**
      * Placeholder => opening tag and source.
      *
      * @var array<string, array{string, string}>
@@ -52,31 +51,18 @@ final class ShortcodeRegions
 
     public function __construct(string $content)
     {
-        // Behind the last closing tag no region can end, so nothing is searched there.
-        $end = strrpos($content, '[/carve]');
-        if ($end === false) {
-            $this->masked = $content;
-
-            return;
-        }
-        $end += strlen('[/carve]') + 1;
         while (stripos($content, $this->word) !== false) {
             $this->word .= 'x';
         }
-        $this->masked = preg_replace_callback(
-            self::REGION,
-            function (array $m) use ($content): string {
-                $key = $this->word . count($this->regions) . 'z';
-                $break = strrpos($content, "\n", $m[0][1] - strlen($content));
-                $start = $break === false ? 0 : $break + 1;
-                $before = substr($content, $start, $m[0][1] - $start);
-                $this->regions[$key] = ['[carve' . $m[1][0] . ']', self::source(self::withoutContainer($m[2][0], $before))];
+        $this->masked = ShortcodeTags::replace($content, function (string $tag, string $source, int $offset) use ($content): string {
+            $key = $this->word . count($this->regions) . 'z';
+            $break = strrpos($content, "\n", $offset - strlen($content));
+            $start = $break === false ? 0 : $break + 1;
+            $before = substr($content, $start, $offset - $start);
+            $this->regions[$key] = [$tag, self::source(self::withoutContainer($source, $before))];
 
-                return $key;
-            },
-            substr($content, 0, $end),
-            flags: PREG_OFFSET_CAPTURE,
-        ) . substr($content, $end);
+            return $key;
+        });
     }
 
     /**
@@ -101,6 +87,9 @@ final class ShortcodeRegions
             $keys = preg_match_all($pattern, $line, $m) > 0 ? $m[0] : [];
             $restored += count($keys);
             if (!$this->needsOwnLines($keys)) {
+                if (preg_match(self::TABLE_ROW, $line) === 1 && $this->holdPipe($keys)) {
+                    return null;
+                }
                 $lines[] = $keys === [] ? $line : (string)preg_replace_callback($pattern, $inline, $line);
 
                 continue;
@@ -120,7 +109,7 @@ final class ShortcodeRegions
             $gap = rtrim($indent);
         }
 
-        return $restored === count($this->regions) ? self::closingTags(implode("\n", $lines)) : null;
+        return $restored === count($this->regions) ? implode("\n", $lines) : null;
     }
 
     /**
@@ -130,6 +119,20 @@ final class ShortcodeRegions
     {
         foreach ($keys as $key) {
             if (preg_match(self::BLOCK, $this->regions[$key][1] ?? '') === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<int, string> $keys
+     */
+    private function holdPipe(array $keys): bool
+    {
+        foreach ($keys as $key) {
+            if (str_contains($this->regions[$key][1] ?? '', '|')) {
                 return true;
             }
         }
@@ -153,22 +156,6 @@ final class ShortcodeRegions
                 ['', ...explode("\n", $source), '', '[/carve]'],
             ),
         ];
-    }
-
-    /**
-     * A `/` later in the paragraph would make the one in the tag open emphasis.
-     */
-    private static function closingTags(string $carve): string
-    {
-        $paragraphs = explode("\n\n", $carve);
-        foreach ($paragraphs as $index => $paragraph) {
-            if (!str_contains($paragraph, '[/carve]') || preg_match('#^.*[^\s/\\\\]/(?![\p{L}\p{N}])#su', $paragraph, $m) !== 1) {
-                continue;
-            }
-            $paragraphs[$index] = str_replace('[/carve]', '[\/carve]', $m[0]) . substr($paragraph, strlen($m[0]));
-        }
-
-        return implode("\n\n", $paragraphs);
     }
 
     /**

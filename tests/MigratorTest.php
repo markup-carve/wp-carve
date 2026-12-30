@@ -244,7 +244,7 @@ class MigratorTest extends TestCase
             "= T\n\n> [carve]\n>\n> - a\n> - b\n>\n> [/carve]\n",
         ];
 
-        yield 'a later slash that would close emphasis' => ["# T\n\n[carve]*b*[/carve] and/ or\n", "= T\n\n[carve]*b*[\\/carve] and/ or\n"];
+        yield 'a later slash that would close emphasis' => ["# T\n\n[carve]*b*[/carve] and/ or\n", "= T\n\n[carve]*b*[/carve] and/ or\n"];
         yield 'attributes and CRLF' => ["<p>[carve id=\"a\"]\r\n*b*\r\n\r\nc\r\n[/carve]</p>", "[carve id=\"a\"]\n\n*b*\n\nc\n\n[/carve]\n"];
         yield 'tags in a code sample' => ["<p>[carve]\n```\n<p>x</p>\n```\n[/carve]</p>", "[carve]\n\n```\n<p>x</p>\n```\n\n[/carve]\n"];
         yield 'Carve lists do not make an HTML post Markdown' => ["Text <b>x</b>\n[carve]\n- a\n[/carve]", "Text *x*\n\n[carve]\n\n- a\n\n[/carve]\n"];
@@ -289,5 +289,48 @@ class MigratorTest extends TestCase
         }
 
         $this->assertSame("One *x*.\n\nTwo.\\\nThree.\n", get_post(34)->post_content);
+    }
+
+    /**
+     * @param string $content
+     */
+    #[DataProvider('regionsToReview')]
+    public function testAPostThatWouldChangeNeedsReview(string $content): void
+    {
+        $GLOBALS['shortcode_tags'] = ['gallery' => 'strlen', 'carve' => 'strlen'];
+        wpcarve_test_set_post(35, ['post_content' => $content]);
+
+        try {
+            $this->assertFalse((new Migrator())->analyze(35)['can_auto_migrate']);
+        } finally {
+            unset($GLOBALS['shortcode_tags']);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function regionsToReview(): iterable
+    {
+        yield 'a pipe in a table cell' => ['<table><tr><td>[carve]a|b[/carve]</td></tr></table>'];
+        yield 'a registered shortcode that looks like a link' => ["# T\n\n[gallery ids=\"1,2\"](2025)"];
+    }
+
+    public function testAPostWithReferenceLinksIsMarkdown(): void
+    {
+        wpcarve_test_set_post(36, ['post_content' => "See [one][phone].\n\n[phone]: https://example.com\n"]);
+        (new Migrator())->migrate(36);
+
+        $this->assertStringContainsString('https://example.com', get_post(36)->post_content);
+        $this->assertStringNotContainsString('\\[', get_post(36)->post_content);
+    }
+
+    public function testAVeryLongShortcodeKeepsThePost(): void
+    {
+        $source = str_repeat('long text ', 100000);
+        wpcarve_test_set_post(37, ['post_content' => "<p>[carve]{$source}[/carve] Bye!</p>"]);
+        (new Migrator())->migrate(37);
+
+        $this->assertSame('[carve]' . trim($source) . "[/carve] Bye!\n", get_post(37)->post_content);
     }
 }

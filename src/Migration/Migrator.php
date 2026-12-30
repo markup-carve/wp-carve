@@ -24,6 +24,13 @@ use WpCarve\Settings;
 class Migrator
 {
     /**
+     * The address of a Markdown link definition.
+     *
+     * @var string
+     */
+    private const TARGET = '\s*<?(?:[a-zA-Z][a-zA-Z0-9+.-]*:|[\/#.])\S';
+
+    /**
      * Reuse the assessed conversion when a batch immediately migrates it.
      *
      * @var array<int, array{value: string, report: array<string, mixed>}>
@@ -209,18 +216,23 @@ class Migrator
     private function detectMarkdown(string $content): bool
     {
         // Strong Markdown signals that are not valid HTML.
-        return (bool)preg_match('/^#{1,6}\s|\*\*[^*]+\*\*|^[-*+]\s|\[[^\]]+\]\([^)]+\)|^>\s/m', $content)
+        return (bool)preg_match('/^ {0,3}\[[^\[\]]+\]:' . self::TARGET . '|^#{1,6}\s|\*\*[^*]+\*\*|^[-*+]\s|\[[^\]]+\]\([^)]+\)|^>\s/m', $content)
             && !preg_match('/^\s*<[a-z]/i', $content);
     }
 
     private function hasComplexShortcodes(string $content): bool
     {
+        // Text such as `[gallery](2025)` still runs a registered shortcode.
+        $registered = array_diff(array_keys((array)($GLOBALS['shortcode_tags'] ?? [])), ['carve']);
+        if (preg_match_all('#\[/?([^<>&/\[\]\x00-\x20=]++)#', $content, $m) > 0 && array_intersect($registered, $m[1]) !== []) {
+            return true;
+        }
         // Our own [carve] tag is fine; Markdown links and `[x]` tasks are no shortcodes.
         if (!preg_match_all('/\[(?!x\])([a-z][a-z0-9_-]*)(?:\/?\]|\s[^\[\]]*+\])(?![(\[:])/i', $content, $m)) {
             return false;
         }
         // `[label]` of a link definition is a Markdown reference.
-        preg_match_all('/^ {0,3}\[([a-z][a-z0-9_-]*)\]:/im', $content, $labels);
+        preg_match_all('/^ {0,3}\[([a-z][a-z0-9_-]*)\]:' . self::TARGET . '/im', $content, $labels);
         $known = ['carve', ...array_map('strtolower', $labels[1])];
         foreach ($m[1] as $tag) {
             if (!in_array(strtolower($tag), $known, true)) {
