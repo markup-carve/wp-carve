@@ -133,6 +133,8 @@ class PluginTest extends TestCase
                 $this->assertStringNotContainsString('data-carve-json', $content, $view);
                 $this->assertStringContainsString('<table', $content, $view);
                 $this->assertStringContainsString('Sales', $content, $view);
+                $foreign = '<figure class="chart-figure"><div class="chart" data-series="1"></div></figure>';
+                $this->assertSame($foreign, Plugin::keepOnlyTablesOfCharts($foreign), $view);
                 unset($GLOBALS[$view]);
             }
         } finally {

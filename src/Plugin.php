@@ -1026,7 +1026,7 @@ class Plugin
         }
 
         return preg_replace(
-            '/(class="chart-figure"[^>]*>\s*(?:<figcaption\b[^>]*>[^<]*+(?:<(?!\/figcaption>)[^<]*+)*+<\/figcaption>\s*)?)<div class="chart"[^>]*><\/div>/',
+            '/(class="chart-figure"[^>]*>\s*(?:<figcaption\b[^>]*>[^<]*+(?:<(?!\/figcaption>)[^<]*+)*+<\/figcaption>\s*)?)<div class="chart"[^>]* data-carve-json="[^>]*><\/div>/',
             '$1',
             $content,
         ) ?? $content;
