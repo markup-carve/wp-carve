@@ -71,6 +71,7 @@ class Pagination
         if (!str_contains($source, self::MARKER)) {
             return [];
         }
+        Converter::allowLongSource($source);
         $offsets = [];
         foreach ((new NodeWalker(Carve::parse($source)))->filter(Paragraph::class) as $node) {
             if ($node instanceof Paragraph && $node->pos !== null) {
@@ -98,6 +99,7 @@ class Pagination
         if (!str_contains($source, 'page-break')) {
             return [$source];
         }
+        Converter::allowLongSource($source);
         $tree = Carve::parse($source);
         $parts = [];
         $cursor = 0;

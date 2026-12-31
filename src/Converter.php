@@ -648,6 +648,9 @@ class Converter
          * @param string $context 'post', 'comment', or 'editor'.
          */
         $carve = (string)apply_filters('wpcarve_source', $carve, $context);
+        if ($context !== 'comment') {
+            self::allowLongSource($carve);
+        }
 
         $source = $context === 'editor' ? $carve : (new HostPresentation($this->settings))->withAbbreviations($carve);
         $options = $this->optionsFor($context === 'editor' ? 'editor' : 'text:' . $context, $profileOverride);
