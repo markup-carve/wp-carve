@@ -360,7 +360,7 @@ if (!function_exists('esc_attr__')) {
 if (!function_exists('is_singular')) {
     function is_singular(): bool
     {
-        return true;
+        return empty($GLOBALS['_wpcarve_test_is_archive']);
     }
 }
 

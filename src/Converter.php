@@ -206,8 +206,8 @@ class Converter
         // tag, and wptexturize then curls the quotes of the leftover text. The
         // built-in diagram fences already write the attribute (DiagramFences).
         // esc_attr() would leave an entity in a label as it is and break the JSON.
-        $html = (string)preg_replace_callback(
-            '/(class="chart-figure"[^>]*>\s*(?:<figcaption\b[^>]*>[^<]*+(?:<(?!\/figcaption>)[^<]*+)*+<\/figcaption>\s*)?)?<div class="([^"]*)"([^>]*)>\s*<script type="application\/json">(.*?)<\/script>\s*<\/div>/s',
+        $html = preg_replace_callback(
+            '/(class="chart-figure"[^>]*>\s*(?:<figcaption\b[^>]*>[^<]*+(?:<(?!\/figcaption>)[^<]*+)*+<\/figcaption>\s*)?)?<div class="([^"]*)"([^>]*)>\s*<script type="application\/json">([^<]*+(?:<(?!\/script>)[^<]*+)*+)<\/script>\s*<\/div>/s',
             static function (array $m): string {
                 $out = $m[1] . '<div class="' . $m[2] . '"' . $m[3] . ' data-carve-json="' . htmlspecialchars($m[4], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"></div>';
                 // The figure of carve.tableChart holds the source table already.
@@ -218,7 +218,7 @@ class Converter
                 return $out;
             },
             $html,
-        );
+        ) ?? $html;
 
         // A {.diff} language fence keeps its language while its leading +/-/space
         // become diff markers. The engine leaves them as text; present them here,

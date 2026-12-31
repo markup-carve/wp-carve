@@ -86,6 +86,7 @@ class Plugin
         add_filter('content_pagination', [Pagination::class, 'splitPages'], 10, 2);
         add_filter('pre_handle_404', [$this, 'allowCarvePageBreakPage'], 10, 2);
         add_filter('the_content', [$this, 'maybeRenderPost'], 9);
+        add_filter('the_content', [self::class, 'keepOnlyTablesOfCharts'], 99);
         add_filter('render_block_core/post-content', [$this, 'maybeAddPostContentPageLinks'], 10, 3);
         (new PartIds())->register();
         (new SourceFooter())->register();
@@ -1012,6 +1013,23 @@ class Plugin
     {
         return preg_match('/\bchart\s*=/i', $content) === 1
             || (str_contains($content, '{{') && IncludePolicy::reportForPost($post) !== null);
+    }
+
+    /**
+     * Archives and feeds load no chart library, so a chart table shows only its table there. enqueueFrontendAssets()
+     * leaves out the same views. Whether the script is enqueued says nothing here: block themes render the content first.
+     */
+    public static function keepOnlyTablesOfCharts(string $content): string
+    {
+        if (!str_contains($content, 'class="chart-figure"') || (is_singular() && !is_feed())) {
+            return $content;
+        }
+
+        return preg_replace(
+            '/(class="chart-figure"[^>]*>\s*(?:<figcaption\b[^>]*>[^<]*+(?:<(?!\/figcaption>)[^<]*+)*+<\/figcaption>\s*)?)<div class="chart"[^>]*><\/div>/',
+            '$1',
+            $content,
+        ) ?? $content;
     }
 
     public function enqueueFrontendAssets(): void

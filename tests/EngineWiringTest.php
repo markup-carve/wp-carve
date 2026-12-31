@@ -74,6 +74,20 @@ class EngineWiringTest extends TestCase
         $this->assertSame(['&quot;', 'b'], $config['data']['labels'] ?? null);
     }
 
+    public function testALargeChartTableKeepsThePost(): void
+    {
+        $rows = '';
+        for ($i = 0; $i < 1100; $i++) {
+            $rows .= '| ' . str_repeat('a', 1000) . ' | ' . $i . " |\n";
+        }
+
+        $html = (new Converter(['chart_enabled' => true] + Settings::defaults()))->toHtml("Before\n\n{chart=bar header-rows=1}\n| Name | Count |\n" . $rows . "\nAfter\n");
+
+        $this->assertStringContainsString('Before', $html);
+        $this->assertStringContainsString('After', $html);
+        $this->assertStringContainsString('data-carve-json=', $html);
+    }
+
     public function testAChartTableStaysATableWhereNoChartIsDrawn(): void
     {
         $chart = ['chart_enabled' => true] + Settings::defaults();

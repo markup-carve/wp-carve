@@ -7,8 +7,8 @@ namespace WpCarve\Test;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
-use WpCarve\Includes\IncludePolicy;
 use WpCarve\Converter;
+use WpCarve\Includes\IncludePolicy;
 use WpCarve\Plugin;
 use WpCarve\Settings;
 
@@ -116,6 +116,28 @@ class PluginTest extends TestCase
             'lower case' => ["{chart=bar}\n| a | 1 |\n"],
             'the engine reads the name in any case' => ["{Chart=bar}\n| a | 1 |\n"],
         ];
+    }
+
+    public function testAChartTableIsOnlyATableWhereNoChartLibraryLoads(): void
+    {
+        $html = (new Converter(['chart_enabled' => true] + Settings::defaults()))
+            ->toHtml("{chart=bar header-rows=1}\n| Quarter | \"North\" |\n| Q1 | 120 |\n^ Sales *now*\n");
+        $this->assertSame(1, substr_count($html, 'data-carve-json='));
+        $this->assertSame($html, Plugin::keepOnlyTablesOfCharts($html));
+
+        try {
+            foreach (['_wpcarve_test_is_archive', '_wpcarve_test_is_feed'] as $view) {
+                $GLOBALS[$view] = true;
+                $content = Plugin::keepOnlyTablesOfCharts($html);
+                $this->assertStringNotContainsString('class="chart"', $content, $view);
+                $this->assertStringNotContainsString('data-carve-json', $content, $view);
+                $this->assertStringContainsString('<table', $content, $view);
+                $this->assertStringContainsString('Sales', $content, $view);
+                unset($GLOBALS[$view]);
+            }
+        } finally {
+            unset($GLOBALS['_wpcarve_test_is_archive'], $GLOBALS['_wpcarve_test_is_feed']);
+        }
     }
 
     public function testAnIncludeLoadsTheChartLibraryOnlyWhereItExpands(): void
