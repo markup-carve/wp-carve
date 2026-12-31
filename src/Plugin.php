@@ -1071,12 +1071,13 @@ class Plugin
             // $content is the raw Carve source, so match the fence word (which
             // is also the rendered CSS class), not the rendered markup. Some
             // types accept alias fences too (e.g. `puml` for PlantUML), so
-            // check the class plus any registered aliases.
+            // check the class plus any registered aliases. The `chart` attribute
+            // of a table may be written in any case.
             $class = (string)($diagram['class'] ?? $name);
             $tokens = array_merge([$class], (array)($diagram['aliases'] ?? []));
             $matched = false;
             foreach ($tokens as $token) {
-                if ((string)$token !== '' && str_contains($content, (string)$token)) {
+                if ((string)$token !== '' && stripos($content, (string)$token) !== false) {
                     $matched = true;
 
                     break;
