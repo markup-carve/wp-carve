@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Rector\Config\RectorConfig;
+use Rector\DowngradePhp74\Rector\Array_\DowngradeArraySpreadRector;
 use Rector\DowngradePhp81\Rector\FuncCall\DowngradeHashAlgorithmXxHashRector;
 use Rector\Set\ValueObject\DowngradeLevelSetList;
 
@@ -30,4 +31,7 @@ return RectorConfig::configure()
         // precomputed xxh3 keys (every lint call threw in 0.2.3). The plugin
         // requires PHP 8.2, where xxh3 always exists.
         DowngradeHashAlgorithmXxHashRector::class,
+        // Breaks a constant that spreads another class's constant. The spread
+        // itself parses since PHP 7.4.
+        DowngradeArraySpreadRector::class,
     ]);
