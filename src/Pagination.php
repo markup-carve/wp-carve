@@ -98,6 +98,7 @@ class Pagination
         if (!str_contains($source, 'page-break')) {
             return [$source];
         }
+        Converter::allowLongSource($source);
         $tree = Carve::parse($source);
         $parts = [];
         $cursor = 0;

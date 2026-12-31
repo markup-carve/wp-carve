@@ -56,6 +56,11 @@ class Converter
     private const INCLUDE_BYTE_BUDGET = 4194304;
 
     /**
+     * @var int
+     */
+    private const LARGE_SOURCE = 50_000;
+
+    /**
      * Block containers counted against the untrusted nesting budget.
      *
      * @var array<string, true>
@@ -163,6 +168,9 @@ class Converter
          * @param string $context 'post', 'comment', 'editor', or 'feed'.
          */
         $carve = (string)apply_filters('wpcarve_source', $carve, $context);
+        if ($context !== 'comment') {
+            self::allowLongSource($carve);
+        }
 
         // Site-wide abbreviation defs are added for rendering, but the visual
         // editor seed must not carry them: they render <abbr> spans that serialize
@@ -315,6 +323,16 @@ class Converter
     }
 
     /**
+     * At PHP's default of 128 MB a very long post ends the page view in a fatal error.
+     */
+    public static function allowLongSource(string $carve): void
+    {
+        if (strlen($carve) > self::LARGE_SOURCE) {
+            wp_raise_memory_limit('wpcarve');
+        }
+    }
+
+    /**
      * @param string $source
      * @param array<string, mixed> $options
      * @param string $context
@@ -372,6 +390,7 @@ class Converter
             return $this->renderSource($source, $options, $context, $maxNesting, $extraTransforms, $generatedIds);
         }
 
+        wp_raise_memory_limit('wpcarve');
         try {
             $resolver = new RecordingResolver(FileResolver::forRoot($report->root()));
         } catch (Throwable) {
@@ -561,6 +580,9 @@ class Converter
         if (trim($carve) === '') {
             return [];
         }
+        if ($context !== 'comment') {
+            self::allowLongSource($carve);
+        }
 
         $options = $this->optionsFor($context);
         // The slash of a closing [carve] tag opens no emphasis; the columns stay.
@@ -626,6 +648,9 @@ class Converter
          * @param string $context 'post', 'comment', or 'editor'.
          */
         $carve = (string)apply_filters('wpcarve_source', $carve, $context);
+        if ($context !== 'comment') {
+            self::allowLongSource($carve);
+        }
 
         $source = $context === 'editor' ? $carve : (new HostPresentation($this->settings))->withAbbreviations($carve);
         $options = $this->optionsFor($context === 'editor' ? 'editor' : 'text:' . $context, $profileOverride);

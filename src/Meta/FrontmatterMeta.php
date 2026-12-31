@@ -11,6 +11,7 @@ if (!defined('ABSPATH')) {
 use MarkupCarve\Carve\Ast\Node\Frontmatter;
 use MarkupCarve\Carve\Carve;
 use WP_Post;
+use WpCarve\Converter;
 
 /**
  * Innovation C: map a post's typed Carve frontmatter (---yaml / ---json /
@@ -73,6 +74,7 @@ class FrontmatterMeta
         if (!str_contains(substr($content, 0, 64), '---')) {
             return [];
         }
+        Converter::allowLongSource($content);
         // Frontmatter is a core node in 0.2: the first child of the document.
         $first = Carve::parse($content)->children[0] ?? null;
         if (!$first instanceof Frontmatter) {
