@@ -51,3 +51,13 @@ test( 'the shipped grammar scopes exact arrows without swallowing adjacent opera
 		assert.ok( ! highlightRanges( source ).some( ( range ) => range.scopes.includes( 'typography' ) ), source );
 	}
 } );
+
+test( 'CodeMirror ranges leave out what the grammar corrects after reading', () => {
+	const literal = highlightRanges( '|= ^ | B |\n| X | Y |\n' );
+	const joined = highlightRanges( '| A | B |\n| ^ | Y |\n' );
+	const caret = ( source, ranges ) => ranges.filter( ( range ) => source.slice( range.from, range.to ).includes( '^' ) ).flatMap( ( range ) => range.scopes );
+	assert.ok( ! caret( '|= ^ | B |\n| X | Y |\n', literal ).includes( 'table-span' ) );
+	assert.ok( caret( '| A | B |\n| ^ | Y |\n', joined ).includes( 'table-span' ) );
+	const source = '# A\rb *c*\n';
+	assert.ok( highlightRanges( source ).some( ( range ) => source.slice( range.from, range.to ).includes( '\r' ) ) );
+} );

@@ -3,7 +3,7 @@
 // `window.wpCarveEngine.carveToHtml`. The plugin loads it before the editor
 // script; when it is absent the editor falls back to the REST endpoint.
 import { render, lint, parse, encodeTree, stringOffsetOfByte } from '@markup-carve/carve'
-import { codeGroup, details, imgFence, listTable, semanticSpan, smartQuotes, spoiler, tabNormalize, tabs } from '@markup-carve/carve/extensions'
+import { codeGroup, details, imgFence, listTable, semanticSpan, smartQuotes, spoiler, tabNormalize, tableChart, tabs } from '@markup-carve/carve/extensions'
 import { prefixGeneratedIds } from './generated-ids.js'
 import { analyzeDocument, semanticChanges } from './workbench.js'
 
@@ -15,6 +15,7 @@ const EXTENSIONS = {
   spoiler,
   codeGroup,
   listTable,
+  tableChart,
   // The server registers the `img` fence only.
   imgFence: () => {
     const bundle = imgFence()

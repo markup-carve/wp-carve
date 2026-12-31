@@ -30,6 +30,11 @@ export function highlightRanges( source ) {
 		visit( value.content, [ ...scopes, value.type, ...alias ] );
 	}
 
-	visit( Prism.tokenize( source, grammar ), [] );
+	// As Prism.highlight does: the grammar corrects its tokens in hooks.
+	const env = { code: source, grammar, language: 'carve' };
+	Prism.hooks.run( 'before-tokenize', env );
+	env.tokens = Prism.tokenize( env.code, env.grammar );
+	Prism.hooks.run( 'after-tokenize', env );
+	visit( env.tokens, [] );
 	return ranges;
 }

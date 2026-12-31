@@ -120,6 +120,7 @@ $focusMe();              // [tl! focus]
 | `[^1]` + `[^1]: …` | footnote |
 | `:: term`<br>`:  definition` (two spaces) | definition list; the term is one line |
 | `::: list-table` + nested list | table built from the nested list (`extension_list_table`) |
+| `{chart=bar}` above a pipe table | bar chart with the table below it; `line` and `pie` work too (`extension_table_chart` and `chart_enabled`) |
 | `---yaml` … `---` (top of doc) | frontmatter -> meta/SEO |
 | `:cite[key]` | citation, resolved against the entries of the `::: references` block and, in a Carve block, its CSL-JSON bibliography |
 | `---` on the first line, no closer | frontmatter to the end of the post (write `***` for a break) |

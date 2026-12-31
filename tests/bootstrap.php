@@ -324,7 +324,8 @@ if (!function_exists('user_can')) {
 if (!function_exists('esc_attr')) {
     function esc_attr(string $text): string
     {
-        return htmlspecialchars($text, ENT_QUOTES);
+        // WordPress keeps the entities a text already has.
+        return htmlspecialchars($text, ENT_QUOTES, 'UTF-8', false);
     }
 }
 
@@ -359,7 +360,7 @@ if (!function_exists('esc_attr__')) {
 if (!function_exists('is_singular')) {
     function is_singular(): bool
     {
-        return true;
+        return empty($GLOBALS['_wpcarve_test_is_archive']);
     }
 }
 
@@ -661,6 +662,13 @@ if (!function_exists('wp_enqueue_media')) {
     }
 }
 
+if (!function_exists('wp_enqueue_style')) {
+    function wp_enqueue_style(string $handle, string $src = '', array $deps = [], string|bool|null $ver = false): void
+    {
+        $GLOBALS['wpcarve_test_enqueued']['styles'][$handle] = ['src' => $src, 'deps' => $deps, 'ver' => $ver];
+    }
+}
+
 if (!function_exists('wp_enqueue_script')) {
     function wp_enqueue_script(
         string $handle,
@@ -670,6 +678,13 @@ if (!function_exists('wp_enqueue_script')) {
         $args = []
     ): void {
         $GLOBALS['wpcarve_test_enqueued']['scripts'][$handle] = ['src' => $src, 'deps' => $deps, 'ver' => $ver];
+    }
+}
+
+if (!function_exists('wp_add_inline_script')) {
+    function wp_add_inline_script(string $handle, string $data, string $position = 'after'): bool
+    {
+        return true;
     }
 }
 

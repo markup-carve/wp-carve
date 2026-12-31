@@ -59,7 +59,7 @@ See [Profiles & rendering](profiles.md) for what each profile means.
 | `smart_quotes` | `false` | Locale-specific quote marks in posts, on top of smart typography. |
 | `smart_quotes_locale` | `en` | Locale for quote glyphs (e.g. `en`, `de`, `fr`, `de-CH`), through the `carve.smartQuotes` extension. |
 | `mermaid_enabled` | `false` | Render ` ```mermaid ` fenced blocks as diagrams. |
-| `chart_enabled` | `false` | Render ` ```chart ` blocks with Chart.js. |
+| `chart_enabled` | `false` | Render ` ```chart ` blocks and tables with `{chart=bar}` with Chart.js. |
 | `vega_enabled` | `false` | Render ` ```vega-lite ` blocks with Vega-Lite. |
 | `graphviz_enabled` | `false` | Render ` ```graphviz ` (DOT) blocks. |
 | `wavedrom_enabled` | `false` | Render ` ```wavedrom ` timing diagrams. |
@@ -140,6 +140,10 @@ A `{table}` line above a CSV or TSV include renders the data as a table.
 {table}
 {{ plans.csv @code:csv @rows:1-5 @cols:"Plan,Seats" }}
 ```
+
+One render reads at most 1,000 includes, refused ones counted too. The includes
+past that stay literal and `include-budget` reports them, so split a post that
+needs more.
 
 The root is used exactly as stored. A relative or missing root expands nothing
 and reports `include-root-refused`. Targets outside the root, through `..` or a

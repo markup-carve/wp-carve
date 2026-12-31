@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
 use WpCarve\Converter;
+use WpCarve\Includes\IncludePolicy;
 use WpCarve\Plugin;
 use WpCarve\Settings;
 
@@ -91,6 +92,81 @@ class PluginTest extends TestCase
         $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['frontmatter_meta' => false] + Settings::defaults();
 
         $this->assertSame('The whole post body.', $this->excerptWithMeta(['_wpcarve_enabled' => true]));
+    }
+
+    #[DataProvider('chartTableSources')]
+    public function testAChartTableLoadsTheChartLibrary(string $source): void
+    {
+        $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['chart_enabled' => true, 'enable_comments' => false] + Settings::defaults();
+        wpcarve_test_set_post(1, ['post_content' => $source]);
+        update_post_meta(1, '_wpcarve_enabled', true);
+        wpcarve_test_reset_enqueued();
+
+        (new Plugin())->enqueueFrontendAssets();
+
+        $this->assertArrayHasKey('wpcarve-diagram-chart-0', $GLOBALS['wpcarve_test_enqueued']['scripts']);
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function chartTableSources(): array
+    {
+        return [
+            'lower case' => ["{chart=bar}\n| a | 1 |\n"],
+            'the engine reads the name in any case' => ["{Chart=bar}\n| a | 1 |\n"],
+        ];
+    }
+
+    public function testAChartTableIsOnlyATableWhereNoChartLibraryLoads(): void
+    {
+        $html = (new Converter(['chart_enabled' => true] + Settings::defaults()))
+            ->toHtml("{chart=bar header-rows=1}\n| Quarter | \"North\" |\n| Q1 | 120 |\n^ Sales *now*\n");
+        $this->assertSame(1, substr_count($html, 'data-carve-json='));
+        $this->assertSame($html, Plugin::keepOnlyTablesOfCharts($html));
+
+        try {
+            foreach (['_wpcarve_test_is_archive', '_wpcarve_test_is_feed'] as $view) {
+                $GLOBALS[$view] = true;
+                $content = Plugin::keepOnlyTablesOfCharts($html);
+                $this->assertStringNotContainsString('class="chart"', $content, $view);
+                $this->assertStringNotContainsString('data-carve-json', $content, $view);
+                $this->assertStringContainsString('<table', $content, $view);
+                $this->assertStringContainsString('Sales', $content, $view);
+                $foreign = '<figure class="chart-figure"><div class="chart" data-series="1"></div></figure>';
+                $this->assertSame($foreign, Plugin::keepOnlyTablesOfCharts($foreign), $view);
+                unset($GLOBALS[$view]);
+            }
+        } finally {
+            unset($GLOBALS['_wpcarve_test_is_archive'], $GLOBALS['_wpcarve_test_is_feed']);
+        }
+    }
+
+    public function testAnIncludeLoadsTheChartLibraryOnlyWhereItExpands(): void
+    {
+        $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['chart_enabled' => true, 'enable_comments' => false, 'include_root' => __DIR__] + Settings::defaults();
+        wpcarve_test_set_post(1, ['post_content' => '{{ sales.crv }}']);
+        update_post_meta(1, '_wpcarve_enabled', true);
+
+        wpcarve_test_reset_enqueued();
+        (new Plugin())->enqueueFrontendAssets();
+        $this->assertArrayNotHasKey('wpcarve-diagram-chart-0', $GLOBALS['wpcarve_test_enqueued']['scripts']);
+
+        update_post_meta(1, IncludePolicy::TRUST_META, '1');
+        (new Plugin())->enqueueFrontendAssets();
+        $this->assertArrayHasKey('wpcarve-diagram-chart-0', $GLOBALS['wpcarve_test_enqueued']['scripts']);
+    }
+
+    public function testProseThatNamesADiagramTypeLoadsNoLibrary(): void
+    {
+        $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['chart_enabled' => true, 'mermaid_enabled' => true, 'enable_comments' => false] + Settings::defaults();
+        wpcarve_test_set_post(1, ['post_content' => 'Mermaid and Chart are words.']);
+        update_post_meta(1, '_wpcarve_enabled', true);
+        wpcarve_test_reset_enqueued();
+
+        (new Plugin())->enqueueFrontendAssets();
+
+        $this->assertArrayNotHasKey('wpcarve-diagrams', $GLOBALS['wpcarve_test_enqueued']['scripts']);
     }
 
     public function testExcerptOmitsFootnoteDefinition(): void

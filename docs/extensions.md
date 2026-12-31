@@ -13,6 +13,7 @@ the [`wpcarve_extensions`](hooks.md#wpcarve_extensions) filter; the 0.1
 | Details, spoiler (`::: details`, `::: spoiler`) | `Extension\Details`, `Extension\Spoiler` | `extension_details`, `extension_spoiler` |
 | Code group (`::: code-group`) | `Extension\CodeGroup` | `extension_code_group` |
 | List table (`::: list-table`) | `Extension\ListTable` | `extension_list_table` |
+| Table chart (`{chart=bar}`, `line` or `pie` above a pipe table) | `Extension\TableChart`; draws only with `chart_enabled`, and the table stays below the chart. A feed gets the table alone. | `extension_table_chart` |
 | SVG image fence (```` ```img ````) | carve-php standard `Extension\ImgFence` | `extension_img_fence` |
 | Semantic spans (`[Ctrl]{kbd}`, `[HTML]{abbr="..."}`) | `Extension\SemanticSpan` | `extension_semantic_span` |
 | Heading numbers | `Navigation::headingNumbers()` | `heading_numbers` |

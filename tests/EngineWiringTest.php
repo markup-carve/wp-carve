@@ -18,6 +18,11 @@ use WpCarve\Settings;
  */
 class EngineWiringTest extends TestCase
 {
+    /**
+     * @var string
+     */
+    private const CHART_TABLE = "{#sales chart=bar header-rows=1}\n| Quarter | North |\n| Q1 | 120 |\n| Q2 | 135 |\n^ Sales\n";
+
     public function testCodeGroupRendersTabPanels(): void
     {
         $html = (new Converter(Settings::defaults()))->toHtml("::: code-group\n```php\n\$a = 1;\n```\n\n```js\nconst a = 1;\n```\n:::\n");
@@ -42,6 +47,79 @@ class EngineWiringTest extends TestCase
         $html = (new Converter($settings))->toHtml("::: code-group\n```php\nx\n```\n:::\n");
 
         $this->assertStringNotContainsString('code-group-label', $html);
+    }
+
+    public function testATableWithAChartAttributeDrawsAChart(): void
+    {
+        $settings = ['chart_enabled' => true] + Settings::defaults();
+
+        $html = (new Converter($settings))->toHtml(self::CHART_TABLE);
+
+        $this->assertStringContainsString('<figure id="sales" class="chart-figure">', $html);
+        $this->assertStringContainsString('<figcaption>Sales</figcaption>', $html);
+        $this->assertMatchesRegularExpression('/<div class="chart" role="img" aria-label="Sales" data-carve-json="\{[^"]*North[^"]*\}"><\/div>/', $html);
+        $this->assertStringNotContainsString('<script', $html);
+        // The table is the data of the chart, so it is written once.
+        $this->assertSame(1, substr_count($html, '<table'));
+        $this->assertStringNotContainsString('wpcarve-chart-data', $html);
+    }
+
+    public function testAnEntityInAChartLabelKeepsTheChartDataValid(): void
+    {
+        $html = (new Converter(['chart_enabled' => true] + Settings::defaults()))
+            ->toHtml("{chart=pie header-rows=1}\n| Sign | Uses |\n| `&quot;` | 3 |\n| b | 4 |\n");
+
+        $this->assertSame(1, preg_match('/data-carve-json="([^"]*)"/', $html, $match));
+        $config = json_decode(html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'), true);
+        $this->assertSame(['&quot;', 'b'], $config['data']['labels'] ?? null);
+    }
+
+    public function testALargeChartTableKeepsThePost(): void
+    {
+        $rows = '';
+        for ($i = 0; $i < 1100; $i++) {
+            $rows .= '| ' . str_repeat('a', 1000) . ' | ' . $i . " |\n";
+        }
+
+        $html = (new Converter(['chart_enabled' => true] + Settings::defaults()))->toHtml("Before\n\n{chart=bar header-rows=1}\n| Name | Count |\n" . $rows . "\nAfter\n");
+
+        $this->assertStringContainsString('Before', $html);
+        $this->assertStringContainsString('After', $html);
+        $this->assertStringContainsString('data-carve-json=', $html);
+    }
+
+    public function testAChartTableStaysATableWhereNoChartIsDrawn(): void
+    {
+        $chart = ['chart_enabled' => true] + Settings::defaults();
+        $renders = [
+            'Chart.js off' => [Settings::defaults(), 'post'],
+            'extension off' => [[Extensions::settingKey('tableChart') => false] + $chart, 'post'],
+            'feed' => [$chart, 'feed'],
+            'editor' => [$chart, 'editor'],
+        ];
+        foreach ($renders as $label => [$settings, $context]) {
+            $html = (new Converter($settings))->toHtml(self::CHART_TABLE, $context);
+
+            $this->assertStringContainsString('<table', $html, $label);
+            $this->assertStringNotContainsString('class="chart', $html, $label);
+            $this->assertStringNotContainsString('datasets', $html, $label);
+        }
+    }
+
+    public function testAChartFenceKeepsItsDataTableBesideAChartTable(): void
+    {
+        $fence = "``` chart\n{\"type\":\"bar\",\"data\":{\"labels\":[\"A\"],\"datasets\":[{\"label\":\"S\",\"data\":[1]}]}}\n```\n";
+
+        $html = (new Converter(['chart_enabled' => true] + Settings::defaults()))->toHtml(self::CHART_TABLE . "\n" . $fence);
+
+        $this->assertSame(2, substr_count($html, 'data-carve-json='));
+        $this->assertSame(1, substr_count($html, 'wpcarve-chart-data'));
+    }
+
+    public function testThePreviewDrawsChartTablesOnlyWithChartJs(): void
+    {
+        $this->assertNotContains('tableChart', Extensions::enabled(Settings::defaults()));
+        $this->assertContains('tableChart', Extensions::enabled(['chart_enabled' => true] + Settings::defaults()));
     }
 
     public function testEveryCatalogEntryHasADefaultOnSetting(): void

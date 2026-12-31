@@ -13,7 +13,8 @@ Carve Markup lets WordPress authors write posts, pages, and comments in Carve. S
 ## Install
 
 - PHP 8.2+, WordPress 6.3+ (the blocks use Block API v3)
-- Composer is required for a source install. Node.js and npm are needed to build the optional browser preview.
+- The PHP extensions `ctype` and `mbstring`
+- Composer is required for a source install. Node.js 20.19 or newer and npm are needed to build the optional browser preview.
 
 ```bash
 cd wp-content/plugins

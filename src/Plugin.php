@@ -86,6 +86,7 @@ class Plugin
         add_filter('content_pagination', [Pagination::class, 'splitPages'], 10, 2);
         add_filter('pre_handle_404', [$this, 'allowCarvePageBreakPage'], 10, 2);
         add_filter('the_content', [$this, 'maybeRenderPost'], 9);
+        add_filter('the_content', [self::class, 'keepOnlyTablesOfCharts'], 99);
         add_filter('render_block_core/post-content', [$this, 'maybeAddPostContentPageLinks'], 10, 3);
         (new PartIds())->register();
         (new SourceFooter())->register();
@@ -1004,6 +1005,33 @@ class Plugin
         return array_values(array_filter($posts, static fn ($post): bool => $post instanceof WP_Post));
     }
 
+    /**
+     * The attribute name of a chart table may be written in any case, and an
+     * included file, which the post source does not show, may hold one.
+     */
+    private static function mayHoldChartTable(WP_Post $post, string $content): bool
+    {
+        return preg_match('/\bchart\s*=/i', $content) === 1
+            || (str_contains($content, '{{') && IncludePolicy::reportForPost($post) !== null);
+    }
+
+    /**
+     * Archives and feeds load no chart library, so a chart table shows only its table there. enqueueFrontendAssets()
+     * leaves out the same views. Whether the script is enqueued says nothing here: block themes render the content first.
+     */
+    public static function keepOnlyTablesOfCharts(string $content): string
+    {
+        if (!str_contains($content, 'class="chart-figure"') || (is_singular() && !is_feed())) {
+            return $content;
+        }
+
+        return preg_replace(
+            '/(class="chart-figure"[^>]*>\s*(?:<figcaption\b[^>]*>[^<]*+(?:<(?!\/figcaption>)[^<]*+)*+<\/figcaption>\s*)?)<div class="chart"[^>]* data-carve-json="[^>]*><\/div>/',
+            '$1',
+            $content,
+        ) ?? $content;
+    }
+
     public function enqueueFrontendAssets(): void
     {
         // The stylesheet used to load on every front-end view. Only enqueue it
@@ -1074,7 +1102,7 @@ class Plugin
             // check the class plus any registered aliases.
             $class = (string)($diagram['class'] ?? $name);
             $tokens = array_merge([$class], (array)($diagram['aliases'] ?? []));
-            $matched = false;
+            $matched = $name === 'chart' && self::mayHoldChartTable($post, $content);
             foreach ($tokens as $token) {
                 if ((string)$token !== '' && str_contains($content, (string)$token)) {
                     $matched = true;
