@@ -168,15 +168,15 @@ class Converter
          * @param string $context 'post', 'comment', 'editor', or 'feed'.
          */
         $carve = (string)apply_filters('wpcarve_source', $carve, $context);
+        if ($context !== 'comment') {
+            self::allowLongSource($carve);
+        }
 
         // Site-wide abbreviation defs are added for rendering, but the visual
         // editor seed must not carry them: they render <abbr> spans that serialize
         // back into per-post source (freezing a global setting into the post). So
         // the editor context renders the source alone.
         $source = $context === 'editor' ? $carve : (new HostPresentation($this->settings))->withAbbreviations($carve);
-        if ($context !== 'comment') {
-            self::allowLongSource($source);
-        }
         $options = $this->optionsFor($context, $profileOverride);
         $citationTransforms = [];
         $generatedIds = null;
