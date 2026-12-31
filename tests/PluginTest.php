@@ -7,6 +7,7 @@ namespace WpCarve\Test;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
+use WpCarve\Includes\IncludePolicy;
 use WpCarve\Converter;
 use WpCarve\Plugin;
 use WpCarve\Settings;
@@ -115,6 +116,33 @@ class PluginTest extends TestCase
             'lower case' => ["{chart=bar}\n| a | 1 |\n"],
             'the engine reads the name in any case' => ["{Chart=bar}\n| a | 1 |\n"],
         ];
+    }
+
+    public function testAnIncludeLoadsTheChartLibraryOnlyWhereItExpands(): void
+    {
+        $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['chart_enabled' => true, 'enable_comments' => false, 'include_root' => __DIR__] + Settings::defaults();
+        wpcarve_test_set_post(1, ['post_content' => '{{ sales.crv }}']);
+        update_post_meta(1, '_wpcarve_enabled', true);
+
+        wpcarve_test_reset_enqueued();
+        (new Plugin())->enqueueFrontendAssets();
+        $this->assertArrayNotHasKey('wpcarve-diagram-chart-0', $GLOBALS['wpcarve_test_enqueued']['scripts']);
+
+        update_post_meta(1, IncludePolicy::TRUST_META, '1');
+        (new Plugin())->enqueueFrontendAssets();
+        $this->assertArrayHasKey('wpcarve-diagram-chart-0', $GLOBALS['wpcarve_test_enqueued']['scripts']);
+    }
+
+    public function testProseThatNamesADiagramTypeLoadsNoLibrary(): void
+    {
+        $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['chart_enabled' => true, 'mermaid_enabled' => true, 'enable_comments' => false] + Settings::defaults();
+        wpcarve_test_set_post(1, ['post_content' => 'Mermaid and Chart are words.']);
+        update_post_meta(1, '_wpcarve_enabled', true);
+        wpcarve_test_reset_enqueued();
+
+        (new Plugin())->enqueueFrontendAssets();
+
+        $this->assertArrayNotHasKey('wpcarve-diagrams', $GLOBALS['wpcarve_test_enqueued']['scripts']);
     }
 
     public function testExcerptOmitsFootnoteDefinition(): void

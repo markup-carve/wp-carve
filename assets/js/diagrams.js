@@ -65,6 +65,15 @@
 		window.Chart.defaults.borderColor = theme.grid;
 		cfg = JSON.parse( JSON.stringify( cfg ) );
 		( ( cfg.data || {} ).datasets || [] ).forEach( function ( set, i ) {
+			// One dataset of these types holds all slices, so each value needs its own color.
+			if ( /^(pie|doughnut|polarArea)$/.test( set.type || cfg.type ) ) {
+				if ( set.backgroundColor === undefined ) {
+					set.backgroundColor = ( set.data || [] ).map( function ( _, n ) {
+						return PALETTE[ n % PALETTE.length ] + 'B3';
+					} );
+				}
+				return;
+			}
 			var hue = PALETTE[ i % PALETTE.length ];
 			if ( set.borderColor === undefined ) {
 				set.borderColor = hue;

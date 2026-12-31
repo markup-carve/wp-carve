@@ -64,6 +64,16 @@ class EngineWiringTest extends TestCase
         $this->assertStringNotContainsString('wpcarve-chart-data', $html);
     }
 
+    public function testAnEntityInAChartLabelKeepsTheChartDataValid(): void
+    {
+        $html = (new Converter(['chart_enabled' => true] + Settings::defaults()))
+            ->toHtml("{chart=pie header-rows=1}\n| Sign | Uses |\n| `&quot;` | 3 |\n| b | 4 |\n");
+
+        $this->assertSame(1, preg_match('/data-carve-json="([^"]*)"/', $html, $match));
+        $config = json_decode(html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'), true);
+        $this->assertSame(['&quot;', 'b'], $config['data']['labels'] ?? null);
+    }
+
     public function testAChartTableStaysATableWhereNoChartIsDrawn(): void
     {
         $chart = ['chart_enabled' => true] + Settings::defaults();

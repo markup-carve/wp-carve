@@ -324,7 +324,8 @@ if (!function_exists('user_can')) {
 if (!function_exists('esc_attr')) {
     function esc_attr(string $text): string
     {
-        return htmlspecialchars($text, ENT_QUOTES);
+        // WordPress keeps the entities a text already has.
+        return htmlspecialchars($text, ENT_QUOTES, 'UTF-8', false);
     }
 }
 

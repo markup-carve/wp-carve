@@ -140,3 +140,24 @@ test('mermaid in the editor iframe follows a color scheme change', async () => {
 		await browser.close();
 	}
 });
+
+test('a pie chart gives each slice its own color', async () => {
+	const browser = await chromium.launch();
+	try {
+		const page = await browser.newPage();
+		await page.setContent('<div class="wpcarve"><div class="chart" style="width:400px;height:300px"></div></div>');
+		await page.evaluate(() => {
+			const data = { labels: ['A', 'B', 'C'], datasets: [{ label: 'S', data: [1, 2, 3] }] };
+			document.querySelector('.chart').dataset.carveJson = JSON.stringify({ type: 'pie', data });
+		});
+		await page.addScriptTag({ path: asset('vendor/chart.umd.min.js') });
+		await page.addScriptTag({ path: asset('diagrams.js') });
+		const colors = await page.evaluate(() => {
+			window.wpCarveDiagrams.run(document);
+			return window.Chart.getChart(document.querySelector('canvas')).data.datasets[0].backgroundColor;
+		});
+		assert.equal(new Set(colors).size, 3);
+	} finally {
+		await browser.close();
+	}
+});

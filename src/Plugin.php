@@ -1004,6 +1004,16 @@ class Plugin
         return array_values(array_filter($posts, static fn ($post): bool => $post instanceof WP_Post));
     }
 
+    /**
+     * The attribute name of a chart table may be written in any case, and an
+     * included file, which the post source does not show, may hold one.
+     */
+    private static function mayHoldChartTable(WP_Post $post, string $content): bool
+    {
+        return preg_match('/\bchart\s*=/i', $content) === 1
+            || (str_contains($content, '{{') && IncludePolicy::reportForPost($post) !== null);
+    }
+
     public function enqueueFrontendAssets(): void
     {
         // The stylesheet used to load on every front-end view. Only enqueue it
@@ -1071,13 +1081,12 @@ class Plugin
             // $content is the raw Carve source, so match the fence word (which
             // is also the rendered CSS class), not the rendered markup. Some
             // types accept alias fences too (e.g. `puml` for PlantUML), so
-            // check the class plus any registered aliases. The `chart` attribute
-            // of a table may be written in any case.
+            // check the class plus any registered aliases.
             $class = (string)($diagram['class'] ?? $name);
             $tokens = array_merge([$class], (array)($diagram['aliases'] ?? []));
-            $matched = false;
+            $matched = $name === 'chart' && self::mayHoldChartTable($post, $content);
             foreach ($tokens as $token) {
-                if ((string)$token !== '' && stripos($content, (string)$token) !== false) {
+                if ((string)$token !== '' && str_contains($content, (string)$token)) {
                     $matched = true;
 
                     break;
