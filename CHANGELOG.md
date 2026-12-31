@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Generated ids of footnotes, tabs and code groups start with the post id and a hash of the source, for example `p42-a3f9c1d2-fn1`, and ids in comments start with `comment-<id>-`. Update links that point to a single footnote such as `#fn1`. Heading ids in posts and ids you wrote keep their names (#300).
 - In a whole Carve post, the source in a `[carve]` shortcode is read as written. Posts migrated with an older version may hold extra backslashes there, such as `[carve]\*b*[/carve]`. Remove them (#307).
+- One post reads at most 1,000 includes, refused ones counted too. Later ones stay as written, and `include-budget` reports them. Split a post that needs more (#308).
+- The plugin needs the PHP extensions `ctype` and `mbstring`. Enable them before you update (#308).
 
 ### Fixes
 
@@ -53,9 +55,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Uninstalling removes all plugin data except the copies of original sources (#294).
 - With Torchlight on, a code fence keeps its `id`, `style` and other attributes (#306).
+- A `chart` fence of type pie, doughnut or polar area gives each slice its own color (#308).
+- The embed button of the visual editor also works directly behind a word. It puts a space in front of the embed there (#308).
 
 ### Improvements
 
+- With Chart.js charts turned on, `{chart=bar}`, `{chart=line}` or `{chart=pie}` above a table draws a chart from it. The table stays below the chart (#308).
+- Posts and comments use carve-php 0.2.4, editor previews use carve-js 0.2.5, and syntax highlighting uses carve-grammars 0.2.11 (#308).
 - The visual editor uses Tiptap 3.35.3, and imports use league/commonmark 2.12.2 (#307).
 
 ## [0.2.4] - 2026-12-19

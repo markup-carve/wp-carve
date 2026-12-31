@@ -59,7 +59,18 @@ test('the block toolbar commands write admonitions, divs and embeds', async () =
 	editor.setCarve('See \n');
 	editor.editor.commands.setTextSelection(5);
 	assert.equal(editor.editor.chain().setCarveEmbed({ src: 'https://www.youtube.com/watch?v=abc123' }).run(), true);
-	assert.match(editor.getCarve(), /:youtube\[abc123\]/);
+	// The cursor stands right behind the word: the trailing space of a line is not part of the document.
+	assert.equal(editor.getCarve(), 'See :youtube[abc123]\n');
+	for (const [before, caret, after] of [
+		['Seen (so) far.\n', 7, 'Seen (:youtube[abc123]so) far.\n'],
+		['Two words.\n', 5, 'Two :youtube[abc123]words.\n'],
+		['Über\n', 5, 'Über :youtube[abc123]\n'],
+	]) {
+		editor.setCarve(before);
+		editor.editor.commands.setTextSelection(caret);
+		assert.equal(editor.editor.chain().setCarveEmbed({ src: 'https://youtu.be/abc123' }).run(), true);
+		assert.equal(editor.getCarve(), after);
+	}
 	editor.destroy();
 	el.remove();
 });

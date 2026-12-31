@@ -86,7 +86,13 @@ const WpCarveCommands = Extension.create( {
 			toggleCarveDiv: ( { class: name } = {} ) => ( { commands } ) => ( ADMONITION_KINDS.has( name )
 				? commands.toggleWrap( 'carveAdmonition', { kind: name } )
 				: commands.toggleWrap( 'carveDiv', { carve: name ? { attrs: { classes: [ name ] } } : null } ) ),
-			setCarveEmbed: ( { src } ) => ( { commands } ) => commands.insertContent( carveContent( embedSource( src ) ).content?.[ 0 ]?.content ?? [] ),
+			setCarveEmbed: ( { src } ) => ( { commands, state } ) => {
+				const embed = carveContent( embedSource( src ) ).content?.[ 0 ]?.content ?? [];
+				const { $from } = state.selection;
+				// Right behind a word, `:youtube[...]` is text in Carve and the kit refuses it. An inline object counts as a word.
+				const before = $from.parent.textBetween( 0, $from.parentOffset, '', 'x' );
+				return commands.insertContent( /[\p{L}\p{M}\p{N}_:]$/u.test( before ) ? [ { type: 'text', text: ' ' }, ...embed ] : embed );
+			},
 			// One paragraph (an uncaptioned image) goes in at the caret, like the source editors insert it.
 			insertCarve: ( source ) => ( { commands } ) => {
 				const content = carveContent( source ).content ?? [];
