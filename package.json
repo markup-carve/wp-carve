@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@markup-carve/carve": "0.2.5",
-    "@markup-carve/carve-grammars": "0.2.9",
+    "@markup-carve/carve-grammars": "0.2.11",
     "prismjs": "^1.30.0"
   },
   "devDependencies": {
