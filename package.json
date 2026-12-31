@@ -18,7 +18,7 @@
     "test:js": "npm run palette:check && node --test tests/js/*.test.mjs"
   },
   "dependencies": {
-    "@markup-carve/carve": "0.2.3",
+    "@markup-carve/carve": "0.2.5",
     "@markup-carve/carve-grammars": "0.2.9",
     "prismjs": "^1.30.0"
   },
