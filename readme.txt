@@ -52,6 +52,8 @@ Installing from source (GitHub) instead? Run `composer install --no-dev`, option
 * Fixed: opening a post no longer drops blocks between two Carve blocks.
 * Fixed: a post over its length limit shows its text instead of the critical error page.
 * Fixed: editing a comment updates the comment on the page.
+* Fixed: block themes show comments as formatted Carve.
+* Fixed: the Carve Slides block opens in the editor again.
 * Fixed: the toolbars and shortcuts insert Carve 0.2 markup, also inside words.
 * Fixed: migration keeps `[carve]` shortcodes, paragraphs and line breaks of classic posts.
 * Fixed: content tabs show one panel at a time and work with the keyboard.

@@ -19,6 +19,7 @@
 		ToolbarButton,
 		ToolbarDropdownMenu,
 	} = wp.components;
+	const ServerSideRender = wp.serverSideRender;
 	const { __ } = wp.i18n;
 
 	cfg = cfg || {};

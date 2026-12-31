@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rendering a Carve post no longer turns off `wpautop` for the posts after it. Saving with the render cache off removes the stored HTML, so an old version cannot come back. Site abbreviations no longer turn frontmatter into visible text (#293).
 - Content tabs show one panel at a time, follow dark mode and work with the arrow keys (#294).
 - Code groups in separate blocks of the editor preview switch independently (#306).
+- The Carve Slides block opens in the editor again. Before, it only said that the block has an error (#311).
+- The plugin asks WordPress for its higher memory limit when a post has more than 50 KB of source or uses includes (#311).
 
 **`[carve]` shortcode**
 
@@ -43,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 **Comments**
 
 - Editing a comment in the admin, over REST or with WP-CLI updates the comment on the page. The edit form shows the original Carve source (#306).
+- Block themes show comments as formatted Carve instead of the source text (#311).
 - Submitted comments keep their backslashes, and the preview keeps tags in code samples and percent escapes in URLs (#292).
 
 **Editors**

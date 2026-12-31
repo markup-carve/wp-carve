@@ -56,6 +56,11 @@ class Converter
     private const INCLUDE_BYTE_BUDGET = 4194304;
 
     /**
+     * @var int
+     */
+    private const LARGE_SOURCE = 50_000;
+
+    /**
      * Block containers counted against the untrusted nesting budget.
      *
      * @var array<string, true>
@@ -155,6 +160,10 @@ class Converter
         if (trim($carve) === '') {
             return '';
         }
+        if ($includes !== null) {
+            wp_raise_memory_limit('wpcarve');
+        }
+        self::allowLongSource($carve, $context);
 
         /**
          * Filter the raw Carve source before it is converted.
@@ -312,6 +321,16 @@ class Converter
 
         // WordPress runs shortcodes on the result, so `[` is encoded.
         return self::sanitizeHtml(str_replace('[', '&#91;', $html));
+    }
+
+    /**
+     * At PHP's default of 128 MB a very long post ends the page view in a fatal error.
+     */
+    private static function allowLongSource(string $carve, string $context): void
+    {
+        if ($context !== 'comment' && strlen($carve) > self::LARGE_SOURCE) {
+            wp_raise_memory_limit('wpcarve');
+        }
     }
 
     /**
@@ -561,6 +580,7 @@ class Converter
         if (trim($carve) === '') {
             return [];
         }
+        self::allowLongSource($carve, $context);
 
         $options = $this->optionsFor($context);
         // The slash of a closing [carve] tag opens no emphasis; the columns stay.

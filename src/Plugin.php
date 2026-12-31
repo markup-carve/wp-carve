@@ -74,7 +74,7 @@ class Plugin
         }
 
         if (!empty($settings['enable_comments'])) {
-            add_filter('comment_text', [$this, 'renderComment'], 9);
+            add_filter('comment_text', [$this, 'renderComment'], 9, 2);
             add_filter('preprocess_comment', [$this, 'storeRawComment']);
             add_action('manage_comments_custom_column', [$this, 'showCommentBudget'], 10, 2);
             add_filter('manage_edit-comments_columns', [$this, 'addCommentBudgetColumn']);
@@ -290,9 +290,13 @@ class Plugin
         return $html === '' ? '' : '<div class="wpcarve">' . LiteralText::protect(Converter::sanitizeHtml($html)) . '</div>';
     }
 
-    public function renderComment(string $text): string
+    /**
+     * @param string $text
+     * @param mixed $comment The comment as WordPress passes it. A block theme sets no global comment.
+     */
+    public function renderComment(string $text, mixed $comment = null): string
     {
-        $comment = get_comment();
+        $comment = get_comment($comment);
         if (!$comment) {
             return $text;
         }

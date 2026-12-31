@@ -46,6 +46,27 @@ class UntrustedBudgetTest extends TestCase
         $this->assertSame('', \get_comment_meta(19, '_wpcarve_budget', true));
     }
 
+    public function testACommentPassedToTheFilterIsRenderedWithoutAGlobalOne(): void
+    {
+        $GLOBALS['_wpcarve_budget_comment'] = null;
+        \update_comment_meta(23, '_wpcarve_raw', 'A *strong* word.');
+
+        $html = $this->plugin()->renderComment('stored', (object)['comment_ID' => '23']);
+        $this->assertStringContainsString('<strong>strong</strong>', $html);
+    }
+
+    public function testOnlyLongPostsAndIncludesRaiseTheMemoryLimit(): void
+    {
+        $GLOBALS['_wpcarve_test_memory_raises'] = [];
+        $converter = new Converter(Settings::defaults());
+        $long = str_repeat("Some words here.\n\n", 3000);
+        $converter->toHtml('short');
+        $converter->toHtml($long, 'comment');
+        $this->assertSame([], $GLOBALS['_wpcarve_test_memory_raises']);
+        $converter->toHtml($long);
+        $this->assertSame(['wpcarve'], $GLOBALS['_wpcarve_test_memory_raises']);
+    }
+
     public function testTheStoredSourceKeepsItsBackslashes(): void
     {
         $data = $this->plugin()->storeRawComment(['comment_content' => wp_slash('\\*plain\\*')]);

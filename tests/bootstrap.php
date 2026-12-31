@@ -793,10 +793,19 @@ if (!function_exists('get_post_types')) {
     }
 }
 
-if (!function_exists('get_comment')) {
-    function get_comment(): ?object
+if (!function_exists('wp_raise_memory_limit')) {
+    function wp_raise_memory_limit(string $context = 'admin'): string|bool
     {
-        return $GLOBALS['_wpcarve_budget_comment'] ?? null;
+        $GLOBALS['_wpcarve_test_memory_raises'][] = $context;
+
+        return false;
+    }
+}
+
+if (!function_exists('get_comment')) {
+    function get_comment(mixed $comment = null): ?object
+    {
+        return is_object($comment) ? $comment : $GLOBALS['_wpcarve_budget_comment'] ?? null;
     }
 }
 
