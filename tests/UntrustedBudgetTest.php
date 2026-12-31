@@ -64,6 +64,7 @@ class UntrustedBudgetTest extends TestCase
         $long = str_repeat("Some words here.\n\n", 3000);
         $converter->toHtml('short');
         $converter->toHtml($long, 'comment');
+        $converter->lint($long, 'comment');
         $this->assertSame([], $GLOBALS['_wpcarve_test_memory_raises']);
         $converter->toHtml($long);
         $this->assertSame(['wpcarve'], $GLOBALS['_wpcarve_test_memory_raises']);

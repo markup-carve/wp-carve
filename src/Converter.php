@@ -160,9 +160,6 @@ class Converter
         if (trim($carve) === '') {
             return '';
         }
-        if ($context !== 'comment') {
-            self::allowLongSource($carve);
-        }
 
         /**
          * Filter the raw Carve source before it is converted.
@@ -177,6 +174,9 @@ class Converter
         // back into per-post source (freezing a global setting into the post). So
         // the editor context renders the source alone.
         $source = $context === 'editor' ? $carve : (new HostPresentation($this->settings))->withAbbreviations($carve);
+        if ($context !== 'comment') {
+            self::allowLongSource($source);
+        }
         $options = $this->optionsFor($context, $profileOverride);
         $citationTransforms = [];
         $generatedIds = null;
@@ -580,7 +580,9 @@ class Converter
         if (trim($carve) === '') {
             return [];
         }
-        self::allowLongSource($carve);
+        if ($context !== 'comment') {
+            self::allowLongSource($carve);
+        }
 
         $options = $this->optionsFor($context);
         // The slash of a closing [carve] tag opens no emphasis; the columns stay.
