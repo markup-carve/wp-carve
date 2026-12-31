@@ -56,6 +56,7 @@ final class ShortcodeRegions
         if ($regions->regions === []) {
             return $regions;
         }
+        Converter::allowLongSource($carve);
         $shown = [];
         // A region can hide the tags after it, so look again with it masked.
         for ($round = 0; $round < 3; $round++) {

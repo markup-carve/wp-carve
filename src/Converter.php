@@ -160,10 +160,9 @@ class Converter
         if (trim($carve) === '') {
             return '';
         }
-        if ($includes !== null) {
-            wp_raise_memory_limit('wpcarve');
+        if ($context !== 'comment') {
+            self::allowLongSource($carve);
         }
-        self::allowLongSource($carve, $context);
 
         /**
          * Filter the raw Carve source before it is converted.
@@ -326,9 +325,9 @@ class Converter
     /**
      * At PHP's default of 128 MB a very long post ends the page view in a fatal error.
      */
-    private static function allowLongSource(string $carve, string $context): void
+    public static function allowLongSource(string $carve): void
     {
-        if ($context !== 'comment' && strlen($carve) > self::LARGE_SOURCE) {
+        if (strlen($carve) > self::LARGE_SOURCE) {
             wp_raise_memory_limit('wpcarve');
         }
     }
@@ -391,6 +390,7 @@ class Converter
             return $this->renderSource($source, $options, $context, $maxNesting, $extraTransforms, $generatedIds);
         }
 
+        wp_raise_memory_limit('wpcarve');
         try {
             $resolver = new RecordingResolver(FileResolver::forRoot($report->root()));
         } catch (Throwable) {
@@ -580,7 +580,7 @@ class Converter
         if (trim($carve) === '') {
             return [];
         }
-        self::allowLongSource($carve, $context);
+        self::allowLongSource($carve);
 
         $options = $this->optionsFor($context);
         // The slash of a closing [carve] tag opens no emphasis; the columns stay.

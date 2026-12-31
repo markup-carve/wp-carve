@@ -7,8 +7,10 @@ namespace WpCarve\Test {
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
 use WpCarve\Converter;
+use WpCarve\Includes\IncludeReport;
 use WpCarve\Plugin;
 use WpCarve\Settings;
+use WpCarve\ShortcodeRegions;
 
 class UntrustedBudgetTest extends TestCase
 {
@@ -64,6 +66,18 @@ class UntrustedBudgetTest extends TestCase
         $converter->toHtml($long, 'comment');
         $this->assertSame([], $GLOBALS['_wpcarve_test_memory_raises']);
         $converter->toHtml($long);
+        $this->assertSame(['wpcarve'], $GLOBALS['_wpcarve_test_memory_raises']);
+
+        $GLOBALS['_wpcarve_test_memory_raises'] = [];
+        ShortcodeRegions::inDocument('[carve]x[/carve]');
+        $this->assertSame([], $GLOBALS['_wpcarve_test_memory_raises']);
+        ShortcodeRegions::inDocument($long . '[carve]x[/carve]');
+        $this->assertSame(['wpcarve'], $GLOBALS['_wpcarve_test_memory_raises']);
+
+        $GLOBALS['_wpcarve_test_memory_raises'] = [];
+        $converter->toHtml('short', includes: new IncludeReport(__DIR__));
+        $this->assertSame([], $GLOBALS['_wpcarve_test_memory_raises']);
+        $converter->toHtml('{{ part.crv }}', includes: new IncludeReport(__DIR__));
         $this->assertSame(['wpcarve'], $GLOBALS['_wpcarve_test_memory_raises']);
     }
 
