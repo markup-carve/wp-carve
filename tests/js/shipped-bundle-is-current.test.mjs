@@ -24,7 +24,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import { render } from '@markup-carve/carve';
-import { tabs, details, spoiler, codeGroup, listTable, imgFence, semanticSpan } from '@markup-carve/carve/extensions';
+import { tabs, details, spoiler, codeGroup, listTable, tableChart, imgFence, semanticSpan } from '@markup-carve/carve/extensions';
 
 const bundle = await readFile(new URL('../../assets/js/vendor/carve.js', import.meta.url), 'utf8');
 const scope = {};
@@ -41,7 +41,7 @@ runInNewContext(bundle, {
 
 // The same options assets/js/src/engine.js renders with, so a difference is
 // the engine's and not the configuration's.
-const bundles = [tabs(), details(), spoiler(), codeGroup(), listTable(), semanticSpan()];
+const bundles = [tabs(), details(), spoiler(), codeGroup(), listTable(), tableChart(), semanticSpan()];
 const imageBundle = imgFence();
 bundles.push({
 	extensions: imageBundle.extensions.filter((definition) => definition.name === 'carve.imgFence.img'),
@@ -68,6 +68,7 @@ const shapes = {
 	'over-indented block in a list item': '- item\n\n      # not a heading\n\nflush\n',
 	'fence in a description body': ':: t\n: ```\ncode\n```\n',
 	'table body metadata': '{header-rows=1 body-rows=1,1}\n| H | G |\n| a | b |\n| c | d |\n',
+	'chart table': '{chart=bar header-rows=1}\n| Quarter | North |\n| Q1 | 120 |\n| Q2 | 135 |\n^ Sales\n',
 };
 
 for (const [name, source] of Object.entries(shapes)) {
@@ -78,6 +79,12 @@ for (const [name, source] of Object.entries(shapes)) {
 		);
 	});
 }
+
+test('the preview draws a chart table only where the settings name the extension', () => {
+	const { carveToHtml } = scope.wpCarveEngine;
+	assert.match(carveToHtml(shapes['chart table']), /<div class="chart" role="img" aria-label="Sales">/);
+	assert.doesNotMatch(carveToHtml(shapes['chart table'], { extensions: ['listTable'] }), /class="chart"/);
+});
 
 test('the comparison reaches the bundle at all', () => {
 	// Without this a bundle that exposed nothing would make every case above
