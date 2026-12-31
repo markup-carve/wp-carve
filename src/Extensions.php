@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Extension\ImgFence;
 use MarkupCarve\Carve\Extension\ListTable;
 use MarkupCarve\Carve\Extension\SemanticSpan;
 use MarkupCarve\Carve\Extension\Spoiler;
+use MarkupCarve\Carve\Extension\TableChart;
 use MarkupCarve\Carve\Extension\Tabs;
 
 /**
@@ -35,6 +36,7 @@ final class Extensions
         'spoiler' => ['Spoiler', '::: spoiler'],
         'codeGroup' => ['Code group', '::: code-group'],
         'listTable' => ['List table', '::: list-table'],
+        'tableChart' => ['Table chart (needs Chart.js charts)', '{chart=bar}'],
         'imgFence' => ['SVG image fence', '```img'],
         'semanticSpan' => ['Semantic spans', '[Ctrl]{kbd} [HTML]{abbr="..."}'],
     ];
@@ -52,7 +54,8 @@ final class Extensions
     }
 
     /**
-     * The enabled extension names.
+     * The enabled extension names. A table chart also needs Chart.js: without
+     * it the page would show an empty chart box above the table.
      *
      * @param array<string, mixed> $settings
      *
@@ -62,7 +65,8 @@ final class Extensions
     {
         return array_values(array_filter(
             array_keys(self::CATALOG),
-            static fn (string $name): bool => !empty($settings[self::settingKey($name)] ?? true),
+            static fn (string $name): bool => !empty($settings[self::settingKey($name)] ?? true)
+                && ($name !== 'tableChart' || !empty($settings[Diagrams::settingKey('chart')])),
         ));
     }
 
@@ -80,6 +84,7 @@ final class Extensions
             'spoiler' => [[Spoiler::bundle()], []],
             'codeGroup' => [[CodeGroup::bundle()], []],
             'listTable' => [[ListTable::bundle()], []],
+            'tableChart' => [[TableChart::bundle()], []],
             // The sanitized SVG becomes a data:image/svg+xml <img>.
             'imgFence' => [[ImgFence::definition('img')], ['carve.imgFence.img' => 'standard']],
             'semanticSpan' => [[SemanticSpan::bundle()], []],

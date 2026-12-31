@@ -201,16 +201,17 @@ class Converter
 
         $html = $generatedIds?->apply($html) ?? $html;
 
-        // JSON diagram configs (chart, vega-lite) that an add-on still emits in a
+        // JSON diagram configs that carve.tableChart or an add-on emits in a
         // script tag are moved into a data attribute: wp_kses strips every script
         // tag, and wptexturize then curls the quotes of the leftover text. The
         // built-in diagram fences already write the attribute (DiagramFences).
         $html = (string)preg_replace_callback(
-            '/<div class="([^"]*)"([^>]*)>\s*<script type="application\/json">(.*?)<\/script>\s*<\/div>/s',
+            '/(class="chart-figure"[^>]*>\s*(?:<figcaption\b[^>]*>[^<]*+(?:<(?!\/figcaption>)[^<]*+)*+<\/figcaption>\s*)?)?<div class="([^"]*)"([^>]*)>\s*<script type="application\/json">(.*?)<\/script>\s*<\/div>/s',
             static function (array $m): string {
-                $out = '<div class="' . $m[1] . '"' . $m[2] . ' data-carve-json="' . esc_attr($m[3]) . '"></div>';
-                if (preg_match('/(^| )chart( |$)/', $m[1]) === 1) {
-                    $out .= self::chartDataTable($m[3]);
+                $out = $m[1] . '<div class="' . $m[2] . '"' . $m[3] . ' data-carve-json="' . esc_attr($m[4]) . '"></div>';
+                // The figure of carve.tableChart holds the source table already.
+                if ($m[1] === '' && preg_match('/(^| )chart( |$)/', $m[2]) === 1) {
+                    $out .= self::chartDataTable($m[4]);
                 }
 
                 return $out;

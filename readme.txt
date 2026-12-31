@@ -30,12 +30,14 @@ Beyond a typical markup plugin:
 
 == Installation ==
 
+Requires the PHP extensions `ctype` and `mbstring`.
+
 1. In your dashboard go to Plugins -> Add New, search for "Carve Markup", then install and activate. Or upload the plugin ZIP under Plugins -> Add New -> Upload Plugin.
 2. Configure under Settings -> Carve Markup.
 
 In whole-post Carve mode, `<!--nextpage-->` splits WordPress pages. `{.page-break}` above `***` makes a print or PDF break. The off-by-default "Split pages at {.page-break}" setting also splits WordPress pages at top-level print breaks. Each page resolves its own link definitions, footnotes and document abbreviations; site-wide abbreviations apply throughout.
 
-Installing from source (GitHub) instead? Run `composer install --no-dev`, optionally `npm install && npm run build` for the in-browser preview, then activate.
+Installing from source (GitHub) instead? Run `composer install --no-dev`, optionally `npm install && npm run build` (Node.js 20.19 or newer) for the in-browser preview, then activate.
 
 == Screenshots ==
 
@@ -55,6 +57,7 @@ Installing from source (GitHub) instead? Run `composer install --no-dev`, option
 * Fixed: content tabs show one panel at a time and work with the keyboard.
 * Changed: generated footnote and tab ids are unique per page. Links to `#fn1` stop working; heading links stay the same.
 * Changed: citations in a whole Carve post are numbered and linked to their entries.
+* Posts and comments use carve-php 0.2.4, editor previews use carve-js 0.2.5.
 
 = 0.2.4 =
 * Fixed: the block's Visual tab loads every time instead of sometimes staying blank on the first switch.
