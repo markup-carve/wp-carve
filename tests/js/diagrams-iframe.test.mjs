@@ -141,15 +141,18 @@ test('mermaid in the editor iframe follows a color scheme change', async () => {
 	}
 });
 
-test('a pie chart gives each slice its own color', async () => {
+for (const [name, type, options] of [
+	['a pie chart', 'pie', { data: [1, 2, 3] }],
+	['a polar area chart with keyed data', 'polarArea', { data: { A: 1, B: 2, C: 3 }, parsing: { key: 'y' } }],
+]) test(`${name} gives each slice its own color`, async () => {
 	const browser = await chromium.launch();
 	try {
 		const page = await browser.newPage();
 		await page.setContent('<div class="wpcarve"><div class="chart" style="width:400px;height:300px"></div></div>');
-		await page.evaluate(() => {
-			const data = { labels: ['A', 'B', 'C'], datasets: [{ label: 'S', data: [1, 2, 3] }] };
-			document.querySelector('.chart').dataset.carveJson = JSON.stringify({ type: 'pie', data });
-		});
+		await page.evaluate(([kind, set]) => {
+			const data = { labels: ['A', 'B', 'C'], datasets: [{ label: 'S', ...set }] };
+			document.querySelector('.chart').dataset.carveJson = JSON.stringify({ type: kind, data });
+		}, [type, options]);
 		await page.addScriptTag({ path: asset('vendor/chart.umd.min.js') });
 		await page.addScriptTag({ path: asset('diagrams.js') });
 		const colors = await page.evaluate(() => {

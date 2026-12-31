@@ -68,7 +68,7 @@
 			// One dataset of these types holds all slices, so each value needs its own color.
 			if ( /^(pie|doughnut|polarArea)$/.test( set.type || cfg.type ) ) {
 				if ( set.backgroundColor === undefined ) {
-					set.backgroundColor = ( set.data || [] ).map( function ( _, n ) {
+					set.backgroundColor = Object.keys( set.data || [] ).map( function ( _, n ) {
 						return PALETTE[ n % PALETTE.length ] + 'B3';
 					} );
 				}
