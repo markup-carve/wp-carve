@@ -15,6 +15,9 @@
  * Exits non-zero if any check fails so CI marks the job red.
  */
 
+// All checks share one process, which needs more than the 128 MB of a page.
+ini_set('memory_limit', '256M');
+
 $carve_failures = [];
 
 $carve_check = static function (string $name, bool $passed, string $detail = '') use (&$carve_failures): void {
