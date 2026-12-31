@@ -93,6 +93,30 @@ class PluginTest extends TestCase
         $this->assertSame('The whole post body.', $this->excerptWithMeta(['_wpcarve_enabled' => true]));
     }
 
+    #[DataProvider('chartTableSources')]
+    public function testAChartTableLoadsTheChartLibrary(string $source): void
+    {
+        $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['chart_enabled' => true, 'enable_comments' => false] + Settings::defaults();
+        wpcarve_test_set_post(1, ['post_content' => $source]);
+        update_post_meta(1, '_wpcarve_enabled', true);
+        wpcarve_test_reset_enqueued();
+
+        (new Plugin())->enqueueFrontendAssets();
+
+        $this->assertArrayHasKey('wpcarve-diagram-chart-0', $GLOBALS['wpcarve_test_enqueued']['scripts']);
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function chartTableSources(): array
+    {
+        return [
+            'lower case' => ["{chart=bar}\n| a | 1 |\n"],
+            'the engine reads the name in any case' => ["{Chart=bar}\n| a | 1 |\n"],
+        ];
+    }
+
     public function testExcerptOmitsFootnoteDefinition(): void
     {
         $excerpt = $this->excerptFor("Visible text with a note.[^1]\n\n[^1]: Definition must stay out.");
