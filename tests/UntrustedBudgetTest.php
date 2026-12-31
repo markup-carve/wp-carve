@@ -68,7 +68,7 @@ class UntrustedBudgetTest extends TestCase
         $long = str_repeat("Some words here.\n\n", 3000);
         $converter->toHtml('short');
         $converter->toHtml($long, 'comment');
-        $converter->lint($long, 'comment');
+        $converter->lint("<!--nextpage-->\n\n" . $long, 'comment');
         $this->assertSame([], $GLOBALS['_wpcarve_test_memory_raises']);
         $converter->toHtml($long);
         $this->assertSame(['wpcarve'], $GLOBALS['_wpcarve_test_memory_raises']);
@@ -83,8 +83,7 @@ class UntrustedBudgetTest extends TestCase
             [
                 static fn (): string => $converter->toText($long),
                 static fn (): array => Pagination::splitSource("{.page-break}\n***\n\n" . $long),
-                static fn (): array => Pagination::nextpageOffsets("<!--nextpage-->\n\n" . $long),
-                static fn (): array => (new FrontmatterMeta())->extract("---\ntitle: x\n---\n\n" . $long),
+                    static fn (): array => (new FrontmatterMeta())->extract("---\ntitle: x\n---\n\n" . $long),
             ] as $read
         ) {
             $GLOBALS['_wpcarve_test_memory_raises'] = [];

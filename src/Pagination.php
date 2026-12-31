@@ -71,7 +71,6 @@ class Pagination
         if (!str_contains($source, self::MARKER)) {
             return [];
         }
-        Converter::allowLongSource($source);
         $offsets = [];
         foreach ((new NodeWalker(Carve::parse($source)))->filter(Paragraph::class) as $node) {
             if ($node instanceof Paragraph && $node->pos !== null) {
