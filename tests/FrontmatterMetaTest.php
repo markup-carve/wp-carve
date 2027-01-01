@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace WpCarve\Test;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use WP_Post;
@@ -115,5 +116,61 @@ class FrontmatterMetaTest extends TestCase
         (new FrontmatterMeta())->onSave(5, $this->post(5, "---yaml\ndescription: x\n---\n\nBody\n"));
 
         $this->assertSame('', get_post_meta(5, '_wpcarve_frontmatter', true));
+    }
+
+    /**
+     * The shapes of the front matter cases of the specification, with a key in the block.
+     *
+     * @return array<string, array{string, array<string, mixed>}>
+     */
+    public static function leadingBlocks(): array
+    {
+        $body = "\nText\n\n---\n\nk: later\n\n---yaml\nk: last\n---\n";
+
+        return [
+            'bare opener' => ["---\nk: v\n---\n" . $body, ['k' => 'v']],
+            'glued format' => ["---toml\nk = \"v\"\n---\n" . $body, ['k' => 'v']],
+            'format after a space' => ["--- toml\nk = \"v\"\n---\n" . $body, ['k' => 'v']],
+            'format with capitals is unknown' => ["---JSON\n{\"k\": 1}\n---\n" . $body, []],
+            'format of a digit' => ["---1\nk: v\n---\n" . $body, ['k' => 'v']],
+            'spaces and tabs after both lines' => ["---yaml \t\nk: v\n--- \t\n" . $body, ['k' => 'v']],
+            'CRLF' => [str_replace("\n", "\r\n", "---yaml\nk: v\n---\n" . $body), ['k' => 'v']],
+            'CRLF after the closer only' => ["---\nk: v\n---\r\n" . $body, ['k' => 'v']],
+            'a lone CR ends no line' => ["---\nk: v\n---\rj: w\n---\n" . $body, ['k' => "v", 'j' => 'w']],
+            'nothing after the closer' => ["---\nk: v\n---", ['k' => 'v']],
+            'an empty block' => ["---\n---\n" . $body, []],
+            'a closer with text or indent is no closer' => ["---\nk: v\n---x\n ---\n----\nj: w\n---\n" . $body, ['k' => 'v', 'j' => 'w']],
+            'unclosed' => ["---yaml\nk: v\n\nj: w\n", ['k' => 'v', 'j' => 'w']],
+            'below attribute lines' => ["{#meta}\n---yaml\nk: v\n---\n" . $body, ['k' => 'v']],
+            'below a blank line' => ["\n---yaml\nk: v\n---\n" . $body, ['k' => 'v']],
+            'a bare opener after line 1' => ["\n---\nk: v\n---\n", []],
+            'a name with a hyphen' => ["---x-y\nk: v\n---\n", []],
+            'two spaces before the name' => ["---  yaml\nk: v\n---\n", []],
+            'four hyphens' => ["----\nk: v\n---\n", []],
+            'an indented opener' => [" ---\nk: v\n---\n", []],
+            'a byte order mark' => ["\u{FEFF}---\nk: v\n---\n" . $body, ['k' => 'v']],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $expected
+     */
+    #[DataProvider('leadingBlocks')]
+    public function testOnlyTheLeadingBlockIsRead(string $content, array $expected): void
+    {
+        $this->assertSame($expected, (new FrontmatterMeta())->extract($content));
+    }
+
+    public function testReadingTheFrontmatterDoesNotParseTheWholePost(): void
+    {
+        $meta = new FrontmatterMeta();
+        $head = "---yaml\nk: v\n---\n\n";
+        $meta->extract($head);
+        $content = $head . str_repeat("Some *bold* text with [a link](https://example.com/).\n\n", 2400);
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+
+        $this->assertSame(['k' => 'v'], $meta->extract($content));
+        $this->assertLessThan(strlen($content), memory_get_peak_usage() - $before);
     }
 }
