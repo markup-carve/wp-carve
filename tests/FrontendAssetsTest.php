@@ -212,6 +212,9 @@ class FrontendAssetsTest extends TestCase
 
         $this->setUp();
         $this->plugin->loadAssets('<div class="wpcarve"><!-- <div> --><p>x</p></div><div class="entry"><pre><code>a</code></pre></div>');
+        $this->plugin->loadAssets('<div class="wpcarve"><textarea></div><pre><code>a</code></pre></textarea></div>');
+        $this->plugin->loadAssets('<div class="wpcarve"><style-guide><div><style>p{}</style></div></style-guide><script>' . str_repeat('"</a>",', 300_000)
+            . '</script></div><pre><code>a</code></pre>');
         $this->plugin->loadAssets('<div class="WPCARVE"><pre><code>a</code></pre></div>');
         $this->assertSame([], self::scripts());
     }

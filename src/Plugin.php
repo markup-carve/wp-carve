@@ -1198,15 +1198,21 @@ class Plugin
      */
     private static function carveMarkup(string $content): string
     {
+        if (!str_contains($content, 'wpcarve')) {
+            return '';
+        }
+        // Text that looks like tags. Nothing in here backtracks, as a script may be long.
+        $text = '/<!--(?:[^-]++|-(?!->))*+-->|<(script|style|textarea)(?=[\s>\/])[^<]*+(?:<(?!\/\1[\s>])[^<]*+)*+/i';
+        $content = preg_replace($text, '', $content) ?? $content;
         $markup = '';
         $offset = 0;
         while (preg_match('/<(?i:div\s(?:[^>]*\s)?class)="wpcarve[\s"]/', $content, $match, PREG_OFFSET_CAPTURE, $offset) === 1) {
             $start = $match[0][1];
             $offset = $start + 1;
             $depth = 1;
-            while ($depth > 0 && preg_match('/<!--.*?-->|<(script|style|textarea)\b.*?<\/\1\b|<(\/?)div\b/is', $content, $match, PREG_OFFSET_CAPTURE, $offset) === 1) {
+            while ($depth > 0 && preg_match('/<(\/?)div(?=[\s>])/i', $content, $match, PREG_OFFSET_CAPTURE, $offset) === 1) {
                 $offset = $match[0][1] + strlen($match[0][0]);
-                $depth += isset($match[2]) ? ($match[2][0] === '' ? 1 : -1) : 0;
+                $depth += $match[1][0] === '' ? 1 : -1;
             }
             if ($depth > 0) {
                 return $markup . substr($content, $start);
