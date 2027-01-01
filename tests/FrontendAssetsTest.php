@@ -212,8 +212,8 @@ class FrontendAssetsTest extends TestCase
         $this->assertSame([], self::scripts());
         $this->assertSame([], self::styles());
 
-        apply_filters('the_content', $foreign . '<div class="wpcarve"><div class="note"><p>Text</p></div><p>More</p></div>' . $foreign);
-        $this->assertSame([], self::scripts(), 'around a Carve part');
+        apply_filters('the_content', $foreign . '<div class="wpcarve"><div class="note"><p>Text</p></div><p>More</p></div>');
+        $this->assertSame([], self::scripts(), 'in front of a Carve part');
         $this->assertSame(['wpcarve'], self::styles());
 
         $this->setUp();

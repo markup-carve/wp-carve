@@ -1193,34 +1193,14 @@ class Plugin
     }
 
     /**
-     * The `.wpcarve` elements of a page part, without the markup of others around them.
+     * A page part from its first `.wpcarve` element on. Finding where the last one ends is not worth a parser: markup
+     * of others behind it costs at most a script without work.
      */
     private static function carveMarkup(string $content): string
     {
-        if (!str_contains($content, 'class="wpcarve')) {
-            return '';
-        }
-        $markup = '';
-        $start = null;
-        $depth = 0;
-        preg_match_all('/<(\/?)div\b[^>]*>/i', $content, $tags, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
-        foreach ($tags as [[$tag, $offset], [$slash]]) {
-            if ($start === null) {
-                if (preg_match('/\sclass="wpcarve[ "]/', $tag) === 1) {
-                    $start = $offset;
-                    $depth = 1;
-                }
+        $class = strpos($content, 'class="wpcarve');
 
-                continue;
-            }
-            $depth += $slash === '' ? 1 : -1;
-            if ($depth === 0) {
-                $markup .= substr($content, $start, $offset - $start);
-                $start = null;
-            }
-        }
-
-        return $start === null ? $markup : $markup . substr($content, $start);
+        return $class === false ? '' : substr($content, (int)strrpos(substr($content, 0, $class), '<'));
     }
 
     /**
