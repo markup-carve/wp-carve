@@ -9,7 +9,7 @@ if (!defined('ABSPATH')) {
 }
 
 /**
- * Keeps wptexturize away from rendered text while smart typography is off.
+ * Keeps wptexturize away from formulas, and from all rendered text while smart typography is off.
  *
  * WordPress texturizes a post in `the_content` and a block theme's whole page
  * once more, with no hook after it. So the characters it looks for are written
@@ -31,10 +31,20 @@ final class LiteralText
      */
     private const SKIPPED = '#^<(/?)(?:pre|code|kbd|style|script|tt)(?=[\s>])#';
 
+    /**
+     * The opening tag of a formula and its text.
+     *
+     * @var string
+     */
+    private const MATH = '#(<span(?=[^>]*\sclass="(?:[^"]*\s)?math[\s"])[^>]*>)([^<]+)#';
+
     public static function protect(string $html): string
     {
-        if ($html === '' || Settings::get('smart_typography')) {
+        if ($html === '') {
             return $html;
+        }
+        if (Settings::get('smart_typography')) {
+            return (string)preg_replace_callback(self::MATH, static fn (array $m): string => $m[1] . self::encode($m[2]), $html);
         }
 
         $parts = preg_split('/(<!--.*?-->|<[^>]*>' . self::shortcodes($html) . ')/s', $html, -1, PREG_SPLIT_DELIM_CAPTURE);
@@ -52,15 +62,16 @@ final class LiteralText
                 continue;
             }
             if ($skipped === 0) {
-                $parts[$index] = (string)preg_replace_callback(
-                    self::CHARACTERS,
-                    static fn (array $m): string => '&#' . ord($m[0]) . ';',
-                    $part,
-                );
+                $parts[$index] = self::encode($part);
             }
         }
 
         return implode('', $parts);
+    }
+
+    private static function encode(string $text): string
+    {
+        return (string)preg_replace_callback(self::CHARACTERS, static fn (array $m): string => '&#' . ord($m[0]) . ';', $text);
     }
 
     /**
