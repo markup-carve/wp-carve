@@ -78,6 +78,32 @@ else
 	echo "phiki AnnotationsTransformer: not in the staged tree, patch not applicable"
 fi
 
+# The downgrade turns `Foo $foo = new Foo()` into `Foo $foo = null`, which PHP 8.4
+# reports as deprecated. Rector has a rule for it, but skips it for a target below 8.4.
+DIST="$DIST" php << 'PHPSCRIPT'
+<?php
+$count = 0;
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(getenv('DIST') . '/vendor', FilesystemIterator::SKIP_DOTS)) as $file) {
+    if ($file->getExtension() !== 'php') {
+        continue;
+    }
+    $content = file_get_contents((string)$file);
+    // Comment lines are left alone.
+    $patched = preg_replace(
+        '/^(?!\h*(?:\*|\/|#))(?:.*[(,])?\h*(?:(?:public|protected|private|readonly)\h+)*\K(?!(?:mixed|null)\h)(?=\\\\?[a-z_][\w\\\\]*\h+&?\$\w+\h*=\h*null\h*[,)])/im',
+        '?',
+        $content,
+        -1,
+        $found,
+    );
+    if ($found > 0) {
+        file_put_contents((string)$file, $patched);
+        $count += $found;
+    }
+}
+echo "implicitly nullable parameters: {$count} written with ?\n";
+PHPSCRIPT
+
 # Regenerate the optimized classmap over the rewritten tree.
 composer dump-autoload --working-dir="$DIST" --no-dev --optimize
 

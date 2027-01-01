@@ -47,6 +47,14 @@ try {
     $failures[] = 'lint threw: ' . $e->getMessage();
 }
 
+// PHP 8.4 reports `Foo $foo = null` as deprecated, which the downgrade can write.
+$implicit = '/^(?!\h*(?:\*|\/|#))(?:.*[(,])?\h*(?:(?:public|protected|private|readonly)\h+)*(?!(?:mixed|null)\h)\\\\?[a-z_][\w\\\\]*\h+&?\$\w+\h*=\h*null\h*[,)]/im';
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dist, FilesystemIterator::SKIP_DOTS)) as $file) {
+    if ($file->getExtension() === 'php' && preg_match($implicit, (string)file_get_contents((string)$file)) === 1) {
+        $failures[] = 'implicitly nullable parameter in ' . $file;
+    }
+}
+
 if ($failures !== []) {
     fwrite(STDERR, "The staged plugin tree fails the smoke test:\n  - " . implode("\n  - ", $failures) . "\n");
     exit(1);
