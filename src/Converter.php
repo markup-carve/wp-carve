@@ -178,7 +178,7 @@ class Converter
         // the editor context renders the source alone.
         $source = $context === 'editor' ? $carve : (new HostPresentation($this->settings))->withAbbreviations($carve);
         $options = $this->optionsFor($context, $profileOverride);
-        $citationTransforms = [];
+        $citations = null;
         $generatedIds = null;
         if ($idPrefix !== '' && $context === 'comment') {
             $options['idPrefix'] = $idPrefix;
@@ -191,12 +191,18 @@ class Converter
             // The engine refuses a second claim, so a citation extension from the filter wins.
             if (array_intersect(self::claims([$citations]), self::claims($options['extensions'])) === []) {
                 $options['extensions'][] = $citations;
-                $citationTransforms = $citations->transforms();
             }
         }
+        $includes = $context !== 'editor' && $context !== 'comment' && str_contains($source, '{{') ? $includes : null;
+        // An extension of the site, or an included file, may bring what the source does not show.
+        if ($includes === null && empty($options['siteExtensions'])) {
+            // Without the span keys the engine hands a code block renderer other positions than $diffBlocks holds.
+            $options['extensions'] = IdleExtensions::without($options['extensions'], $source, isset($options['codeBlockRenderer']));
+        }
+        $citationTransforms = $citations !== null && in_array($citations, $options['extensions'], true) ? $citations->transforms() : [];
 
         try {
-            $html = $includes !== null && $context !== 'editor' && $context !== 'comment'
+            $html = $includes !== null
                 ? $this->renderWithIncludes($source, $options, $includes, $context, $maxNesting, $citationTransforms, $generatedIds)
                 : $this->renderSource($source, $options, $context, $maxNesting, $citationTransforms, $generatedIds);
         } catch (CarveInputError) {
@@ -360,6 +366,9 @@ class Converter
         $generatedIds?->keepIdsOf($tree);
         if ($maxNesting !== null && self::nestingDepth($tree, new NodeWalker($tree)) > $maxNesting) {
             throw new LengthException('Nesting budget exceeded');
+        }
+        if (empty($options['siteExtensions']) && IdleExtensions::slowsTree($options['extensions'] ?? [])) {
+            $tree = $source;
         }
         if ($transforms === []) {
             return Carve::render($tree, $engineOptions->render());
@@ -818,6 +827,7 @@ class Converter
          * @param string $context 'post', 'comment', 'feed', 'editor' or 'text:<context>'.
          */
         $options['extensions'] = array_values((array)apply_filters('wpcarve_extensions', $extensions, $context));
+        $options['siteExtensions'] = $options['extensions'] !== array_values($extensions);
         if ($renderers !== []) {
             $options['renderers'] = $renderers;
         }
