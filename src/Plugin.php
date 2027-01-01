@@ -1198,9 +1198,9 @@ class Plugin
      */
     private static function carveMarkup(string $content): string
     {
-        $class = strpos($content, 'class="wpcarve');
-
-        return $class === false ? '' : substr($content, (int)strrpos(substr($content, 0, $class), '<'));
+        return preg_match('/<div\s(?:[^>]*\s)?class="wpcarve[ "]/', $content, $match, PREG_OFFSET_CAPTURE) === 1
+            ? substr($content, $match[0][1])
+            : '';
     }
 
     /**
