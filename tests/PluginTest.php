@@ -157,6 +157,21 @@ class PluginTest extends TestCase
         $this->assertArrayHasKey('wpcarve-diagram-chart-0', $GLOBALS['wpcarve_test_enqueued']['scripts']);
     }
 
+    public function testAnIncludeThatNeverExpandsLoadsNoChartLibrary(): void
+    {
+        $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['chart_enabled' => true, 'enable_comments' => false, 'include_root' => __DIR__] + Settings::defaults();
+        $block = static fn (string $name): string => '<!-- wp:carve/' . $name . ' {"carve":"{{ sales.crv }}"} /-->';
+        foreach (['slides' => false, 'markup' => true] as $name => $loads) {
+            wpcarve_test_set_post(1, ['post_content' => $block($name)]);
+            update_post_meta(1, IncludePolicy::TRUST_META, '1');
+            wpcarve_test_reset_enqueued();
+
+            (new Plugin())->enqueueFrontendAssets();
+
+            $this->assertSame($loads, isset($GLOBALS['wpcarve_test_enqueued']['scripts']['wpcarve-diagram-chart-0']), $name);
+        }
+    }
+
     public function testProseThatNamesADiagramTypeLoadsNoLibrary(): void
     {
         $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['chart_enabled' => true, 'mermaid_enabled' => true, 'enable_comments' => false] + Settings::defaults();
