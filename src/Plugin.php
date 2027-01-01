@@ -55,6 +55,13 @@ class Plugin
 
     private Converter $converter;
 
+    /**
+     * The diagram types whose scripts this request loads.
+     *
+     * @var array<string, true>
+     */
+    private array $loadedDiagrams = [];
+
     public function boot(): void
     {
         // Translations are loaded automatically: WordPress.org serves them for
@@ -87,6 +94,7 @@ class Plugin
         add_filter('pre_handle_404', [$this, 'allowCarvePageBreakPage'], 10, 2);
         add_filter('the_content', [$this, 'maybeRenderPost'], 9);
         add_filter('the_content', [self::class, 'keepOnlyTablesOfCharts'], 99);
+        add_filter('the_content', [$this, 'loadDiagramScripts'], 100);
         add_filter('render_block_core/post-content', [$this, 'maybeAddPostContentPageLinks'], 10, 3);
         (new PartIds())->register();
         (new SourceFooter())->register();
@@ -810,20 +818,29 @@ class Plugin
         if (!$post instanceof WP_Post) {
             return [];
         }
-        $sources = [];
-        $collect = static function (array $blocks) use (&$collect, &$sources): void {
-            foreach ($blocks as $block) {
-                if (self::isCarveBlockName((string)($block['blockName'] ?? ''))) {
-                    $sources[] = (string)($block['attrs']['carve'] ?? '');
-                }
-                if (!empty($block['innerBlocks']) && is_array($block['innerBlocks'])) {
-                    $collect($block['innerBlocks']);
-                }
-            }
-        };
-        $collect(parse_blocks((string)$post->post_content));
 
-        return $sources;
+        return array_column(self::carveBlocks(parse_blocks((string)$post->post_content)), 1);
+    }
+
+    /**
+     * @param array<mixed> $blocks
+     *
+     * @return list<array{string, string}> The name and the source of each Carve block, nested ones included.
+     */
+    private static function carveBlocks(array $blocks): array
+    {
+        $found = [];
+        foreach ($blocks as $block) {
+            $name = (string)($block['blockName'] ?? '');
+            if (self::isCarveBlockName($name)) {
+                $found[] = [$name, (string)($block['attrs']['carve'] ?? '')];
+            }
+            if (!empty($block['innerBlocks']) && is_array($block['innerBlocks'])) {
+                array_push($found, ...self::carveBlocks($block['innerBlocks']));
+            }
+        }
+
+        return $found;
     }
 
     /**
@@ -1013,10 +1030,30 @@ class Plugin
      * The attribute name of a chart table may be written in any case, and an
      * included file, which the post source does not show, may hold one.
      */
-    private static function mayHoldChartTable(WP_Post $post, string $content): bool
+    private function mayHoldChartTable(WP_Post $post, string $content): bool
     {
         return preg_match('/\bchart\s*=/i', $content) === 1
-            || (str_contains($content, '{{') && IncludePolicy::reportForPost($post) !== null);
+            || ($this->mayExpandInclude($post, $content) && IncludePolicy::reportForPost($post) !== null);
+    }
+
+    /**
+     * A slides block and the shortcode leave include directives as text.
+     */
+    private function mayExpandInclude(WP_Post $post, string $content): bool
+    {
+        if (!str_contains($content, '{{')) {
+            return false;
+        }
+        if (get_post_meta($post->ID, '_wpcarve_enabled', true) && $this->typeEnabled($post)) {
+            return true;
+        }
+        foreach (self::carveBlocks(parse_blocks($content)) as [$name, $source]) {
+            if ($name !== 'carve/slides' && str_contains($source, '{{')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -1093,90 +1130,23 @@ class Plugin
         // library loads only when the type is enabled AND the page uses it; the
         // shared diagrams.js initializes whichever libraries are present. Local
         // vendored builds (no CDN) keep requests on this host.
-        $needDiagrams = false;
-        /** @var array<string, array<int, string>> $diagramInits */
-        $diagramInits = [];
+        $shown = [];
         foreach (Diagrams::all() as $name => $diagram) {
-            if (!Settings::get(Diagrams::settingKey($name))) {
-                continue;
-            }
             // $content is the raw Carve source, so match the fence word (which
             // is also the rendered CSS class), not the rendered markup. Some
             // types accept alias fences too (e.g. `puml` for PlantUML), so
             // check the class plus any registered aliases.
             $class = (string)($diagram['class'] ?? $name);
             $tokens = array_merge([$class], (array)($diagram['aliases'] ?? []));
-            $matched = $name === 'chart' && self::mayHoldChartTable($post, $content);
+            $matched = $name === 'chart' && $this->mayHoldChartTable($post, $content);
             foreach ($tokens as $token) {
-                if ((string)$token !== '' && str_contains($content, (string)$token)) {
-                    $matched = true;
-
-                    break;
-                }
+                $matched = $matched || ((string)$token !== '' && str_contains($content, (string)$token));
             }
-            if (!$matched) {
-                continue;
-            }
-            $needDiagrams = true;
-            $i = 0;
-            $lastHandle = null;
-            foreach ((array)($diagram['libs'] ?? []) as $lib) {
-                $handle = 'wpcarve-diagram-' . $name . '-' . $i;
-                $src = (string)apply_filters(
-                    'wpcarve_diagram_src',
-                    WPCARVE_URL . 'assets/js/vendor/' . $lib,
-                    $name,
-                    $lib,
-                );
-                wp_enqueue_script($handle, esc_url_raw($src), [], WPCARVE_VERSION, true);
-                $lastHandle = $handle;
-                $i++;
-            }
-            foreach ((array)($diagram['src'] ?? []) as $url) {
-                $handle = 'wpcarve-diagram-' . $name . '-ext-' . $i;
-                wp_enqueue_script($handle, esc_url_raw((string)$url), [], WPCARVE_VERSION, true);
-                $lastHandle = $handle;
-                $i++;
-            }
-            // A custom renderer's init runs after its own libraries (attached to
-            // the last one); with no libraries it rides the shared diagrams.js.
-            if (!empty($diagram['init']) && is_string($diagram['init'])) {
-                $diagramInits[$lastHandle ?? 'wpcarve-diagrams'][] = $diagram['init'];
+            if ($matched) {
+                $shown[$name] = $diagram;
             }
         }
-        if ($needDiagrams) {
-            wp_enqueue_script('wpcarve-diagrams', WPCARVE_URL . 'assets/js/diagrams.js', [], $this->assetVersion('assets/js/diagrams.js'), true);
-            // Mermaid auto-runs on DOMContentLoaded (startOnLoad defaults to
-            // true), racing diagrams.js: the source stash could capture an
-            // already-rendered SVG, and a scheme-change re-render then fed
-            // that garbage back to mermaid ("Syntax error in text"). Stash and
-            // park every diagram BEFORE the vendor scripts run their handlers:
-            // data-processed makes mermaid's auto-run skip the node;
-            // diagrams.js unparks it.
-            $park = 'document.querySelectorAll(".wpcarve .mermaid").forEach(function(n){'
-                . 'if(n.dataset.carveSource===undefined){'
-                . 'n.dataset.carveSource=n.textContent;'
-                . 'n.setAttribute("data-processed","carve-defer");'
-                . '}});';
-            wp_add_inline_script('wpcarve-diagrams', $park, 'before');
-            // Config + labels for the hover copy/download controls on rendered
-            // diagrams. `export` gates the controls (off by default).
-            wp_localize_script('wpcarve-diagrams', 'wpCarveDiagramsL10n', [
-                'export' => (bool)Settings::get('diagram_export'),
-                'download' => __('Download', 'carve-markup'),
-                'copy' => __('Copy SVG', 'carve-markup'),
-                'copied' => __('Copied', 'carve-markup'),
-                // PlantUML has no browser library; diagrams.js renders it by
-                // POSTing the source to this Kroki server. Filterable so a site
-                // can point at a self-hosted Kroki instance for privacy.
-                'kroki' => esc_url_raw((string)apply_filters('wpcarve_kroki_server', 'https://kroki.io')),
-            ]);
-            foreach ($diagramInits as $handle => $inits) {
-                foreach ($inits as $init) {
-                    wp_add_inline_script($handle, $init);
-                }
-            }
-        }
+        $this->enqueueDiagrams($shown);
 
         // KaTeX for math. carve-php emits \(…\)/\[…\] delimiters; KaTeX
         // auto-render handles them. Vendored locally (css + js + fonts) so the
@@ -1191,5 +1161,114 @@ class Plugin
                 'document.addEventListener("DOMContentLoaded",function(){if(window.renderMathInElement){document.querySelectorAll(".wpcarve").forEach(function(e){renderMathInElement(e,{throwOnError:false});});}});',
             );
         }
+    }
+
+    /**
+     * Loads the scripts of the diagrams in rendered content. The post source does not show what an included file
+     * holds, nor whether an archive shows a post in full.
+     */
+    public function loadDiagramScripts(string $content): string
+    {
+        // WordPress may run this filter to make an excerpt, which keeps the text only.
+        $start = is_admin() || is_feed() || doing_filter('get_the_excerpt') ? false : strpos($content, 'class="wpcarve');
+        if ($start === false) {
+            return $content;
+        }
+        $shown = [];
+        foreach (Diagrams::all() as $name => $diagram) {
+            $class = htmlspecialchars((string)($diagram['class'] ?? $name), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            // wp_kses() sorts the attributes, so others may stand in front of the class.
+            if (preg_match('/<(?:pre|div)\s(?:[^>]*\s)?class="' . preg_quote($class, '/') . '"/', $content, offset: $start) === 1) {
+                $shown[$name] = $diagram;
+            }
+        }
+        $this->enqueueDiagrams($shown);
+
+        return $content;
+    }
+
+    /**
+     * Each type's library loads only when the type is enabled AND the page uses it; the shared diagrams.js
+     * initializes whichever libraries are present. Local vendored builds (no CDN) keep requests on this host.
+     *
+     * @param array<string, array<string, mixed>> $diagrams Entries of Diagrams::all().
+     */
+    private function enqueueDiagrams(array $diagrams): void
+    {
+        $first = $this->loadedDiagrams === [];
+        $handles = [];
+        $inits = [];
+        foreach ($diagrams as $name => $diagram) {
+            if (isset($this->loadedDiagrams[$name]) || !Settings::get(Diagrams::settingKey($name))) {
+                continue;
+            }
+            $this->loadedDiagrams[$name] = true;
+            $i = 0;
+            $lastHandle = null;
+            foreach ((array)($diagram['libs'] ?? []) as $lib) {
+                $lastHandle = 'wpcarve-diagram-' . $name . '-' . $i++;
+                $src = (string)apply_filters('wpcarve_diagram_src', WPCARVE_URL . 'assets/js/vendor/' . $lib, $name, $lib);
+                wp_enqueue_script($lastHandle, esc_url_raw($src), [], WPCARVE_VERSION, true);
+                $handles[] = $lastHandle;
+            }
+            foreach ((array)($diagram['src'] ?? []) as $url) {
+                $lastHandle = 'wpcarve-diagram-' . $name . '-ext-' . $i++;
+                wp_enqueue_script($lastHandle, esc_url_raw((string)$url), [], WPCARVE_VERSION, true);
+                $handles[] = $lastHandle;
+            }
+            // A custom renderer's init runs after its own libraries (attached to
+            // the last one); with no libraries it rides the shared diagrams.js.
+            if (!empty($diagram['init']) && is_string($diagram['init'])) {
+                $inits[] = [$lastHandle ?? 'wpcarve-diagrams', $diagram['init']];
+            }
+        }
+        if ($this->loadedDiagrams === []) {
+            return;
+        }
+        if ($first) {
+            $this->enqueueDiagramRunner($handles);
+        } else {
+            // diagrams.js draws as soon as it runs, so a library found later has to go before it too.
+            $runner = wp_scripts()->query('wpcarve-diagrams');
+            if (is_object($runner)) {
+                $runner->deps = array_merge($runner->deps, $handles);
+            }
+        }
+        foreach ($inits as [$handle, $init]) {
+            wp_add_inline_script($handle, $init);
+        }
+    }
+
+    /**
+     * @param list<string> $libraries
+     */
+    private function enqueueDiagramRunner(array $libraries): void
+    {
+        wp_enqueue_script('wpcarve-diagrams', WPCARVE_URL . 'assets/js/diagrams.js', $libraries, $this->assetVersion('assets/js/diagrams.js'), true);
+        // Mermaid auto-runs on DOMContentLoaded (startOnLoad defaults to
+        // true), racing diagrams.js: the source stash could capture an
+        // already-rendered SVG, and a scheme-change re-render then fed
+        // that garbage back to mermaid ("Syntax error in text"). Stash and
+        // park every diagram BEFORE the vendor scripts run their handlers:
+        // data-processed makes mermaid's auto-run skip the node;
+        // diagrams.js unparks it.
+        $park = 'document.querySelectorAll(".wpcarve .mermaid").forEach(function(n){'
+            . 'if(n.dataset.carveSource===undefined){'
+            . 'n.dataset.carveSource=n.textContent;'
+            . 'n.setAttribute("data-processed","carve-defer");'
+            . '}});';
+        wp_add_inline_script('wpcarve-diagrams', $park, 'before');
+        // Config + labels for the hover copy/download controls on rendered
+        // diagrams. `export` gates the controls (off by default).
+        wp_localize_script('wpcarve-diagrams', 'wpCarveDiagramsL10n', [
+            'export' => (bool)Settings::get('diagram_export'),
+            'download' => __('Download', 'carve-markup'),
+            'copy' => __('Copy SVG', 'carve-markup'),
+            'copied' => __('Copied', 'carve-markup'),
+            // PlantUML has no browser library; diagrams.js renders it by
+            // POSTing the source to this Kroki server. Filterable so a site
+            // can point at a self-hosted Kroki instance for privacy.
+            'kroki' => esc_url_raw((string)apply_filters('wpcarve_kroki_server', 'https://kroki.io')),
+        ]);
     }
 }

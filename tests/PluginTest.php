@@ -157,6 +157,113 @@ class PluginTest extends TestCase
         $this->assertArrayHasKey('wpcarve-diagram-chart-0', $GLOBALS['wpcarve_test_enqueued']['scripts']);
     }
 
+    public function testAnIncludeThatNeverExpandsLoadsNoChartLibrary(): void
+    {
+        $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['chart_enabled' => true, 'enable_comments' => false, 'include_root' => __DIR__] + Settings::defaults();
+        $block = static fn (string $name): string => '<!-- wp:carve/' . $name . ' {"carve":"{{ sales.crv }}"} /-->';
+        foreach (['slides' => false, 'markup' => true] as $name => $loads) {
+            wpcarve_test_set_post(1, ['post_content' => $block($name)]);
+            update_post_meta(1, IncludePolicy::TRUST_META, '1');
+            wpcarve_test_reset_enqueued();
+
+            (new Plugin())->enqueueFrontendAssets();
+
+            $this->assertSame($loads, isset($GLOBALS['wpcarve_test_enqueued']['scripts']['wpcarve-diagram-chart-0']), $name);
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function diagramScripts(): array
+    {
+        return $GLOBALS['wpcarve_test_enqueued']['scripts'];
+    }
+
+    public function testADiagramShownInFullOnAnArchiveLoadsItsScript(): void
+    {
+        $settings = ['chart_enabled' => true, 'mermaid_enabled' => true, 'graphviz_enabled' => true, 'enable_comments' => false] + Settings::defaults();
+        $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = $settings;
+        $html = '<div class="wpcarve">' . (new Converter($settings))->toHtml("``` chart\n{\"type\":\"bar\"}\n```\n") . '</div>';
+        $diagram = '<div class="wpcarve">' . (new Converter($settings))->toHtml("``` mermaid\ngraph TD\n```\n") . '</div>';
+        $GLOBALS['_wpcarve_test_is_archive'] = true;
+        try {
+            wpcarve_test_reset_enqueued(false);
+            $plugin = new Plugin();
+            $plugin->enqueueFrontendAssets();
+            $this->assertSame([], self::diagramScripts());
+
+            $this->assertSame($html, $plugin->loadDiagramScripts($html));
+            $this->assertSame(['wpcarve-diagram-chart-0', 'wpcarve-diagrams'], array_keys(self::diagramScripts()));
+            $this->assertSame(['wpcarve-diagram-chart-0'], self::diagramScripts()['wpcarve-diagrams']['deps']);
+
+            // A library found later still has to run before the shared script.
+            $plugin->loadDiagramScripts($diagram);
+            $this->assertSame(['wpcarve-diagram-chart-0', 'wpcarve-diagram-mermaid-0'], self::diagramScripts()['wpcarve-diagrams']['deps']);
+        } finally {
+            unset($GLOBALS['_wpcarve_test_is_archive']);
+        }
+    }
+
+    public function testAChartWhoseAttributesWordPressSortedLoadsItsScript(): void
+    {
+        $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['chart_enabled' => true, 'mermaid_enabled' => true, 'enable_comments' => false] + Settings::defaults();
+        wpcarve_test_reset_enqueued(false);
+
+        (new Plugin())->loadDiagramScripts('<div class="wpcarve"><div aria-label="chart" class="chart" data-carve-json="{}" role="img"></div></div>');
+        $this->assertSame(['wpcarve-diagram-chart-0', 'wpcarve-diagrams'], array_keys(self::diagramScripts()));
+    }
+
+    public function testNoDiagramScriptLoadsWhereNoDiagramIsShown(): void
+    {
+        $settings = ['chart_enabled' => true, 'enable_comments' => false] + Settings::defaults();
+        $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = $settings;
+        $html = '<div class="wpcarve">' . (new Converter($settings))->toHtml("``` chart\n{\"type\":\"bar\"}\n```\n") . '</div>';
+        $table = '<div class="wpcarve">' . (new Converter($settings))->toHtml("{chart=bar header-rows=1}\n| a | b |\n| c | 1 |\n") . '</div>';
+        wpcarve_test_reset_enqueued(false);
+
+        (new Plugin())->loadDiagramScripts('<div class="wpcarve"><p>A chart.</p></div>');
+        $this->assertSame([], self::diagramScripts(), 'prose');
+        (new Plugin())->loadDiagramScripts('<div class="chart"></div>');
+        $this->assertSame([], self::diagramScripts(), 'markup of someone else');
+        (new Plugin())->loadDiagramScripts('<div class="chart"></div><div class="wpcarve"><p>A chart.</p></div>');
+        $this->assertSame([], self::diagramScripts(), 'markup of someone else in front');
+
+        try {
+            $GLOBALS['wpcarve_test_doing_filter'] = 'get_the_excerpt';
+            (new Plugin())->loadDiagramScripts($html);
+            $this->assertSame([], self::diagramScripts(), 'excerpt');
+            unset($GLOBALS['wpcarve_test_doing_filter']);
+
+            $GLOBALS['_wpcarve_test_is_archive'] = true;
+            (new Plugin())->loadDiagramScripts(Plugin::keepOnlyTablesOfCharts($table));
+            $this->assertSame([], self::diagramScripts(), 'a chart table on an archive');
+
+            $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['chart_enabled' => false] + $settings;
+            (new Plugin())->loadDiagramScripts($html);
+            $this->assertSame([], self::diagramScripts(), 'type off');
+        } finally {
+            unset($GLOBALS['wpcarve_test_doing_filter'], $GLOBALS['_wpcarve_test_is_archive']);
+        }
+    }
+
+    public function testADiagramInAnIncludedFileLoadsItsScript(): void
+    {
+        $settings = ['mermaid_enabled' => true, 'graphviz_enabled' => true, 'vega_enabled' => true, 'render_cache' => false, 'enable_comments' => false, 'include_root' => __DIR__ . '/fixtures/diagrams'] + Settings::defaults();
+        $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = $settings;
+        wpcarve_test_set_post(1, ['post_content' => "{{ flow.crv }}\n"]);
+        update_post_meta(1, '_wpcarve_enabled', true);
+        update_post_meta(1, IncludePolicy::TRUST_META, '1');
+        $plugin = new Plugin();
+        (new ReflectionProperty($plugin, 'converter'))->setValue($plugin, new Converter($settings));
+        wpcarve_test_reset_enqueued(false);
+
+        $plugin->enqueueFrontendAssets();
+        $plugin->loadDiagramScripts($plugin->maybeRenderPost("{{ flow.crv }}\n"));
+
+        $this->assertSame(['wpcarve-diagram-mermaid-0', 'wpcarve-diagrams'], array_keys(self::diagramScripts()));
+    }
+
     public function testProseThatNamesADiagramTypeLoadsNoLibrary(): void
     {
         $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['chart_enabled' => true, 'mermaid_enabled' => true, 'enable_comments' => false] + Settings::defaults();

@@ -83,7 +83,7 @@ class UntrustedBudgetTest extends TestCase
             [
                 static fn (): string => $converter->toText($long),
                 static fn (): array => Pagination::splitSource("{.page-break}\n***\n\n" . $long),
-                    static fn (): array => (new FrontmatterMeta())->extract("---\ntitle: x\n---\n\n" . $long),
+                static fn (): array => (new FrontmatterMeta())->extract("---\ntitle: x\n---\n\n" . $long),
             ] as $read
         ) {
             $GLOBALS['_wpcarve_test_memory_raises'] = [];
