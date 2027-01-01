@@ -6,7 +6,6 @@ on:
   workflow_dispatch:
 
 permissions:
-  actions: write
   contents: write
   pull-requests: write
 
@@ -95,4 +94,3 @@ jobs:
               exit 1
             fi
           fi
-          gh workflow run ci.yml --ref "${branch}"

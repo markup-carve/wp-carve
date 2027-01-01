@@ -146,6 +146,9 @@ jobs:
         run: bash scripts/check-php-engine-pin.sh carve-php
 
       - name: Every Composer development dependency pins a reachable main revision
+        env:
+          # Without a token Composer shares GitHub's 60 calls an hour with the whole runner.
+          COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ github.token }}"}}'
         run: |
           set -euo pipefail
 
