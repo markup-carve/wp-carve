@@ -204,14 +204,15 @@ class FrontendAssetsTest extends TestCase
         $this->assertSame(['wpcarve-code', 'wpcarve-permalink', ...self::MATH], self::scripts());
     }
 
-    public function testTagsInACommentDoNotEndACarvePart(): void
+    public function testTagsInACommentOrAScriptDoNotEndACarvePart(): void
     {
-        $this->plugin->loadAssets('<DIV class="wpcarve"><!-- </div> --><p><span class="math inline">\(x\)</span></p></DIV>'
+        $this->plugin->loadAssets('<DIV class="wpcarve' . "\n" . 'wide"><!-- </div> --><script>const end = "</div>";</script><textarea></div></textarea><p><span class="math inline">\(x\)</span></p></DIV>'
             . '<div class="entry"><pre><code>a</code></pre></div>');
         $this->assertSame(self::MATH, self::scripts());
 
         $this->setUp();
         $this->plugin->loadAssets('<div class="wpcarve"><!-- <div> --><p>x</p></div><div class="entry"><pre><code>a</code></pre></div>');
+        $this->plugin->loadAssets('<div class="WPCARVE"><pre><code>a</code></pre></div>');
         $this->assertSame([], self::scripts());
     }
 

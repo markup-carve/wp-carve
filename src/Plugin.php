@@ -1200,13 +1200,13 @@ class Plugin
     {
         $markup = '';
         $offset = 0;
-        while (preg_match('/<div\s(?:[^>]*\s)?class="wpcarve[ "]/i', $content, $match, PREG_OFFSET_CAPTURE, $offset) === 1) {
+        while (preg_match('/<(?i:div\s(?:[^>]*\s)?class)="wpcarve[\s"]/', $content, $match, PREG_OFFSET_CAPTURE, $offset) === 1) {
             $start = $match[0][1];
             $offset = $start + 1;
             $depth = 1;
-            while ($depth > 0 && preg_match('/<!--.*?-->|<(\/?)div\b/is', $content, $match, PREG_OFFSET_CAPTURE, $offset) === 1) {
+            while ($depth > 0 && preg_match('/<!--.*?-->|<(script|style|textarea)\b.*?<\/\1\b|<(\/?)div\b/is', $content, $match, PREG_OFFSET_CAPTURE, $offset) === 1) {
                 $offset = $match[0][1] + strlen($match[0][0]);
-                $depth += isset($match[1]) ? ($match[1][0] === '' ? 1 : -1) : 0;
+                $depth += isset($match[2]) ? ($match[2][0] === '' ? 1 : -1) : 0;
             }
             if ($depth > 0) {
                 return $markup . substr($content, $start);
