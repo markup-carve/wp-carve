@@ -204,6 +204,28 @@ class FrontendAssetsTest extends TestCase
         $this->assertSame(['wpcarve-code', 'wpcarve-permalink', ...self::MATH], self::scripts());
     }
 
+    public function testTagsInACommentDoNotEndACarvePart(): void
+    {
+        $this->plugin->loadAssets('<DIV class="wpcarve"><!-- </div> --><p><span class="math inline">\(x\)</span></p></DIV>'
+            . '<div class="entry"><pre><code>a</code></pre></div>');
+        $this->assertSame(self::MATH, self::scripts());
+
+        $this->setUp();
+        $this->plugin->loadAssets('<div class="wpcarve"><!-- <div> --><p>x</p></div><div class="entry"><pre><code>a</code></pre></div>');
+        $this->assertSame([], self::scripts());
+    }
+
+    public function testSearchingALongPostTakesLittleMemory(): void
+    {
+        $post = '<div class="wpcarve"><pre><code>' . str_repeat('<div class="line">a</div>', 50_000) . '</code></pre></div>';
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $this->plugin->loadAssets($post);
+
+        $this->assertSame(['wpcarve-code'], self::scripts());
+        $this->assertLessThan(8_000_000, memory_get_peak_usage() - $before);
+    }
+
     public function testMarkupOfSomeoneElseLoadsNothing(): void
     {
         $foreign = '<div class="entry"><pre class="wp-block-code"><code>a</code></pre><span class="math inline">x</span><a class="permalink" href="#a">#</a></div>';
@@ -212,8 +234,8 @@ class FrontendAssetsTest extends TestCase
         $this->assertSame([], self::scripts());
         $this->assertSame([], self::styles());
 
-        apply_filters('the_content', $foreign . '<div class="wpcarve"><div class="note"><p>Text</p></div><p>More</p></div>');
-        $this->assertSame([], self::scripts(), 'in front of a Carve part');
+        apply_filters('the_content', $foreign . '<div class="wpcarve"><div class="note"><p>Text</p></div><p>More</p></div>' . $foreign);
+        $this->assertSame([], self::scripts(), 'around a Carve part');
         $this->assertSame(['wpcarve'], self::styles());
 
         $this->setUp();

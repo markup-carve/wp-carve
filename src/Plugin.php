@@ -1193,14 +1193,28 @@ class Plugin
     }
 
     /**
-     * A page part from its first `.wpcarve` element on. Finding where the last one ends is not worth a parser: markup
-     * of others behind it costs at most a script without work.
+     * The `.wpcarve` elements of a page part, without the markup of others around them: Mermaid would draw theirs too.
+     * Goes from tag to tag, as a list of all tags of a long post takes much memory.
      */
     private static function carveMarkup(string $content): string
     {
-        return preg_match('/<div\s(?:[^>]*\s)?class="wpcarve[ "]/', $content, $match, PREG_OFFSET_CAPTURE) === 1
-            ? substr($content, $match[0][1])
-            : '';
+        $markup = '';
+        $offset = 0;
+        while (preg_match('/<div\s(?:[^>]*\s)?class="wpcarve[ "]/i', $content, $match, PREG_OFFSET_CAPTURE, $offset) === 1) {
+            $start = $match[0][1];
+            $offset = $start + 1;
+            $depth = 1;
+            while ($depth > 0 && preg_match('/<!--.*?-->|<(\/?)div\b/is', $content, $match, PREG_OFFSET_CAPTURE, $offset) === 1) {
+                $offset = $match[0][1] + strlen($match[0][0]);
+                $depth += isset($match[1]) ? ($match[1][0] === '' ? 1 : -1) : 0;
+            }
+            if ($depth > 0) {
+                return $markup . substr($content, $start);
+            }
+            $markup .= substr($content, $start, $offset - $start);
+        }
+
+        return $markup;
     }
 
     /**
