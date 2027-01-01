@@ -219,6 +219,13 @@ class FrontendAssetsTest extends TestCase
         $this->assertSame([], self::scripts());
     }
 
+    public function testTextThatOnlyLooksLikeAScriptHidesNothing(): void
+    {
+        $this->plugin->loadAssets('<p title="Use <script> here">Text</p><svg><style/></svg><div class="wpcarve"><pre><code>a</code></pre></div>');
+
+        $this->assertSame(['wpcarve-code'], self::scripts());
+    }
+
     public function testSearchingALongPostTakesLittleMemory(): void
     {
         $post = '<div class="wpcarve"><pre><code>' . str_repeat('<div class="line">a</div>', 50_000) . '</code></pre></div>';

@@ -1202,8 +1202,13 @@ class Plugin
             return '';
         }
         // Text that looks like tags. Nothing in here backtracks, as a script may be long.
-        $text = '/<!--(?:[^-]++|-(?!->))*+-->|<(script|style|textarea)(?=[\s>\/])[^<]*+(?:<(?!\/\1[\s>])[^<]*+)*+/i';
-        $content = preg_replace($text, '', $content) ?? $content;
+        $text = '/<!--(?:[^-]++|-(?!->))*+-->|<(script|style|textarea)(?=[\s>\/])[^<]*+(?:<(?!\/\1[\s>])[^<]*+)*+<\/\1/i';
+        $html = preg_replace($text, '', $content);
+        if ($html === null) {
+            // Too long to search: an idle script is better than a missing one.
+            return $content;
+        }
+        $content = $html;
         $markup = '';
         $offset = 0;
         while (preg_match('/<(?i:div\s(?:[^>]*\s)?class)="wpcarve[\s"]/', $content, $match, PREG_OFFSET_CAPTURE, $offset) === 1) {
