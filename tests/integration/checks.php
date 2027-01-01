@@ -931,6 +931,15 @@ $carve_check('a post with the shortcode loads the diagram scripts', wp_script_is
 $GLOBALS['wp_query'] = $carve_code_query;
 wp_reset_postdata();
 
+// --- Carve outside the post content: widget areas, block templates -------------
+foreach (['wpcarve-slides', 'wpcarve-code'] as $carve_handle) {
+    wp_dequeue_script($carve_handle);
+}
+do_blocks('<!-- wp:carve/slides {"carve":"One"} /-->');
+$carve_check('a deck outside the post loads its script', wp_script_is('wpcarve-slides', 'enqueued'));
+do_shortcode("[carve]```\na\n```[/carve]");
+$carve_check('a shortcode outside the post loads the code script', wp_script_is('wpcarve-code', 'enqueued'));
+
 // --- Migration of a classic post with [carve] shortcodes -----------------------
 $carve_regions = "[carve]\n= Sub\n\nA *b* /c/[^1]\n\n```html\n<em>\"x\"</em> &amp;\n```\n\n[^1]: one\n[/carve]\n\nInline [carve]*x*[/carve] and/ or.\n\n[carve]Second[^1]\n\n[^1]: two\n[/carve]";
 $carve_migrated = wp_insert_post(wp_slash(['post_title' => 'Migrated', 'post_status' => 'publish', 'post_content' => "First <b>one</b>.\n\nSecond.\n\n" . $carve_regions]));

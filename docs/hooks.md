@@ -53,9 +53,10 @@ add_filter('wpcarve_allowed_html', function (array $allowed): array {
 
 Filter whether the front-end stylesheet loads on the current view. It defaults
 to `true` only where Carve is rendered (a Carve post/block, a `[carve]`
-shortcode in the queried content, or an open comment form). Return `true` to
-force it - e.g. when a widget or page builder injects `[carve]` outside the
-queried post content - or `false` to suppress it.
+shortcode in the queried content, or an open comment form). Carve that the page
+shows elsewhere, such as in a widget area or a block template, loads it when it
+is rendered, and the filter then receives `true`. Return `true` to force it on a
+view where the plugin sees no Carve, or `false` to suppress it.
 
 ```php
 add_filter('wpcarve_enqueue_styles', function (bool $enqueue): bool {

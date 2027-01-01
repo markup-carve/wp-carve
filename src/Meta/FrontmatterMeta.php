@@ -76,7 +76,7 @@ class FrontmatterMeta
         }
         Converter::allowLongSource($content);
         // Frontmatter is a core node in 0.2: the first child of the document.
-        $first = Carve::parse($content)->children[0] ?? null;
+        $first = Carve::parse(self::leadingBlock($content))->children[0] ?? null;
         if (!$first instanceof Frontmatter) {
             return [];
         }
@@ -92,6 +92,17 @@ class FrontmatterMeta
 
         // yaml / yml / toml (and unknown): flat `key: value` / `key = value`.
         return $this->parseFlat($raw);
+    }
+
+    /**
+     * The closed front matter block that starts on line 1 (C2-B-161, C2-B-162), since no later line can change it.
+     * Any other content comes back whole, so the parser still decides.
+     */
+    private static function leadingBlock(string $content): string
+    {
+        $block = '/\A---(?: ?[A-Za-z0-9]+)?[ \t]*\r?\n.*?^---[ \t]*\r?(?:\n|\z)/ms';
+
+        return preg_match($block, $content, $m) === 1 ? $m[0] : $content;
     }
 
     /**
