@@ -681,6 +681,24 @@ if (!function_exists('wp_enqueue_script')) {
     }
 }
 
+if (!function_exists('wp_scripts')) {
+    function wp_scripts(): object
+    {
+        return new class {
+            public function query(string $handle): object|false
+            {
+                if (!isset($GLOBALS['wpcarve_test_enqueued']['scripts'][$handle])) {
+                    return false;
+                }
+                $script = (object)['deps' => []];
+                $script->deps = &$GLOBALS['wpcarve_test_enqueued']['scripts'][$handle]['deps'];
+
+                return $script;
+            }
+        };
+    }
+}
+
 if (!function_exists('wp_add_inline_script')) {
     function wp_add_inline_script(string $handle, string $data, string $position = 'after'): bool
     {
