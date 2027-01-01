@@ -68,6 +68,8 @@ class LiteralTextTest extends TestCase
             '<p>"a" - <span class="math inline" role="math">\(a &#45; f&#39;(3&#120;3)\)</span> - <span class="mathematics">b - c</span></p>',
             LiteralText::protect('<p>"a" - <span class="math inline" role="math">\(a - f\'(3x3)\)</span> - <span class="mathematics">b - c</span></p>'),
         );
+        $styled = '<p><span class="math">3x3 <strong>grid</strong> 4x4</span></p>';
+        $this->assertSame($styled, LiteralText::protect($styled), 'a span that an author gave the class');
         $this->assertStringContainsString('<span class="math inline" role="math">\(a &#45; b\)</span> - c', (new CarveBlock(new Converter(Settings::all())))->render(['carve' => '$`a - b` - c']));
     }
 

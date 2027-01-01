@@ -36,7 +36,7 @@ final class LiteralText
      *
      * @var string
      */
-    private const MATH = '#(<span(?=[^>]*\sclass="(?:[^"]*\s)?math[\s"])[^>]*>)([^<]+)#';
+    private const MATH = '#(<span(?=[^>]*\sclass="(?:[^"]*\s)?math[\s"])[^>]*>)(\\\\[(\[][^<]*)#';
 
     public static function protect(string $html): string
     {
