@@ -62,6 +62,8 @@ class Plugin
      */
     private array $loadedDiagrams = [];
 
+    private bool $mathLoaded = false;
+
     public function boot(): void
     {
         // Translations are loaded automatically: WordPress.org serves them for
@@ -93,8 +95,7 @@ class Plugin
         add_filter('content_pagination', [Pagination::class, 'splitPages'], 10, 2);
         add_filter('pre_handle_404', [$this, 'allowCarvePageBreakPage'], 10, 2);
         add_filter('the_content', [$this, 'maybeRenderPost'], 9);
-        add_filter('the_content', [self::class, 'keepOnlyTablesOfCharts'], 99);
-        add_filter('the_content', [$this, 'loadDiagramScripts'], 100);
+        $this->registerAssets();
         add_filter('render_block_core/post-content', [$this, 'maybeAddPostContentPageLinks'], 10, 3);
         (new PartIds())->register();
         (new SourceFooter())->register();
@@ -136,7 +137,6 @@ class Plugin
         }
         add_action('enqueue_block_editor_assets', [$this, 'enqueueEditorAssets']);
         add_action('enqueue_block_assets', [$this, 'enqueueEditorCanvasStyles']);
-        add_action('wp_enqueue_scripts', [$this, 'enqueueFrontendAssets']);
         add_filter('script_loader_tag', [$this, 'deferFrontendScripts'], 10, 2);
         add_action('wp_head', [$this, 'autoOgImage'], 5);
         add_filter('wpcarve_rendered_html', [$this, 'oembedBridge'], 10, 3);
@@ -148,6 +148,17 @@ class Plugin
             WP_CLI::add_command('carve detach', new DetachCommand());
             WP_CLI::add_command('carve source', new SourceCommand());
             WP_CLI::add_command('carve upgrade', new UpgradeCommand());
+        }
+    }
+
+    public function registerAssets(): void
+    {
+        add_action('wp_enqueue_scripts', [$this, 'enqueueFrontendAssets']);
+        add_filter('the_content', [self::class, 'keepOnlyTablesOfCharts'], 99);
+        add_filter('the_content', [$this, 'loadAssets'], 100);
+        // Widget areas, block templates and comments show Carve that never passes the_content.
+        foreach (['do_shortcode_tag', 'comment_text', ...array_map(static fn (string $name): string => 'render_block_' . $name, self::CARVE_BLOCKS)] as $hook) {
+            add_filter($hook, [$this, 'loadPartAssets'], 100);
         }
     }
 
@@ -1111,21 +1122,6 @@ class Plugin
         }
         $content = (string)$post->post_content;
 
-        // Code-block enhancements (copy button, optional line numbers) - only
-        // when the content actually has a fenced block.
-        if (str_contains($content, '```') || str_contains($content, '~~~')) {
-            wp_enqueue_script('wpcarve-code', WPCARVE_URL . 'assets/js/code-blocks.js', [], $this->assetVersion('assets/js/code-blocks.js'), true);
-        }
-
-        // Heading permalink click-to-copy.
-        if (Settings::get('permalinks_enabled')) {
-            wp_enqueue_script('wpcarve-permalink', WPCARVE_URL . 'assets/js/permalink.js', [], $this->assetVersion('assets/js/permalink.js'), true);
-        }
-
-        if (has_block('carve/slides', $post)) {
-            wp_enqueue_script('wpcarve-slides', WPCARVE_URL . 'assets/js/slides.js', [], $this->assetVersion('assets/js/slides.js'), true);
-        }
-
         // Diagram renderers (Mermaid, Chart.js, Vega-Lite, ...). Each type's
         // library loads only when the type is enabled AND the page uses it; the
         // shared diagrams.js initializes whichever libraries are present. Local
@@ -1147,44 +1143,104 @@ class Plugin
             }
         }
         $this->enqueueDiagrams($shown);
-
-        // KaTeX for math. carve-php emits \(…\)/\[…\] delimiters; KaTeX
-        // auto-render handles them. Vendored locally (css + js + fonts) so the
-        // font requests the stylesheet triggers stay on this host.
-        if (str_contains($content, '$`')) {
-            $base = rtrim((string)apply_filters('wpcarve_katex_base', WPCARVE_URL . 'assets/js/vendor/katex'), '/');
-            wp_enqueue_style('wpcarve-katex', esc_url_raw($base . '/katex.min.css'), [], WPCARVE_VERSION);
-            wp_enqueue_script('wpcarve-katex', esc_url_raw($base . '/katex.min.js'), [], WPCARVE_VERSION, true);
-            wp_enqueue_script('wpcarve-katex-auto', esc_url_raw($base . '/contrib/auto-render.min.js'), ['wpcarve-katex'], WPCARVE_VERSION, true);
-            wp_add_inline_script(
-                'wpcarve-katex-auto',
-                'document.addEventListener("DOMContentLoaded",function(){if(window.renderMathInElement){document.querySelectorAll(".wpcarve").forEach(function(e){renderMathInElement(e,{throwOnError:false});});}});',
-            );
-        }
     }
 
     /**
-     * Loads the scripts of the diagrams in rendered content. The post source does not show what an included file
-     * holds, nor whether an archive shows a post in full.
+     * Loads the scripts and styles of the Carve markup in rendered content. The post source does not show what an
+     * included file holds, nor whether an archive shows a post in full.
      */
-    public function loadDiagramScripts(string $content): string
+    public function loadAssets(string $content): string
     {
         // WordPress may run this filter to make an excerpt, which keeps the text only.
-        $start = is_admin() || is_feed() || doing_filter('get_the_excerpt') ? false : strpos($content, 'class="wpcarve');
-        if ($start === false) {
+        $html = is_admin() || is_feed() || doing_filter('get_the_excerpt') ? '' : self::carveMarkup($content);
+        if ($html === '') {
             return $content;
+        }
+        if (apply_filters('wpcarve_enqueue_styles', true)) {
+            wp_enqueue_style('wpcarve', WPCARVE_URL . 'assets/css/carve.css', [], $this->assetVersion('assets/css/carve.css'));
+        }
+        // wp_kses() sorts the attributes, so others may stand in front of the class.
+        if (preg_match('/<pre\b[^>]*>\s*<code\b/', $html) === 1) {
+            wp_enqueue_script('wpcarve-code', WPCARVE_URL . 'assets/js/code-blocks.js', [], $this->assetVersion('assets/js/code-blocks.js'), true);
+        }
+        if (Settings::get('permalinks_enabled') && preg_match('/<a\s(?:[^>]*\s)?class="permalink"/', $html) === 1) {
+            wp_enqueue_script('wpcarve-permalink', WPCARVE_URL . 'assets/js/permalink.js', [], $this->assetVersion('assets/js/permalink.js'), true);
+        }
+        if (preg_match('/<div\s(?:[^>]*\s)?class="wpcarve wpcarve-slides[ "]/', $html) === 1) {
+            wp_enqueue_script('wpcarve-slides', WPCARVE_URL . 'assets/js/slides.js', [], $this->assetVersion('assets/js/slides.js'), true);
+        }
+        if (preg_match('/<span\s(?:[^>]*\s)?class="math (?:inline|display)[ "]/', $html) === 1) {
+            $this->enqueueMath();
         }
         $shown = [];
         foreach (Diagrams::all() as $name => $diagram) {
             $class = htmlspecialchars((string)($diagram['class'] ?? $name), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-            // wp_kses() sorts the attributes, so others may stand in front of the class.
-            if (preg_match('/<(?:pre|div)\s(?:[^>]*\s)?class="' . preg_quote($class, '/') . '"/', $content, offset: $start) === 1) {
+            if (preg_match('/<(?:pre|div)\s(?:[^>]*\s)?class="' . preg_quote($class, '/') . '"/', $html) === 1) {
                 $shown[$name] = $diagram;
             }
         }
         $this->enqueueDiagrams($shown);
 
         return $content;
+    }
+
+    /**
+     * loadAssets() for one part. Inside the_content the finished content decides, which may have lost a chart.
+     */
+    public function loadPartAssets(string $html): string
+    {
+        return doing_filter('the_content') ? $html : $this->loadAssets($html);
+    }
+
+    /**
+     * The `.wpcarve` elements of a page part, without the markup of others around them.
+     */
+    private static function carveMarkup(string $content): string
+    {
+        if (!str_contains($content, 'class="wpcarve')) {
+            return '';
+        }
+        $markup = '';
+        $start = null;
+        $depth = 0;
+        preg_match_all('/<(\/?)div\b[^>]*>/i', $content, $tags, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        foreach ($tags as [[$tag, $offset], [$slash]]) {
+            if ($start === null) {
+                if (preg_match('/\sclass="wpcarve[ "]/', $tag) === 1) {
+                    $start = $offset;
+                    $depth = 1;
+                }
+
+                continue;
+            }
+            $depth += $slash === '' ? 1 : -1;
+            if ($depth === 0) {
+                $markup .= substr($content, $start, $offset - $start);
+                $start = null;
+            }
+        }
+
+        return $start === null ? $markup : $markup . substr($content, $start);
+    }
+
+    /**
+     * KaTeX auto-render handles the \(…\) and \[…\] of carve-php. Vendored locally (css + js + fonts) so the font
+     * requests the stylesheet triggers stay on this host.
+     */
+    private function enqueueMath(): void
+    {
+        if ($this->mathLoaded) {
+            return;
+        }
+        $this->mathLoaded = true;
+        $base = rtrim((string)apply_filters('wpcarve_katex_base', WPCARVE_URL . 'assets/js/vendor/katex'), '/');
+        wp_enqueue_style('wpcarve-katex', esc_url_raw($base . '/katex.min.css'), [], WPCARVE_VERSION);
+        wp_enqueue_script('wpcarve-katex', esc_url_raw($base . '/katex.min.js'), [], WPCARVE_VERSION, true);
+        wp_enqueue_script('wpcarve-katex-auto', esc_url_raw($base . '/contrib/auto-render.min.js'), ['wpcarve-katex'], WPCARVE_VERSION, true);
+        wp_add_inline_script(
+            'wpcarve-katex-auto',
+            'document.addEventListener("DOMContentLoaded",function(){if(window.renderMathInElement){document.querySelectorAll(".wpcarve").forEach(function(e){renderMathInElement(e,{throwOnError:false});});}});',
+        );
     }
 
     /**
