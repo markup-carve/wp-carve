@@ -810,20 +810,29 @@ class Plugin
         if (!$post instanceof WP_Post) {
             return [];
         }
-        $sources = [];
-        $collect = static function (array $blocks) use (&$collect, &$sources): void {
-            foreach ($blocks as $block) {
-                if (self::isCarveBlockName((string)($block['blockName'] ?? ''))) {
-                    $sources[] = (string)($block['attrs']['carve'] ?? '');
-                }
-                if (!empty($block['innerBlocks']) && is_array($block['innerBlocks'])) {
-                    $collect($block['innerBlocks']);
-                }
-            }
-        };
-        $collect(parse_blocks((string)$post->post_content));
 
-        return $sources;
+        return array_column(self::carveBlocks(parse_blocks((string)$post->post_content)), 1);
+    }
+
+    /**
+     * @param array<mixed> $blocks
+     *
+     * @return list<array{string, string}> The name and the source of each Carve block, nested ones included.
+     */
+    private static function carveBlocks(array $blocks): array
+    {
+        $found = [];
+        foreach ($blocks as $block) {
+            $name = (string)($block['blockName'] ?? '');
+            if (self::isCarveBlockName($name)) {
+                $found[] = [$name, (string)($block['attrs']['carve'] ?? '')];
+            }
+            if (!empty($block['innerBlocks']) && is_array($block['innerBlocks'])) {
+                array_push($found, ...self::carveBlocks($block['innerBlocks']));
+            }
+        }
+
+        return $found;
     }
 
     /**
@@ -1013,10 +1022,30 @@ class Plugin
      * The attribute name of a chart table may be written in any case, and an
      * included file, which the post source does not show, may hold one.
      */
-    private static function mayHoldChartTable(WP_Post $post, string $content): bool
+    private function mayHoldChartTable(WP_Post $post, string $content): bool
     {
         return preg_match('/\bchart\s*=/i', $content) === 1
-            || (str_contains($content, '{{') && IncludePolicy::reportForPost($post) !== null);
+            || ($this->mayExpandInclude($post, $content) && IncludePolicy::reportForPost($post) !== null);
+    }
+
+    /**
+     * A slides block and the shortcode leave include directives as text.
+     */
+    private function mayExpandInclude(WP_Post $post, string $content): bool
+    {
+        if (!str_contains($content, '{{')) {
+            return false;
+        }
+        if (get_post_meta($post->ID, '_wpcarve_enabled', true) && $this->typeEnabled($post)) {
+            return true;
+        }
+        foreach (self::carveBlocks(parse_blocks($content)) as [$name, $source]) {
+            if ($name !== 'carve/slides' && str_contains($source, '{{')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -1106,7 +1135,7 @@ class Plugin
             // check the class plus any registered aliases.
             $class = (string)($diagram['class'] ?? $name);
             $tokens = array_merge([$class], (array)($diagram['aliases'] ?? []));
-            $matched = $name === 'chart' && self::mayHoldChartTable($post, $content);
+            $matched = $name === 'chart' && $this->mayHoldChartTable($post, $content);
             foreach ($tokens as $token) {
                 if ((string)$token !== '' && str_contains($content, (string)$token)) {
                     $matched = true;
