@@ -193,12 +193,12 @@ class PluginTest extends TestCase
             $plugin->enqueueFrontendAssets();
             $this->assertSame([], self::diagramScripts());
 
-            $this->assertSame($html, $plugin->loadDiagramScripts($html));
+            $this->assertSame($html, $plugin->loadAssets($html));
             $this->assertSame(['wpcarve-diagram-chart-0', 'wpcarve-diagrams'], array_keys(self::diagramScripts()));
             $this->assertSame(['wpcarve-diagram-chart-0'], self::diagramScripts()['wpcarve-diagrams']['deps']);
 
             // A library found later still has to run before the shared script.
-            $plugin->loadDiagramScripts($diagram);
+            $plugin->loadAssets($diagram);
             $this->assertSame(['wpcarve-diagram-chart-0', 'wpcarve-diagram-mermaid-0'], self::diagramScripts()['wpcarve-diagrams']['deps']);
         } finally {
             unset($GLOBALS['_wpcarve_test_is_archive']);
@@ -210,7 +210,7 @@ class PluginTest extends TestCase
         $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['chart_enabled' => true, 'mermaid_enabled' => true, 'enable_comments' => false] + Settings::defaults();
         wpcarve_test_reset_enqueued(false);
 
-        (new Plugin())->loadDiagramScripts('<div class="wpcarve"><div aria-label="chart" class="chart" data-carve-json="{}" role="img"></div></div>');
+        (new Plugin())->loadAssets('<div class="wpcarve"><div aria-label="chart" class="chart" data-carve-json="{}" role="img"></div></div>');
         $this->assertSame(['wpcarve-diagram-chart-0', 'wpcarve-diagrams'], array_keys(self::diagramScripts()));
     }
 
@@ -222,25 +222,25 @@ class PluginTest extends TestCase
         $table = '<div class="wpcarve">' . (new Converter($settings))->toHtml("{chart=bar header-rows=1}\n| a | b |\n| c | 1 |\n") . '</div>';
         wpcarve_test_reset_enqueued(false);
 
-        (new Plugin())->loadDiagramScripts('<div class="wpcarve"><p>A chart.</p></div>');
+        (new Plugin())->loadAssets('<div class="wpcarve"><p>A chart.</p></div>');
         $this->assertSame([], self::diagramScripts(), 'prose');
-        (new Plugin())->loadDiagramScripts('<div class="chart"></div>');
+        (new Plugin())->loadAssets('<div class="chart"></div>');
         $this->assertSame([], self::diagramScripts(), 'markup of someone else');
-        (new Plugin())->loadDiagramScripts('<div class="chart"></div><div class="wpcarve"><p>A chart.</p></div>');
+        (new Plugin())->loadAssets('<div class="chart"></div><div class="wpcarve"><p>A chart.</p></div>');
         $this->assertSame([], self::diagramScripts(), 'markup of someone else in front');
 
         try {
             $GLOBALS['wpcarve_test_doing_filter'] = 'get_the_excerpt';
-            (new Plugin())->loadDiagramScripts($html);
+            (new Plugin())->loadAssets($html);
             $this->assertSame([], self::diagramScripts(), 'excerpt');
             unset($GLOBALS['wpcarve_test_doing_filter']);
 
             $GLOBALS['_wpcarve_test_is_archive'] = true;
-            (new Plugin())->loadDiagramScripts(Plugin::keepOnlyTablesOfCharts($table));
+            (new Plugin())->loadAssets(Plugin::keepOnlyTablesOfCharts($table));
             $this->assertSame([], self::diagramScripts(), 'a chart table on an archive');
 
             $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['chart_enabled' => false] + $settings;
-            (new Plugin())->loadDiagramScripts($html);
+            (new Plugin())->loadAssets($html);
             $this->assertSame([], self::diagramScripts(), 'type off');
         } finally {
             unset($GLOBALS['wpcarve_test_doing_filter'], $GLOBALS['_wpcarve_test_is_archive']);
@@ -259,7 +259,7 @@ class PluginTest extends TestCase
         wpcarve_test_reset_enqueued(false);
 
         $plugin->enqueueFrontendAssets();
-        $plugin->loadDiagramScripts($plugin->maybeRenderPost("{{ flow.crv }}\n"));
+        $plugin->loadAssets($plugin->maybeRenderPost("{{ flow.crv }}\n"));
 
         $this->assertSame(['wpcarve-diagram-mermaid-0', 'wpcarve-diagrams'], array_keys(self::diagramScripts()));
     }
