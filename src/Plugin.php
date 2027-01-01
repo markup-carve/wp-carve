@@ -1170,13 +1170,15 @@ class Plugin
     public function loadDiagramScripts(string $content): string
     {
         // WordPress may run this filter to make an excerpt, which keeps the text only.
-        if (is_admin() || is_feed() || doing_filter('get_the_excerpt') || !str_contains($content, 'class="wpcarve')) {
+        $start = is_admin() || is_feed() || doing_filter('get_the_excerpt') ? false : strpos($content, 'class="wpcarve');
+        if ($start === false) {
             return $content;
         }
         $shown = [];
         foreach (Diagrams::all() as $name => $diagram) {
             $class = htmlspecialchars((string)($diagram['class'] ?? $name), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-            if (str_contains($content, '<pre class="' . $class . '"') || str_contains($content, '<div class="' . $class . '"')) {
+            // wp_kses() sorts the attributes, so others may stand in front of the class.
+            if (preg_match('/<(?:pre|div)\s(?:[^>]*\s)?class="' . preg_quote($class, '/') . '"/', $content, offset: $start) === 1) {
                 $shown[$name] = $diagram;
             }
         }

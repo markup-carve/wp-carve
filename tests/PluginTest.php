@@ -205,6 +205,15 @@ class PluginTest extends TestCase
         }
     }
 
+    public function testAChartWhoseAttributesWordPressSortedLoadsItsScript(): void
+    {
+        $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['chart_enabled' => true, 'mermaid_enabled' => true, 'enable_comments' => false] + Settings::defaults();
+        wpcarve_test_reset_enqueued(false);
+
+        (new Plugin())->loadDiagramScripts('<div class="wpcarve"><div aria-label="chart" class="chart" data-carve-json="{}" role="img"></div></div>');
+        $this->assertSame(['wpcarve-diagram-chart-0', 'wpcarve-diagrams'], array_keys(self::diagramScripts()));
+    }
+
     public function testNoDiagramScriptLoadsWhereNoDiagramIsShown(): void
     {
         $settings = ['chart_enabled' => true, 'enable_comments' => false] + Settings::defaults();
@@ -217,6 +226,8 @@ class PluginTest extends TestCase
         $this->assertSame([], self::diagramScripts(), 'prose');
         (new Plugin())->loadDiagramScripts('<div class="chart"></div>');
         $this->assertSame([], self::diagramScripts(), 'markup of someone else');
+        (new Plugin())->loadDiagramScripts('<div class="chart"></div><div class="wpcarve"><p>A chart.</p></div>');
+        $this->assertSame([], self::diagramScripts(), 'markup of someone else in front');
 
         try {
             $GLOBALS['wpcarve_test_doing_filter'] = 'get_the_excerpt';
