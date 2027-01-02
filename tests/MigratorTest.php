@@ -7,12 +7,7 @@ namespace WpCarve\Test;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
-use ReflectionProperty;
-use WpCarve\Converter;
-use WpCarve\Meta\RenderCache;
 use WpCarve\Migration\Migrator;
-use WpCarve\Plugin;
-use WpCarve\Settings;
 
 #[UsesClass(Migrator::class)]
 class MigratorTest extends TestCase
@@ -331,42 +326,5 @@ class MigratorTest extends TestCase
         (new Migrator())->migrate(37);
 
         $this->assertSame('[carve]' . $source . "[/carve] Bye!\n", get_post(37)->post_content);
-    }
-
-    public function testAMigratedShortcodeStillReadsTheEntitiesOfTheVisualEditor(): void
-    {
-        wpcarve_test_reset_hooks();
-        $settings = Settings::defaults();
-        wpcarve_test_set_post(39, ['post_content' => '<p>A <b>x</b> [carve]`Q &amp; A`[/carve]</p>']);
-        (new Migrator())->migrate(39);
-        $post = get_post(39);
-        $converter = new Converter($settings);
-        (new RenderCache($converter))->onSave(39, $post);
-
-        $expected = '<p>A <strong>x</strong> [carve]`Q &amp; A`[/carve]</p>';
-        $this->assertSame($expected, trim((string)get_post_meta(39, '_wpcarve_html', true)));
-        $plugin = new Plugin();
-        (new ReflectionProperty($plugin, 'converter'))->setValue($plugin, $converter);
-        delete_post_meta(39, '_wpcarve_html');
-        $this->assertStringContainsString($expected, $plugin->maybeRenderPost($post->post_content));
-    }
-
-    public function testTheReportIsStoredBeforeTheSaveHooksRun(): void
-    {
-        wpcarve_test_set_post(40, ['post_content' => '<p>A <b>x</b></p>']);
-        $stored = null;
-        add_filter('update_post_metadata', static function (mixed $check, int $id, string $key) use (&$stored): mixed {
-            // The second write of the flag follows the save.
-            $stored = $key === '_wpcarve_enabled' ? get_post_meta($id, '_wpcarve_import_report', true) : $stored;
-
-            return $check;
-        }, 10, 3);
-        try {
-            (new Migrator())->migrate(40);
-        } finally {
-            wpcarve_test_reset_hooks();
-        }
-
-        $this->assertIsArray(json_decode((string)$stored, true));
     }
 }

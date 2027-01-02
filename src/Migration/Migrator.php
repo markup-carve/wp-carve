@@ -130,6 +130,22 @@ class Migrator
             return null;
         }
         $carve = $result['value'];
+
+        // wp_update_post unslashes its input; slash so Carve backslash escapes
+        // (e.g. \* or math \(...\)) survive instead of being stripped.
+        // The flag goes in with the save, so the save hooks already see a Carve Document.
+        $saved = wp_update_post([
+            'ID' => $postId,
+            'post_content' => wp_slash($carve),
+            'meta_input' => ['_wpcarve_enabled' => 1],
+        ]);
+        if (!$saved) {
+            $this->forgetAnalysis($postId);
+
+            return null;
+        }
+        // Again, in case a save hook removed it.
+        update_post_meta($postId, '_wpcarve_enabled', 1);
         $report = $result['report'];
         if (in_array($analysis['source'], ['blocks', 'shortcodes'], true)) {
             $report['diagnostics'][] = [
@@ -140,22 +156,7 @@ class Migrator
                 'confidence' => 'fallback',
             ];
         }
-
-        // wp_update_post unslashes its input; slash so Carve backslash escapes
-        // (e.g. \* or math \(...\)) survive instead of being stripped.
-        // The meta goes in with the save, so the save hooks already see a migrated Carve Document.
-        $saved = wp_update_post([
-            'ID' => $postId,
-            'post_content' => wp_slash($carve),
-            'meta_input' => ['_wpcarve_enabled' => 1, '_wpcarve_import_report' => wp_slash(wp_json_encode($report))],
-        ]);
-        if (!$saved) {
-            $this->forgetAnalysis($postId);
-
-            return null;
-        }
-        // Again, in case a save hook removed it.
-        update_post_meta($postId, '_wpcarve_enabled', 1);
+        update_post_meta($postId, '_wpcarve_import_report', wp_slash(wp_json_encode($report)));
         $this->forgetAnalysis($postId);
 
         return strlen($carve);

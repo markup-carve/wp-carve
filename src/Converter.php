@@ -270,7 +270,6 @@ class Converter
      * @param string $citationMode
      * @param \WpCarve\Includes\IncludeReport|null $includes
      * @param string $idPrefix
-     * @param bool $shortcodeEntities See ShortcodeRegions::mayHoldEntities().
      */
     public function toStoredHtml(
         string $carve,
@@ -281,11 +280,10 @@ class Converter
         string $citationMode = 'numbered',
         ?IncludeReport $includes = null,
         string $idPrefix = '',
-        bool $shortcodeEntities = false,
     ): string {
         $regions = ShortcodeRegions::inDocument($carve);
 
-        return $regions->restoreInHtml($this->toHtml($regions->masked, $context, $profileOverride, $safe, $bibliography, $citationMode, $includes, null, self::$lengthFallback, $idPrefix), $shortcodeEntities);
+        return $regions->restoreInHtml($this->toHtml($regions->masked, $context, $profileOverride, $safe, $bibliography, $citationMode, $includes, null, self::$lengthFallback, $idPrefix));
     }
 
     /**

@@ -84,6 +84,7 @@ class LiteralTextTest extends TestCase
                 LiteralText::protect($html),
             );
         }
+        $this->assertSame('<code>&#x5B;a]</CODE> [b] <PRE>&#x5B;a]</PRE>', LiteralText::protect('<code>[a]</CODE> [b] <PRE>[a]</PRE>'));
         $long = '<pre><code>' . str_repeat('[x] &lt; <i>y</i> ', 200000) . '</code></pre>[carve]';
         $this->assertSame(1, substr_count(LiteralText::protect($long), '['));
     }

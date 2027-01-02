@@ -88,23 +88,10 @@ final class ShortcodeRegions
     }
 
     /**
-     * Whether the sources in the shortcodes of a post may hold entities for the
-     * characters they show: the migration takes them over from a classic post,
-     * where the visual editor writes `&` as `&amp;`.
-     */
-    public static function mayHoldEntities(int $postId): bool
-    {
-        return metadata_exists('post', $postId, '_wpcarve_import_report');
-    }
-
-    /**
      * Put the regions back into rendered HTML for WordPress to run. The source
      * may stand in an attribute there; restoreShortcodeSource() decodes it.
-     *
-     * @param string $html
-     * @param bool $entities Whether entities in the source stand for their characters.
      */
-    public function restoreInHtml(string $html, bool $entities = false): string
+    public function restoreInHtml(string $html): string
     {
         // A heading id is made from the text, tags included.
         $html = $this->regions === [] ? $html : (string)preg_replace_callback(
@@ -117,8 +104,8 @@ final class ShortcodeRegions
         );
 
         return $this->replace($html, static fn (string $tag, string $source): string => str_replace(
-            ['&', '<', '>', '"', "'"],
-            [$entities ? '&' : '&amp;', '&lt;', '&gt;', '&quot;', '&#039;'],
+            ['<', '>', '"', "'"],
+            ['&lt;', '&gt;', '&quot;', '&#039;'],
             '[carve]' . $source . '[/carve]',
         ));
     }

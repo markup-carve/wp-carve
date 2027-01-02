@@ -544,7 +544,6 @@ class Plugin
 
         $safe = self::safeForAuthor((int)$post->post_author);
         $includes = IncludePolicy::reportForPost($post);
-        $entities = ShortcodeRegions::mayHoldEntities($post->ID);
         $postSource = (string)$post->post_content;
         $splitBreaks = Settings::get('split_page_breaks');
         $pageSource = Pagination::currentPageSource($post);
@@ -562,7 +561,7 @@ class Plugin
         if (function_exists('is_feed') && is_feed()) {
             // A feed item carries the whole post; it has no page links.
             $source = Pagination::withoutMarkers($postSource);
-            $rendered = $this->converter->toStoredHtml($source, 'feed', null, $safe, [], includes: $includes, idPrefix: PartIds::forPost($post->ID, $source), shortcodeEntities: $entities);
+            $rendered = $this->converter->toStoredHtml($source, 'feed', null, $safe, [], includes: $includes, idPrefix: PartIds::forPost($post->ID, $source));
         } elseif (str_contains($postSource, Pagination::MARKER) || ($splitBreaks && str_contains($postSource, 'page-break'))) {
             // The cache holds the raw whole post. A lone leading marker leaves
             // WordPress with one page, so no page source, but still a marker.
@@ -573,11 +572,11 @@ class Plugin
                     $source = $parts[0];
                 }
             }
-            $rendered = $this->converter->toStoredHtml($source, 'post', null, $safe, [], includes: $includes, idPrefix: PartIds::forPost($post->ID, $source), shortcodeEntities: $entities);
+            $rendered = $this->converter->toStoredHtml($source, 'post', null, $safe, [], includes: $includes, idPrefix: PartIds::forPost($post->ID, $source));
             $pageLinks = $pageSource !== null ? Pagination::pageLinksIn($content) : '';
         } else {
             $cached = RenderCache::read($post->ID, $safe);
-            $rendered = $cached ?? $this->converter->toStoredHtml($postSource, 'post', null, $safe, [], includes: $includes, idPrefix: PartIds::forPost($post->ID, $postSource), shortcodeEntities: $entities);
+            $rendered = $cached ?? $this->converter->toStoredHtml($postSource, 'post', null, $safe, [], includes: $includes, idPrefix: PartIds::forPost($post->ID, $postSource));
         }
 
         // Carve already produced block HTML; keep wpautop away from it, and put it

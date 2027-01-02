@@ -567,17 +567,8 @@ class PluginTest extends TestCase
         yield 'a tag named in code' => ["`[carve]` *a*\n\n%% secret\n\n[carve]*x*[/carve]\n", "<p><code>[carve]</code> <strong>a</strong></p>\n<p>[carve]*x*[/carve]</p>"];
         yield 'a shortcode in a code block' => ["```\n[carve]*x*[/carve]\n```\n\n[carve]*y*[/carve]\n", "<pre><code>[carve]*x*[/carve]\n</code></pre>\n<p>[carve]*y*[/carve]</p>"];
         yield 'a shortcode in a code span' => ["`[carve]*x*[/carve]` [carve]*y*[/carve]\n", '<p><code>[carve]*x*[/carve]</code> [carve]*y*[/carve]</p>'];
-        yield 'entities in the source' => ["[carve]`&lt; &#10;` & b[/carve]\n", '<p>[carve]`&amp;lt; &amp;#10;` &amp; b[/carve]</p>'];
         yield 'a heading' => ["= P [carve]*5*[/carve]\n", '<h1 id="P-carve-5-carve">P [carve]*5*[/carve]</h1>'];
         yield 'an unpaired tag' => ["[carve] *x*\n", '<p>[carve] <strong>x</strong></p>'];
-    }
-
-    public function testTheShortcodeOfACarveDocumentGetsItsSourceAsWritten(): void
-    {
-        $source = "```\n&lt;em&gt; &#10; &amp; <b>\n```";
-        $html = (new Converter(Settings::defaults()))->toStoredHtml("[carve]\n{$source}\n[/carve]");
-
-        $this->assertSame($source, Plugin::restoreShortcodeSource(substr($html, strlen('<p>[carve]'), -strlen('[/carve]</p>'))));
     }
 
     public function testTheExcerptOfACarveDocumentHasNoShortcodeTags(): void

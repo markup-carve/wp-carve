@@ -44,7 +44,7 @@ final class LiteralText
      *
      * @var string
      */
-    private const CODE = '#<(pre|code)(?=[\s>])[^<]*+(?:<(?!/\1>)[^<]*+)*+#';
+    private const CODE = '#<(pre|code)(?=[\s>])[^<]*+(?:<(?!/\1>)[^<]*+)*+#i';
 
     public static function protect(string $html): string
     {
