@@ -200,6 +200,38 @@ class FrontmatterMetaTest extends TestCase
         $this->assertFalse(metadata_exists('post', 11, '_wpcarve_yoast_description'));
     }
 
+    public function testAnEditedCopyIsNoLongerRecordedWhileItsSeoPluginIsOff(): void
+    {
+        update_post_meta(12, '_wpcarve_enabled', '1');
+        update_post_meta(12, '_yoast_wpseo_metadesc', 'Edited');
+        update_post_meta(12, '_wpcarve_yoast_description', 'First');
+        (new FrontmatterMeta())->onSave(12, $this->post(12, "---\ndescription: First\n---\n\nFirst\n"));
+        update_post_meta(12, '_yoast_wpseo_metadesc', 'First');
+        (new FrontmatterMeta())->onSave(12, $this->post(12, "Second\n"));
+
+        $this->assertSame('First', get_post_meta(12, '_yoast_wpseo_metadesc', true));
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testATextStoredByAFilterInsteadIsNotRecorded(): void
+    {
+        define('WPSEO_VERSION', '1');
+        add_filter('update_post_metadata', static function (mixed $check, int $id, string $key): mixed {
+            if ($key !== '_yoast_wpseo_metadesc') {
+                return $check;
+            }
+            $GLOBALS['_wpcarve_test_meta'][$id][$key] = 'From the filter';
+
+            return false;
+        }, 10, 3);
+        update_post_meta(13, '_wpcarve_enabled', '1');
+        (new FrontmatterMeta())->onSave(13, $this->post(13, "---\ndescription: First\n---\n\nFirst\n"));
+        (new FrontmatterMeta())->onSave(13, $this->post(13, "Second\n"));
+
+        $this->assertSame('From the filter', get_post_meta(13, '_yoast_wpseo_metadesc', true));
+    }
+
     public function testDerivedFieldsKeepTheirBackslashes(): void
     {
         update_post_meta(9, '_wpcarve_enabled', '1');

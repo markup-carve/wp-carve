@@ -146,25 +146,20 @@ class FrontmatterMeta
     private function copyDescription(int $postId, string $field, string $record, bool $active, string $description): void
     {
         $before = (string)get_post_meta($postId, $field, true);
-        $written = (string)get_post_meta($postId, $record, true);
-        if ($description === '') {
-            if ($written !== '' && $before === $written) {
-                delete_post_meta($postId, $field);
-            }
+        $ours = $before !== '' && $before === (string)get_post_meta($postId, $record, true);
+        if ($description === '' && $ours) {
+            delete_post_meta($postId, $field);
+        }
+        if ($description === '' || !$ours) {
             delete_post_meta($postId, $record);
-
+        }
+        if ($description === '' || !$active || !update_post_meta($postId, $field, wp_slash($description))) {
             return;
         }
-        if (!$active) {
-            return;
-        }
-        update_post_meta($postId, $field, wp_slash($description));
         // Read back, as the SEO plugin may change the text it stores.
         $after = (string)get_post_meta($postId, $field, true);
         if ($after !== $before) {
             update_post_meta($postId, $record, wp_slash($after));
-        } elseif ($written !== $before) {
-            delete_post_meta($postId, $record);
         }
     }
 }
