@@ -92,7 +92,7 @@ class RenderCache
 
             return;
         }
-        $html = $regions->restoreInHtml($html);
+        $html = $regions->restoreInHtml($html, ShortcodeRegions::mayHoldEntities($postId));
         // update_post_meta() expects slashed input and unslashes once when
         // storing; without wp_slash a single backslash (e.g. the `\(` math
         // delimiters carve-php emits) would be eaten. wp_slash protects them.
