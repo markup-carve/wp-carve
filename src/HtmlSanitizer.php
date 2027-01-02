@@ -24,7 +24,8 @@ final class HtmlSanitizer
         }
 
         [$html, $svgUris] = self::maskImgFenceSvgUris($html);
-        $html = wp_kses($html, self::allowed());
+        // wp_kses() turns `&amp;#8211;` into `&#8211;`, so an entity shown as text would become its character.
+        $html = (string)preg_replace('/&#0*38;#/', '&amp;#', wp_kses(str_replace('&amp;#', '&#038;#', $html), self::allowed()));
 
         return $svgUris === [] ? $html : strtr($html, $svgUris);
     }

@@ -49,8 +49,12 @@ final class ShortcodeRegions
     /**
      * The regions of a Carve Document. WordPress looks for shortcodes in the
      * rendered page, so a tag in a comment, front matter or link opens none.
+     * One in a code sample is code, see LiteralText.
+     *
+     * @param string $carve
+     * @param bool $inCode Whether to count the shortcodes in code samples too.
      */
-    public static function inDocument(string $carve): self
+    public static function inDocument(string $carve, bool $inCode = false): self
     {
         $regions = new self($carve);
         if ($regions->regions === []) {
@@ -60,7 +64,7 @@ final class ShortcodeRegions
         $shown = [];
         // A region can hide the tags after it, so look again with it masked.
         for ($round = 0; $round < 3; $round++) {
-            $found = (new self($carve, $shown, true))->shownTags();
+            $found = (new self($carve, $shown, true))->shownTags($inCode);
             if ($found === []) {
                 break;
             }
@@ -197,7 +201,7 @@ final class ShortcodeRegions
      *
      * @return array<int, true>
      */
-    private function shownTags(): array
+    private function shownTags(bool $inCode): array
     {
         $mark = '/\[' . $this->word . '(\d+)t\]/';
         try {
@@ -216,7 +220,7 @@ final class ShortcodeRegions
         // A tag named in a code sample must not run on into the text after it.
         foreach ((new NodeWalker($tree))->walk() as $node) {
             if ($node instanceof Code || $node instanceof CodeBlock) {
-                $parts = preg_split('#\[\\\\?/carve\]#', $node->value) ?: [''];
+                $parts = $inCode ? (preg_split('#\[\\\\?/carve\]#', $node->value) ?: ['']) : [$node->value];
                 preg_match_all($mark, (string)end($parts), $m);
                 $shown = array_diff_key($shown, array_flip($m[1]));
             }

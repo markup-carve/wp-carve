@@ -112,15 +112,21 @@ class SlidesBlock
     {
         $slides = [];
         $current = [];
-        $inFence = false;
+        $closer = null;
         $lines = preg_split('/\R/u', $carve) ?: [];
 
         foreach ($lines as $line) {
-            if (preg_match('/^\s*`{3,}|^\s*~{3,}/', $line)) {
-                $inFence = !$inFence;
+            if ($closer !== null) {
+                if (preg_match($closer, $line)) {
+                    $closer = null;
+                }
+            } elseif (preg_match('/^\s*(?:(`{3,})[^`]*|(%{3,}).*)$/', $line, $fence)) {
+                // A bare run of at least the same length closes a code fence or a comment block.
+                $run = $fence[2] ?? $fence[1];
+                $closer = '/^\s*' . $run[0] . '{' . strlen($run) . ',}\s*$/';
             }
 
-            if (!$inFence && preg_match('/^\s*---\s*$/', $line)) {
+            if ($closer === null && preg_match('/^\s*---\s*$/', $line)) {
                 $slide = trim(implode("\n", $current));
                 if ($slide !== '') {
                     $slides[] = $slide;
