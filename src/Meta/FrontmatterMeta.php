@@ -146,20 +146,31 @@ class FrontmatterMeta
     private function copyDescription(int $postId, string $field, string $record, bool $active, string $description): void
     {
         $before = (string)get_post_meta($postId, $field, true);
-        $ours = $before !== '' && $before === (string)get_post_meta($postId, $record, true);
-        if ($description === '' && $ours) {
-            delete_post_meta($postId, $field);
+        $ours = $this->keepRecord($postId, $field, $record, (string)get_post_meta($postId, $record, true));
+        if ($description === '') {
+            if ($ours !== '') {
+                delete_post_meta($postId, $field);
+            }
+        } elseif ($active && update_post_meta($postId, $field, wp_slash($description))) {
+            // Read back, as the SEO plugin may change the text it stores.
+            $after = (string)get_post_meta($postId, $field, true);
+            $ours = $after === $before ? $ours : $after;
         }
-        if ($description === '' || !$ours) {
+        $this->keepRecord($postId, $field, $record, $ours);
+    }
+
+    /**
+     * Stores the record while the field holds the same text, and drops it otherwise.
+     */
+    private function keepRecord(int $postId, string $field, string $record, string $text): string
+    {
+        if ($text === '' || (string)get_post_meta($postId, $field, true) !== $text) {
             delete_post_meta($postId, $record);
+
+            return '';
         }
-        if ($description === '' || !$active || !update_post_meta($postId, $field, wp_slash($description))) {
-            return;
-        }
-        // Read back, as the SEO plugin may change the text it stores.
-        $after = (string)get_post_meta($postId, $field, true);
-        if ($after !== $before) {
-            update_post_meta($postId, $record, wp_slash($after));
-        }
+        update_post_meta($postId, $record, wp_slash($text));
+
+        return $text;
     }
 }

@@ -232,6 +232,36 @@ class FrontmatterMetaTest extends TestCase
         $this->assertSame('From the filter', get_post_meta(13, '_yoast_wpseo_metadesc', true));
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testARefusedWriteKeepsTheRecordOnlyOfAnUnchangedField(): void
+    {
+        define('WPSEO_VERSION', '1');
+        $first = "---\ndescription: First\n---\n\nFirst\n";
+        $second = "---\ndescription: Second\n---\n\nSecond\n";
+        foreach ([14 => 'From the filter', 15 => null] as $id => $replacement) {
+            update_post_meta($id, '_wpcarve_enabled', '1');
+            (new FrontmatterMeta())->onSave($id, $this->post($id, $first));
+            add_filter('update_post_metadata', static function (mixed $check, int $post, string $key) use ($id, $replacement): mixed {
+                if ($key !== '_yoast_wpseo_metadesc' || $post !== $id) {
+                    return $check;
+                }
+                $GLOBALS['_wpcarve_test_meta'][$id][$key] = $replacement ?? $GLOBALS['_wpcarve_test_meta'][$id][$key];
+
+                return false;
+            }, 10, 3);
+            (new FrontmatterMeta())->onSave($id, $this->post($id, $second));
+            $this->assertSame($replacement === null ? 'First' : '', get_post_meta($id, '_wpcarve_yoast_description', true));
+        }
+        $GLOBALS['_wpcarve_test_meta'][14]['_yoast_wpseo_metadesc'] = 'First';
+        foreach ([14, 15] as $id) {
+            (new FrontmatterMeta())->onSave($id, $this->post($id, "Third\n"));
+        }
+
+        $this->assertSame('First', get_post_meta(14, '_yoast_wpseo_metadesc', true), 'typed by an author after the filter');
+        $this->assertFalse(metadata_exists('post', 15, '_yoast_wpseo_metadesc'));
+    }
+
     public function testDerivedFieldsKeepTheirBackslashes(): void
     {
         update_post_meta(9, '_wpcarve_enabled', '1');
