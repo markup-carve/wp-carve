@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace WpCarve\Test;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use WP_Post;
@@ -108,6 +110,58 @@ class FrontmatterMetaTest extends TestCase
         (new FrontmatterMeta())->onSave(4, $this->post(4, "# Just a heading\n\nNo frontmatter here.\n"));
 
         $this->assertSame('', get_post_meta(4, '_wpcarve_frontmatter', true));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function withoutSeoFields(): iterable
+    {
+        yield 'no frontmatter' => ["Second\n"];
+        yield 'other fields' => ["---yaml\ntitle: T\n---\n\nSecond\n"];
+    }
+
+    #[DataProvider('withoutSeoFields')]
+    public function testRemovedSeoFieldsClearTheirMeta(string $content): void
+    {
+        update_post_meta(7, '_wpcarve_enabled', '1');
+        (new FrontmatterMeta())->onSave(7, $this->post(7, "---\ndescription: First\ncanonical: https://example.test/first\n---\n\nFirst\n"));
+        $this->assertSame('First', get_post_meta(7, '_wpcarve_seo_description', true));
+        (new FrontmatterMeta())->onSave(7, $this->post(7, $content));
+
+        $this->assertFalse(metadata_exists('post', 7, '_wpcarve_seo_description'));
+        $this->assertFalse(metadata_exists('post', 7, '_wpcarve_canonical'));
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testAnSeoPluginKeepsADescriptionOfItsOwn(): void
+    {
+        define('WPSEO_VERSION', '1');
+        update_post_meta(8, '_wpcarve_enabled', '1');
+        $meta = new FrontmatterMeta();
+        $first = $this->post(8, "---\ndescription: First\n---\n\nFirst\n");
+        $second = $this->post(8, "Second\n");
+
+        $meta->onSave(8, $first);
+        $this->assertSame('First', get_post_meta(8, '_yoast_wpseo_metadesc', true));
+        $meta->onSave(8, $second);
+        $this->assertFalse(metadata_exists('post', 8, '_yoast_wpseo_metadesc'));
+
+        $meta->onSave(8, $first);
+        update_post_meta(8, '_yoast_wpseo_metadesc', 'Typed in the plugin');
+        $meta->onSave(8, $second);
+        $meta->onSave(8, $second);
+        $this->assertSame('Typed in the plugin', get_post_meta(8, '_yoast_wpseo_metadesc', true));
+    }
+
+    public function testDerivedFieldsKeepTheirBackslashes(): void
+    {
+        update_post_meta(9, '_wpcarve_enabled', '1');
+        (new FrontmatterMeta())->onSave(9, $this->post(9, "---\nexcerpt: In C:\\Tools\ndescription: Use C:\\Tools\n---\n\nText\n"));
+
+        $this->assertSame('In C:\\Tools', get_post_meta(9, '_wpcarve_excerpt', true));
+        $this->assertSame('Use C:\\Tools', get_post_meta(9, '_wpcarve_seo_description', true));
     }
 
     public function testDisabledPostIsIgnored(): void

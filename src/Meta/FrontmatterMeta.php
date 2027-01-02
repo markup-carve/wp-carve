@@ -42,6 +42,8 @@ class FrontmatterMeta
         if ($data === []) {
             delete_post_meta($postId, '_wpcarve_frontmatter');
             delete_post_meta($postId, '_wpcarve_excerpt');
+            $this->writeSeoDescription($postId, '');
+            delete_post_meta($postId, '_wpcarve_canonical');
 
             return;
         }
@@ -50,18 +52,17 @@ class FrontmatterMeta
         update_post_meta($postId, '_wpcarve_frontmatter', wp_slash((string)wp_json_encode($data)));
 
         if (!empty($data['excerpt']) && trim((string)$post->post_excerpt) === '') {
-            update_post_meta($postId, '_wpcarve_excerpt', sanitize_text_field((string)$data['excerpt']));
+            update_post_meta($postId, '_wpcarve_excerpt', wp_slash(sanitize_text_field((string)$data['excerpt'])));
         } else {
             delete_post_meta($postId, '_wpcarve_excerpt');
         }
 
-        $description = (string)($data['description'] ?? $data['seo_description'] ?? '');
-        if ($description !== '') {
-            $this->writeSeoDescription($postId, sanitize_text_field($description));
-        }
+        $this->writeSeoDescription($postId, sanitize_text_field((string)($data['description'] ?? $data['seo_description'] ?? '')));
 
         if (!empty($data['canonical'])) {
-            update_post_meta($postId, '_wpcarve_canonical', esc_url_raw((string)$data['canonical']));
+            update_post_meta($postId, '_wpcarve_canonical', wp_slash(esc_url_raw((string)$data['canonical'])));
+        } else {
+            delete_post_meta($postId, '_wpcarve_canonical');
         }
     }
 
@@ -124,15 +125,29 @@ class FrontmatterMeta
         return $out;
     }
 
+    /**
+     * An empty description clears the field, and those of SEO plugins that still hold the one written before.
+     */
     private function writeSeoDescription(int $postId, string $description): void
     {
-        update_post_meta($postId, '_wpcarve_seo_description', $description);
+        $before = (string)get_post_meta($postId, '_wpcarve_seo_description', true);
         // Best-effort hand-off to common SEO plugins when active.
-        if (defined('WPSEO_VERSION')) {
-            update_post_meta($postId, '_yoast_wpseo_metadesc', $description);
+        $keys = array_keys(array_filter([
+            '_yoast_wpseo_metadesc' => defined('WPSEO_VERSION'),
+            '_aioseo_description' => defined('AIOSEO_VERSION'),
+        ]));
+        if ($description !== '') {
+            foreach (['_wpcarve_seo_description', ...$keys] as $key) {
+                update_post_meta($postId, $key, wp_slash($description));
+            }
+
+            return;
         }
-        if (defined('AIOSEO_VERSION')) {
-            update_post_meta($postId, '_aioseo_description', $description);
+        delete_post_meta($postId, '_wpcarve_seo_description');
+        foreach ($keys as $key) {
+            if ($before !== '' && get_post_meta($postId, $key, true) === $before) {
+                delete_post_meta($postId, $key);
+            }
         }
     }
 }

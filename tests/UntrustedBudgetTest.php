@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace WpCarve\Test;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
+use WP_REST_Request;
 use WpCarve\Converter;
 use WpCarve\Includes\IncludeReport;
 use WpCarve\Meta\FrontmatterMeta;
 use WpCarve\Pagination;
 use WpCarve\Plugin;
+use WpCarve\Rest\RenderController;
 use WpCarve\Settings;
 use WpCarve\ShortcodeRegions;
 use function get_comment_meta;
@@ -127,5 +130,63 @@ class UntrustedBudgetTest extends TestCase
         $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['untrusted_max_nesting' => 4];
         $this->assertStringContainsString('<blockquote>', $plugin->renderComment('stored'));
         $this->assertSame('', get_comment_meta(19, '_wpcarve_budget', true));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, int>, string, string}>
+     */
+    public static function overBudget(): iterable
+    {
+        yield 'size' => [['untrusted_max_bytes' => 10], '*Hello world*', 'source_size'];
+        yield 'size above the preview cut' => [['untrusted_max_bytes' => 30000], '*b* ' . str_repeat('a', 30000), 'source_size'];
+        yield 'nesting' => [[], "- one\n  - two\n    - three\n      - four\n        - five", 'render_depth'];
+    }
+
+    /**
+     * @param array<string, int> $settings
+     * @param string $source
+     * @param string $reason
+     */
+    #[DataProvider('overBudget')]
+    public function testThePreviewFallsBackLikeThePublishedComment(array $settings, string $source, string $reason): void
+    {
+        $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['enable_comments' => true] + $settings;
+        $GLOBALS['_wpcarve_test_transients'] = [];
+        $request = new WP_REST_Request();
+        $request->set_param('carve', $source);
+        $preview = (new RenderController(new Converter(Settings::all())))->previewComment($request)->get_data();
+        update_comment_meta(19, '_wpcarve_raw', $source);
+        $published = $this->plugin()->renderComment('stored');
+
+        $this->assertSame($reason, $preview['fallback_reason']);
+        $this->assertSame($reason, get_comment_meta(19, '_wpcarve_budget', true));
+        $this->assertStringStartsWith(substr($source, 0, 5), $preview['html']);
+        $this->assertStringContainsString($preview['html'], $published);
+    }
+
+    public function testWordPressAddsLineBreaksOnlyToCommentsItShowsAsText(): void
+    {
+        wpcarve_test_reset_hooks();
+        add_filter('comment_text', 'wpautop', 30);
+        $GLOBALS['wpcarve_test_doing_filter'] = 'comment_text';
+        $plugin = $this->plugin();
+
+        try {
+            $plugin->renderComment('Not Carve');
+            $this->assertSame(30, has_filter('comment_text', 'wpautop'));
+
+            update_comment_meta(19, '_wpcarve_raw', "First\nsecond");
+            $this->assertStringContainsString("<p>First\nsecond</p>", $plugin->renderComment('stored'));
+            $this->assertFalse(has_filter('comment_text', 'wpautop'));
+            $this->assertSame('x', $plugin->restoreCommentWpautop('x'));
+            $this->assertSame(['wpautop'], array_column(wpcarve_test_callbacks('comment_text'), 0));
+
+            $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['untrusted_max_bytes' => 8];
+            $plugin->renderComment('stored');
+            $this->assertSame(30, has_filter('comment_text', 'wpautop'));
+        } finally {
+            unset($GLOBALS['wpcarve_test_doing_filter']);
+            wpcarve_test_reset_hooks();
+        }
     }
 }

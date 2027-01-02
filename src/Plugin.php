@@ -8,7 +8,6 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-use LengthException;
 use WP_Block;
 use WP_CLI;
 use WP_Post;
@@ -332,6 +331,10 @@ class Plugin
         } elseif ($reason === '' && $storedReason !== '') {
             delete_comment_meta((int)$comment->comment_ID, '_wpcarve_budget');
         }
+        // The setting decides about line breaks. The fallback is plain text, which has only wpautop.
+        if ($reason === '') {
+            self::pauseWpautop('comment_text', [$this, 'restoreCommentWpautop']);
+        }
 
         return $html;
     }
@@ -343,20 +346,7 @@ class Plugin
      */
     private function renderUntrusted(string $raw, string $context, ?bool $safe = null, ?string &$reason = null, string $idPrefix = ''): string
     {
-        $maxBytes = max(1, (int)Settings::get('untrusted_max_bytes'));
-        $maxNesting = max(1, (int)Settings::get('untrusted_max_nesting'));
-        $reason = '';
-        if (strlen($raw) > $maxBytes) {
-            $reason = 'source_size';
-        } else {
-            try {
-                return $this->wrap($this->converter->toHtml($raw, $context, null, $safe, maxNesting: $maxNesting, idPrefix: $idPrefix));
-            } catch (LengthException $exception) {
-                $reason = str_starts_with($exception->getMessage(), 'Input length') ? 'source_size' : 'render_depth';
-            }
-        }
-
-        return $this->wrap(esc_html($raw));
+        return $this->wrap($this->converter->toUntrustedHtml($raw, $context, $safe, $reason, $idPrefix) ?? esc_html($raw));
     }
 
     /**
@@ -581,17 +571,28 @@ class Plugin
 
         // Carve already produced block HTML; keep wpautop away from it, and put it
         // back for the next post. One that ran before this filter (9) needs neither.
-        $priority = has_filter('the_content', 'wpautop');
-        if (is_int($priority) && $priority > 9 && doing_filter('the_content')) {
-            remove_filter('the_content', 'wpautop', $priority);
-            add_filter('the_content', [$this, 'restoreWpautop'], $priority + 1);
-        }
+        self::pauseWpautop('the_content', [$this, 'restoreWpautop']);
         // wptexturize returns early on empty text and would not use up the exclusion.
         if ($rendered !== '' && !Settings::get('smart_typography') && has_filter('the_content', 'wptexturize') > 9) {
             add_filter('no_texturize_tags', [$this, 'excludeDivFromTexturizeOnce']);
         }
 
         return $this->wrap($rendered) . $pageLinks;
+    }
+
+    /**
+     * Takes wpautop out of the filter that is running, when it is still to come.
+     *
+     * @param string $hook
+     * @param callable(string): string $restore Runs right after it and puts it back.
+     */
+    private static function pauseWpautop(string $hook, callable $restore): void
+    {
+        $priority = has_filter($hook, 'wpautop');
+        if (is_int($priority) && $priority > 9 && doing_filter($hook)) {
+            remove_filter($hook, 'wpautop', $priority);
+            add_filter($hook, $restore, $priority + 1);
+        }
     }
 
     /**
@@ -610,6 +611,17 @@ class Plugin
         }
 
         return $content;
+    }
+
+    public function restoreCommentWpautop(string $text): string
+    {
+        $priority = has_filter('comment_text', [$this, 'restoreCommentWpautop']);
+        if (is_int($priority)) {
+            remove_filter('comment_text', [$this, 'restoreCommentWpautop'], $priority);
+            add_filter('comment_text', 'wpautop', $priority - 1);
+        }
+
+        return $text;
     }
 
     /**

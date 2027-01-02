@@ -364,6 +364,13 @@ if (!function_exists('is_singular')) {
     }
 }
 
+if (!function_exists('is_preview')) {
+    function is_preview(): bool
+    {
+        return !empty($GLOBALS['_wpcarve_test_is_preview']);
+    }
+}
+
 if (!function_exists('in_the_loop')) {
     function in_the_loop(): bool
     {

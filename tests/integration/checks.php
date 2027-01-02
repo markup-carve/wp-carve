@@ -1036,6 +1036,18 @@ $carve_check('with Carve comments off, an unchanged form keeps the source', $car
 $carve_plain = (int)wp_insert_comment(['comment_post_ID' => $carve_code_post, 'comment_content' => 'old', 'comment_approved' => 1]);
 wp_update_comment(['comment_ID' => $carve_plain, 'comment_content' => 'new']);
 $carve_check('an edit does not turn a plain comment into Carve', !metadata_exists('comment', $carve_plain, '_wpcarve_raw'));
+
+// --- Comments: line breaks follow the setting, and only for Carve --------------
+update_comment_meta($carve_comment, '_wpcarve_raw', "First\nsecond");
+$carve_line_plugin = new \WpCarve\Plugin();
+(new ReflectionProperty($carve_line_plugin, 'converter'))->setValue($carve_line_plugin, \WpCarve\Converter::fromSettings());
+add_filter('comment_text', [$carve_line_plugin, 'renderComment'], 9, 2);
+$carve_comment_text = static fn (string $text, int $id): string => (string)apply_filters('comment_text', $text, get_comment($id), []);
+$carve_lines = $carve_comment_text("First\nsecond", $carve_comment);
+$carve_check('a soft break of a Carve comment adds no line break', str_contains($carve_lines, "<p>First\nsecond</p>"), $carve_lines);
+$carve_lines = $carve_comment_text("First\nsecond", $carve_plain);
+$carve_check('a plain comment after it keeps its line breaks', str_contains($carve_lines, '<br />'), $carve_lines);
+remove_filter('comment_text', [$carve_line_plugin, 'renderComment'], 9);
 unset($GLOBALS['comment']);
 wp_delete_post($carve_code_post, true);
 update_option(\WpCarve\Settings::OPTION, $carve_options);

@@ -89,6 +89,29 @@ class RenderCacheTest extends TestCase
         $this->assertSame('<p>cached</p>', RenderCache::read($postId, true));
     }
 
+    public function testAPreviewDoesNotReadTheCache(): void
+    {
+        update_post_meta(42, '_wpcarve_html', '<p>published</p>');
+        update_post_meta(42, '_wpcarve_html_version', RenderCache::composeSignature(WPCARVE_VERSION, self::engineVersion(), Settings::renderSignature()));
+        update_post_meta(42, '_wpcarve_html_safe', '1');
+        $GLOBALS['_wpcarve_test_is_preview'] = true;
+
+        try {
+            $this->assertNull(RenderCache::read(42, true));
+        } finally {
+            unset($GLOBALS['_wpcarve_test_is_preview']);
+        }
+    }
+
+    public function testTheShortcodeSettingInvalidatesTheCache(): void
+    {
+        $this->setSettings(['enable_shortcode' => true]);
+        $before = Settings::renderSignature();
+        $this->setSettings(['enable_shortcode' => false]);
+
+        $this->assertNotSame($before, Settings::renderSignature());
+    }
+
     public function testASaveOverTheProfileLimitDropsTheCache(): void
     {
         $settings = ['post_profile' => 'minimal'];

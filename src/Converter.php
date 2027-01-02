@@ -287,6 +287,39 @@ class Converter
     }
 
     /**
+     * The render within the budgets for untrusted sources, or null when the source exceeds one.
+     *
+     * @param-out string $reason
+     *
+     * @param string $carve
+     * @param string $context
+     * @param bool|null $safe
+     * @param string|null $reason 'source_size', 'render_depth' or ''.
+     * @param string $idPrefix
+     */
+    public function toUntrustedHtml(string $carve, string $context, ?bool $safe = null, ?string &$reason = null, string $idPrefix = ''): ?string
+    {
+        $reason = '';
+        if (strlen($carve) > self::untrustedMaxBytes()) {
+            $reason = 'source_size';
+
+            return null;
+        }
+        try {
+            return $this->toHtml($carve, $context, null, $safe, maxNesting: max(1, (int)Settings::get('untrusted_max_nesting')), idPrefix: $idPrefix);
+        } catch (LengthException $exception) {
+            $reason = str_starts_with($exception->getMessage(), 'Input length') ? 'source_size' : 'render_depth';
+
+            return null;
+        }
+    }
+
+    public static function untrustedMaxBytes(): int
+    {
+        return max(1, (int)Settings::get('untrusted_max_bytes'));
+    }
+
+    /**
      * The render without a length limit, reduced to paragraphs, lists and
      * inline marks. The `plain` writer does not fit here: it writes unused
      * definitions and leaves raw nodes out.
