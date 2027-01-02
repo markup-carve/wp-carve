@@ -42,6 +42,8 @@ class FrontmatterMeta
         if ($data === []) {
             delete_post_meta($postId, '_wpcarve_frontmatter');
             delete_post_meta($postId, '_wpcarve_excerpt');
+            $this->writeSeoDescription($postId, '');
+            delete_post_meta($postId, '_wpcarve_canonical');
 
             return;
         }
@@ -50,18 +52,17 @@ class FrontmatterMeta
         update_post_meta($postId, '_wpcarve_frontmatter', wp_slash((string)wp_json_encode($data)));
 
         if (!empty($data['excerpt']) && trim((string)$post->post_excerpt) === '') {
-            update_post_meta($postId, '_wpcarve_excerpt', sanitize_text_field((string)$data['excerpt']));
+            update_post_meta($postId, '_wpcarve_excerpt', wp_slash(sanitize_text_field((string)$data['excerpt'])));
         } else {
             delete_post_meta($postId, '_wpcarve_excerpt');
         }
 
-        $description = (string)($data['description'] ?? $data['seo_description'] ?? '');
-        if ($description !== '') {
-            $this->writeSeoDescription($postId, sanitize_text_field($description));
-        }
+        $this->writeSeoDescription($postId, sanitize_text_field((string)($data['description'] ?? $data['seo_description'] ?? '')));
 
         if (!empty($data['canonical'])) {
-            update_post_meta($postId, '_wpcarve_canonical', esc_url_raw((string)$data['canonical']));
+            update_post_meta($postId, '_wpcarve_canonical', wp_slash(esc_url_raw((string)$data['canonical'])));
+        } else {
+            delete_post_meta($postId, '_wpcarve_canonical');
         }
     }
 
@@ -124,15 +125,45 @@ class FrontmatterMeta
         return $out;
     }
 
+    /**
+     * An empty description clears the field, and the copies this plugin made for SEO plugins.
+     */
     private function writeSeoDescription(int $postId, string $description): void
     {
-        update_post_meta($postId, '_wpcarve_seo_description', $description);
-        // Best-effort hand-off to common SEO plugins when active.
-        if (defined('WPSEO_VERSION')) {
-            update_post_meta($postId, '_yoast_wpseo_metadesc', $description);
+        if ($description === '') {
+            delete_post_meta($postId, '_wpcarve_seo_description');
+        } else {
+            update_post_meta($postId, '_wpcarve_seo_description', wp_slash($description));
         }
-        if (defined('AIOSEO_VERSION')) {
-            update_post_meta($postId, '_aioseo_description', $description);
+        // Best-effort hand-off to common SEO plugins when active.
+        $this->copyDescription($postId, '_yoast_wpseo_metadesc', '_wpcarve_yoast_description', defined('WPSEO_VERSION'), $description);
+        $this->copyDescription($postId, '_aioseo_description', '_wpcarve_aioseo_description', defined('AIOSEO_VERSION'), $description);
+    }
+
+    /**
+     * The record holds the text this plugin put into the field. Without one, the text there is an author's.
+     */
+    private function copyDescription(int $postId, string $field, string $record, bool $active, string $description): void
+    {
+        $before = (string)get_post_meta($postId, $field, true);
+        $recorded = (string)get_post_meta($postId, $record, true);
+        $ours = $before === $recorded ? $recorded : '';
+        if ($description === '' && $ours !== '') {
+            delete_post_meta($postId, $field);
+        }
+        $written = $description !== '' && $active && update_post_meta($postId, $field, wp_slash($description));
+
+        // Read back, as a filter or the SEO plugin may change the text that is stored.
+        $after = (string)get_post_meta($postId, $field, true);
+        if ($written && $after !== $before) {
+            $ours = $after;
+        }
+        $keep = $after === $ours ? $ours : '';
+        if ($keep === $recorded) {
+            return;
+        }
+        if ($keep === '' || !update_post_meta($postId, $record, wp_slash($keep))) {
+            delete_post_meta($postId, $record);
         }
     }
 }

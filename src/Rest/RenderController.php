@@ -100,6 +100,7 @@ class RenderController
         }
 
         $carve = (string)$request->get_param('carve');
+        $tooLong = strlen($carve) > Converter::untrustedMaxBytes();
         // Same ballpark as WordPress' own 65k comment length limit, but small
         // enough that anonymous preview calls stay cheap.
         if (strlen($carve) > 20000) {
@@ -110,14 +111,11 @@ class RenderController
             $carve = substr($carve, 0, $end);
         }
 
-        try {
-            $html = $this->converter->toHtml($carve, 'comment', idPrefix: PartIds::forComment(0));
-        } catch (LengthException) {
-            // The published comment falls back to its escaped source too.
-            $html = esc_html($carve);
-        }
+        $reason = 'source_size';
+        $html = $tooLong ? null : $this->converter->toUntrustedHtml($carve, 'comment', null, $reason, PartIds::forComment(0));
 
-        return new WP_REST_Response(['html' => $html], 200);
+        // The published comment falls back to its escaped source too.
+        return new WP_REST_Response(['html' => $html ?? wpautop(esc_html($carve)), 'fallback_reason' => $reason], 200);
     }
 
     /**

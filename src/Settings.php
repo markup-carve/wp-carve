@@ -131,7 +131,6 @@ class Settings
         'enable_posts',
         'enable_pages',
         'enable_comments',
-        'enable_shortcode',
         'enable_excerpts',
         'live_preview',
         'visual_editor_mode',

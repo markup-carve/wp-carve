@@ -164,7 +164,8 @@ class RenderCache
      */
     public static function read(int $postId, ?bool $expectedSafe = null): ?string
     {
-        if (!Settings::get('render_cache')) {
+        // A preview shows the autosave, the cache holds the saved post.
+        if (!Settings::get('render_cache') || is_preview()) {
             return null;
         }
         if (get_post_meta($postId, self::VERSION_KEY, true) !== self::signature()) {
