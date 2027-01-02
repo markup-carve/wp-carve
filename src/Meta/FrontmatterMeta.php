@@ -162,10 +162,8 @@ class FrontmatterMeta
         if ($keep === $recorded) {
             return;
         }
-        if ($keep === '') {
+        if ($keep === '' || !update_post_meta($postId, $record, wp_slash($keep))) {
             delete_post_meta($postId, $record);
-        } else {
-            update_post_meta($postId, $record, wp_slash($keep));
         }
     }
 }

@@ -262,6 +262,27 @@ class FrontmatterMetaTest extends TestCase
         $this->assertFalse(metadata_exists('post', 15, '_yoast_wpseo_metadesc'));
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testARecordThatCannotBeReplacedIsDropped(): void
+    {
+        define('WPSEO_VERSION', '1');
+        update_post_meta(16, '_wpcarve_enabled', '1');
+        (new FrontmatterMeta())->onSave(16, $this->post(16, "---\ndescription: First\n---\n\nFirst\n"));
+        update_post_meta(16, '_yoast_wpseo_metadesc', 'Edited');
+        add_filter(
+            'update_post_metadata',
+            static fn (mixed $check, int $post, string $key): mixed => $key === '_wpcarve_yoast_description' ? false : $check,
+            10,
+            3,
+        );
+        (new FrontmatterMeta())->onSave(16, $this->post(16, "---\ndescription: Second\n---\n\nSecond\n"));
+        update_post_meta(16, '_yoast_wpseo_metadesc', 'First');
+        (new FrontmatterMeta())->onSave(16, $this->post(16, "Third\n"));
+
+        $this->assertSame('First', get_post_meta(16, '_yoast_wpseo_metadesc', true));
+    }
+
     public function testDerivedFieldsKeepTheirBackslashes(): void
     {
         update_post_meta(9, '_wpcarve_enabled', '1');
