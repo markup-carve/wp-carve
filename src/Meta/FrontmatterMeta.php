@@ -146,31 +146,26 @@ class FrontmatterMeta
     private function copyDescription(int $postId, string $field, string $record, bool $active, string $description): void
     {
         $before = (string)get_post_meta($postId, $field, true);
-        $ours = $this->keepRecord($postId, $field, $record, (string)get_post_meta($postId, $record, true));
-        if ($description === '') {
-            if ($ours !== '') {
-                delete_post_meta($postId, $field);
-            }
-        } elseif ($active && update_post_meta($postId, $field, wp_slash($description))) {
-            // Read back, as the SEO plugin may change the text it stores.
-            $after = (string)get_post_meta($postId, $field, true);
-            $ours = $after === $before ? $ours : $after;
+        $recorded = (string)get_post_meta($postId, $record, true);
+        $ours = $before === $recorded ? $recorded : '';
+        if ($description === '' && $ours !== '') {
+            delete_post_meta($postId, $field);
         }
-        $this->keepRecord($postId, $field, $record, $ours);
-    }
+        $written = $description !== '' && $active && update_post_meta($postId, $field, wp_slash($description));
 
-    /**
-     * Stores the record while the field holds the same text, and drops it otherwise.
-     */
-    private function keepRecord(int $postId, string $field, string $record, string $text): string
-    {
-        if ($text === '' || (string)get_post_meta($postId, $field, true) !== $text) {
+        // Read back, as a filter or the SEO plugin may change the text that is stored.
+        $after = (string)get_post_meta($postId, $field, true);
+        if ($written && $after !== $before) {
+            $ours = $after;
+        }
+        $keep = $after === $ours ? $ours : '';
+        if ($keep === $recorded) {
+            return;
+        }
+        if ($keep === '') {
             delete_post_meta($postId, $record);
-
-            return '';
+        } else {
+            update_post_meta($postId, $record, wp_slash($keep));
         }
-        update_post_meta($postId, $record, wp_slash($text));
-
-        return $text;
     }
 }
