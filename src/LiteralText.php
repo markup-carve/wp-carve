@@ -9,7 +9,8 @@ if (!defined('ABSPATH')) {
 }
 
 /**
- * Keeps wptexturize away from formulas, and from all rendered text while smart typography is off.
+ * Keeps wptexturize away from formulas, and from all rendered text while smart typography is off,
+ * and do_shortcode away from code.
  *
  * WordPress texturizes a post in `the_content` and a block theme's whole page
  * once more, with no hook after it. So the characters it looks for are written
@@ -38,10 +39,21 @@ final class LiteralText
      */
     private const MATH = '#(<span(?=[^>]*\sclass="(?:[^"]*\s)?math[\s"])[^>]*>)(\\\\[(\[][^<]*)#';
 
+    /**
+     * A code element with its text. Nothing in here backtracks, as a sample may be long.
+     *
+     * @var string
+     */
+    private const CODE = '#<(pre|code)(?=[\s>])[^<]*+(?:<(?!/\1>)[^<]*+)*+#i';
+
     public static function protect(string $html): string
     {
         if ($html === '') {
             return $html;
+        }
+        if (str_contains($html, '[')) {
+            // Hexadecimal, since do_shortcode() turns `&#91;` back into a bracket.
+            $html = preg_replace_callback(self::CODE, static fn (array $m): string => str_replace('[', '&#x5B;', $m[0]), $html) ?? $html;
         }
         if (Settings::get('smart_typography')) {
             return (string)preg_replace_callback(self::MATH, static fn (array $m): string => $m[1] . self::encode($m[2]), $html);

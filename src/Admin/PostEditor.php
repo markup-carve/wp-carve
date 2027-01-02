@@ -84,7 +84,7 @@ class PostEditor
 
         $title = sanitize_text_field(wp_unslash($_POST['title'] ?? ''));
         $postId = wp_insert_post([
-            'post_title' => $title,
+            'post_title' => wp_slash($title),
             'post_content' => '',
             'post_status' => 'draft',
             'post_type' => 'post',

@@ -104,7 +104,7 @@ class ImportExport
         }
 
         $postId = wp_insert_post([
-            'post_title' => $title,
+            'post_title' => wp_slash($title),
             'post_content' => wp_slash($carve),
             'post_status' => 'draft',
             // Set with the insert, so the save hooks already see a Carve Document.

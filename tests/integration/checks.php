@@ -931,6 +931,29 @@ $carve_check('a post with the shortcode loads the diagram scripts', wp_script_is
 $GLOBALS['wp_query'] = $carve_code_query;
 wp_reset_postdata();
 
+// --- Shortcodes and entities named in the code of a Carve Document --------------
+$carve_named = wp_insert_post(wp_slash([
+    'post_title' => 'Shortcodes in code',
+    'post_status' => 'publish',
+    'post_content' => "```\n[carve]\n```\n\n= Real title\n\n`[gallery]` `[carve]*x*[/carve]` `&lt; &#8211; &amp;`\n\n[carve]*y*[/carve]",
+    'meta_input' => ['_wpcarve_enabled' => 1],
+]));
+$carve_named_query = $GLOBALS['wp_query'];
+$GLOBALS['wp_query'] = new WP_Query(['p' => $carve_named]);
+$GLOBALS['wp_query']->the_post();
+foreach (['from the cache', 'rendered'] as $carve_way) {
+    $carve_named_html = (string)apply_filters('the_content', get_post($carve_named)->post_content);
+    $carve_check(
+        'code keeps the shortcodes it names, ' . $carve_way,
+        str_contains($carve_named_html, '<h1 id="Real-title">') && str_contains($carve_named_html, '<code>&#x5B;gallery]</code> <code>&#x5B;carve]*x*&#x5B;/carve]</code>'),
+        $carve_named_html,
+    );
+    $carve_check('code keeps the entities it names, ' . $carve_way, str_contains($carve_named_html, '<code>&amp;lt; &amp;#8211; &amp;amp;</code>') && str_contains($carve_named_html, '<strong>y</strong>'), $carve_named_html);
+    delete_post_meta($carve_named, '_wpcarve_html');
+}
+$GLOBALS['wp_query'] = $carve_named_query;
+wp_reset_postdata();
+
 // --- Carve outside the post content: widget areas, block templates -------------
 foreach (['wpcarve-slides', 'wpcarve-code'] as $carve_handle) {
     wp_dequeue_script($carve_handle);

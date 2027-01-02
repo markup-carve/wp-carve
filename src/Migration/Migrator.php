@@ -183,7 +183,7 @@ class Migrator
         if ($regions->keptIn($result['value'])) {
             $restored = $regions->restore($result['value']);
             // `[carve](text)` is a link in a Carve Document.
-            if (ShortcodeRegions::inDocument($restored)->count() === $regions->count()) {
+            if (ShortcodeRegions::inDocument($restored, true)->count() === $regions->count()) {
                 $result['value'] = $restored;
 
                 return $result;

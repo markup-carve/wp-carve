@@ -73,6 +73,22 @@ class LiteralTextTest extends TestCase
         $this->assertStringContainsString('<span class="math inline" role="math">\(a &#45; b\)</span> - c', (new CarveBlock(new Converter(Settings::all())))->render(['carve' => '$`a - b` - c']));
     }
 
+    public function testKeepsShortcodesInCodeAsWritten(): void
+    {
+        $html = '<p>[a] <code>[a]</code> [b]</p><pre class="x"><code>[a] <span>[/a]</span></code></pre><pre class="mermaid">A[b]</pre><p>[c]</p>';
+        foreach ([true, false] as $smart) {
+            $GLOBALS['_wpcarve_test_options'][Settings::OPTION] = ['smart_typography' => $smart];
+
+            $this->assertSame(
+                '<p>[a] <code>&#x5B;a]</code> [b]</p><pre class="x"><code>&#x5B;a] <span>&#x5B;/a]</span></code></pre><pre class="mermaid">A&#x5B;b]</pre><p>[c]</p>',
+                LiteralText::protect($html),
+            );
+        }
+        $this->assertSame('<code>&#x5B;a]</CODE> [b] <PRE>&#x5B;a]</PRE>', LiteralText::protect('<code>[a]</CODE> [b] <PRE>[a]</PRE>'));
+        $long = '<pre><code>' . str_repeat('[x] &lt; <i>y</i> ', 200000) . '</code></pre>[carve]';
+        $this->assertSame(1, substr_count(LiteralText::protect($long), '['));
+    }
+
     public function testBlocksAreProtected(): void
     {
         $converter = new Converter(Settings::all());
