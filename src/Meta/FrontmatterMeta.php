@@ -126,28 +126,45 @@ class FrontmatterMeta
     }
 
     /**
-     * An empty description clears the field, and those of SEO plugins that still hold the one written before.
+     * An empty description clears the field, and the copies this plugin made for SEO plugins.
      */
     private function writeSeoDescription(int $postId, string $description): void
     {
-        $before = (string)get_post_meta($postId, '_wpcarve_seo_description', true);
+        if ($description === '') {
+            delete_post_meta($postId, '_wpcarve_seo_description');
+        } else {
+            update_post_meta($postId, '_wpcarve_seo_description', wp_slash($description));
+        }
         // Best-effort hand-off to common SEO plugins when active.
-        $keys = array_keys(array_filter([
-            '_yoast_wpseo_metadesc' => defined('WPSEO_VERSION'),
-            '_aioseo_description' => defined('AIOSEO_VERSION'),
-        ]));
-        if ($description !== '') {
-            foreach (['_wpcarve_seo_description', ...$keys] as $key) {
-                update_post_meta($postId, $key, wp_slash($description));
+        $this->copyDescription($postId, '_yoast_wpseo_metadesc', '_wpcarve_yoast_description', defined('WPSEO_VERSION'), $description);
+        $this->copyDescription($postId, '_aioseo_description', '_wpcarve_aioseo_description', defined('AIOSEO_VERSION'), $description);
+    }
+
+    /**
+     * The record holds the text this plugin put into the field. Without one, the text there is an author's.
+     */
+    private function copyDescription(int $postId, string $field, string $record, bool $active, string $description): void
+    {
+        $before = (string)get_post_meta($postId, $field, true);
+        $written = (string)get_post_meta($postId, $record, true);
+        if ($description === '') {
+            if ($written !== '' && $before === $written) {
+                delete_post_meta($postId, $field);
             }
+            delete_post_meta($postId, $record);
 
             return;
         }
-        delete_post_meta($postId, '_wpcarve_seo_description');
-        foreach ($keys as $key) {
-            if ($before !== '' && get_post_meta($postId, $key, true) === $before) {
-                delete_post_meta($postId, $key);
-            }
+        if (!$active) {
+            return;
+        }
+        update_post_meta($postId, $field, wp_slash($description));
+        // Read back, as the SEO plugin may change the text it stores.
+        $after = (string)get_post_meta($postId, $field, true);
+        if ($after !== $before) {
+            update_post_meta($postId, $record, wp_slash($after));
+        } elseif ($written !== $before) {
+            delete_post_meta($postId, $record);
         }
     }
 }

@@ -22,7 +22,7 @@ function wpcarve_uninstall_site(): void
     // query is the correct tool (no per-row hooks needed) and caching is irrelevant.
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-time uninstall cleanup.
     $wpdb->query(
-        "DELETE FROM {$wpdb->postmeta} WHERE meta_key IN ('_wpcarve_enabled', '_wpcarve_html', '_wpcarve_html_version', '_wpcarve_frontmatter', '_wpcarve_excerpt', '_wpcarve_seo_description', '_wpcarve_canonical', '_wpcarve_import_report', '_wpcarve_html_safe', '_wpcarve_html_includes', '_wpcarve_attribution', '_wpcarve_source_access', '_wpcarve_02_upgraded', '_wpcarve_02_upgraded_at', '_wpcarve_include_trusted', '_wpcarve_include_deps', '_wpcarve_include_warnings')",
+        "DELETE FROM {$wpdb->postmeta} WHERE meta_key IN ('_wpcarve_enabled', '_wpcarve_html', '_wpcarve_html_version', '_wpcarve_frontmatter', '_wpcarve_excerpt', '_wpcarve_seo_description', '_wpcarve_yoast_description', '_wpcarve_aioseo_description', '_wpcarve_canonical', '_wpcarve_import_report', '_wpcarve_html_safe', '_wpcarve_html_includes', '_wpcarve_attribution', '_wpcarve_source_access', '_wpcarve_02_upgraded', '_wpcarve_02_upgraded_at', '_wpcarve_include_trusted', '_wpcarve_include_deps', '_wpcarve_include_warnings')",
     );
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-time uninstall cleanup.
     $wpdb->query("DELETE FROM {$wpdb->commentmeta} WHERE meta_key IN ('_wpcarve_raw', '_wpcarve_budget', '_wpcarve_02_upgraded')");

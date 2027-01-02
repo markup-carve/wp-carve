@@ -135,24 +135,69 @@ class FrontmatterMetaTest extends TestCase
 
     #[RunInSeparateProcess]
     #[PreserveGlobalState(false)]
-    public function testAnSeoPluginKeepsADescriptionOfItsOwn(): void
+    public function testOnlyTheDescriptionThePluginWroteIsCleared(): void
     {
         define('WPSEO_VERSION', '1');
-        update_post_meta(8, '_wpcarve_enabled', '1');
-        $meta = new FrontmatterMeta();
-        $first = $this->post(8, "---\ndescription: First\n---\n\nFirst\n");
-        $second = $this->post(8, "Second\n");
+        define('AIOSEO_VERSION', '1');
+        $with = "---\ndescription: Our C:\\Tools\n---\n\nFirst\n";
+        $without = "Second\n";
+        $text = 'Our C:\Tools';
+        foreach (['_yoast_wpseo_metadesc', '_aioseo_description'] as $offset => $key) {
+            $id = 20 + 10 * $offset;
+            $save = function (int $id, string ...$contents): void {
+                update_post_meta($id, '_wpcarve_enabled', '1');
+                foreach ($contents as $content) {
+                    (new FrontmatterMeta())->onSave($id, $this->post($id, $content));
+                }
+            };
 
-        $meta->onSave(8, $first);
-        $this->assertSame('First', get_post_meta(8, '_yoast_wpseo_metadesc', true));
-        $meta->onSave(8, $second);
-        $this->assertFalse(metadata_exists('post', 8, '_yoast_wpseo_metadesc'));
+            $save($id, $with, $with);
+            $this->assertSame($text, get_post_meta($id, $key, true));
+            $save($id, $without);
+            $this->assertFalse(metadata_exists('post', $id, $key), 'written here and unchanged');
 
-        $meta->onSave(8, $first);
-        update_post_meta(8, '_yoast_wpseo_metadesc', 'Typed in the plugin');
-        $meta->onSave(8, $second);
-        $meta->onSave(8, $second);
-        $this->assertSame('Typed in the plugin', get_post_meta(8, '_yoast_wpseo_metadesc', true));
+            update_post_meta($id, $key, wp_slash($text));
+            $save($id, $without);
+            $this->assertSame($text, get_post_meta($id, $key, true), 'the record went with the copy');
+
+            // No record: an author had the same text, or the post was saved before there was one.
+            $save($id + 1, $without);
+            update_post_meta($id + 1, $key, wp_slash($text));
+            $save($id + 1, $with, $with, $without);
+            $this->assertSame($text, get_post_meta($id + 1, $key, true), 'the same text stood there before');
+
+            $save($id + 2, $with);
+            update_post_meta($id + 2, $key, 'Typed in the plugin');
+            $save($id + 2, $without);
+            $this->assertSame('Typed in the plugin', get_post_meta($id + 2, $key, true), 'changed since');
+
+            // The author types the next description before the frontmatter has it.
+            $save($id + 3, "---\ndescription: First\n---\n\nFirst\n");
+            update_post_meta($id + 3, $key, wp_slash($text));
+            $save($id + 3, $with, $without);
+            $this->assertSame($text, get_post_meta($id + 3, $key, true), 'typed while another one was ours');
+        }
+    }
+
+    public function testADescriptionIsNotRecordedForAnSeoPluginThatIsOff(): void
+    {
+        update_post_meta(10, '_wpcarve_enabled', '1');
+        update_post_meta(10, '_yoast_wpseo_metadesc', 'First');
+        (new FrontmatterMeta())->onSave(10, $this->post(10, "---\ndescription: First\n---\n\nFirst\n"));
+        (new FrontmatterMeta())->onSave(10, $this->post(10, "Second\n"));
+
+        $this->assertSame('First', get_post_meta(10, '_yoast_wpseo_metadesc', true));
+    }
+
+    public function testACopyIsClearedWhileItsSeoPluginIsOff(): void
+    {
+        update_post_meta(11, '_wpcarve_enabled', '1');
+        update_post_meta(11, '_yoast_wpseo_metadesc', 'First');
+        update_post_meta(11, '_wpcarve_yoast_description', 'First');
+        (new FrontmatterMeta())->onSave(11, $this->post(11, "Second\n"));
+
+        $this->assertFalse(metadata_exists('post', 11, '_yoast_wpseo_metadesc'));
+        $this->assertFalse(metadata_exists('post', 11, '_wpcarve_yoast_description'));
     }
 
     public function testDerivedFieldsKeepTheirBackslashes(): void

@@ -74,4 +74,11 @@ class UninstallTest extends TestCase
         $this->assertSame(['wp_120_wpcarve_settings', 'wp_120_wpcarve_syntax_02_since', 'wp_120_postmeta', 'wp_120_commentmeta'], array_slice($removed, -4));
         $this->assertSame('wp_', $GLOBALS['wpdb']->prefix);
     }
+
+    public function testTheRecordsOfCopiedDescriptionsAreRemoved(): void
+    {
+        $uninstall = (string)file_get_contents(__DIR__ . '/../uninstall.php');
+        $this->assertStringContainsString("'_wpcarve_yoast_description'", $uninstall);
+        $this->assertStringContainsString("'_wpcarve_aioseo_description'", $uninstall);
+    }
 }
